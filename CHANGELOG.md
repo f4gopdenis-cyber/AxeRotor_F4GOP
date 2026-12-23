@@ -1,5 +1,10 @@
 # Nouveautés
 
+## Version 0.25
+- Windows 11 : la barre de titre prend la couleur du style choisi, pour une fenêtre d'une seule couleur. Sous Windows 10, elle devient sombre ou claire selon le style.
+
+*Windows 11: the title bar takes the colour of the chosen style. On Windows 10 it turns dark or light with the style.*
+
 ## Version 0.24
 - Rotors par le **réseau** : le protocole de Hamlib (« Hamlib NET rotctl ») est ajouté à GS-232 et Prosistel. Choisissez **Réseau**, donnez l'adresse IP et le port (4533 d'habitude), puis **Connecter** : le protocole est trouvé tout seul.
 - Les mises à jour sont aussi cherchées toutes les 6 heures, quand le programme reste ouvert.

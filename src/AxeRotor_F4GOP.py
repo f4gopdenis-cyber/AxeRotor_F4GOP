@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AxeRotor F4GOP - pilotage de deux rotors - version 0.24
+AxeRotor F4GOP - pilotage de deux rotors - version 0.25
 
 Lancement :  py AxeRotor_F4GOP.py
 Les modules Pillow (dessin) et pyserial (port COM) s'installent au premier lancement.
@@ -54,7 +54,7 @@ try:                                # dessin de la fenetre
 except ImportError:
     Image = None
 
-VERSION = "0.24"
+VERSION = "0.25"
 DOSSIER = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else sys.argv[0]))
 FICHIER_CONFIG = os.path.join(DOSSIER, "axerotor_f4gop.json")
 # Reglages des versions 0.1 a 0.16, quand le programme s'appelait Rotors F4GOP
@@ -2407,6 +2407,33 @@ def dessiner_aiguille(base, e, r, dx, taille, style, couleurs, marque="Viseur"):
 
 
 # --------------------------------------------------------- Fenetre principale
+def colorer_titre(fenetre, fond, texte):
+    """Barre de titre de la couleur de la fenetre (Windows 11), ou seulement sombre ou claire
+    (Windows 10).  Ailleurs la barre appartient au systeme. -> vrai si la couleur est prise."""
+    if os.name != "nt":
+        return False
+    import ctypes
+    try:
+        fenetre.update_idletasks()
+        poignee = ctypes.c_void_p(ctypes.windll.user32.GetParent(ctypes.c_void_p(fenetre.winfo_id())))
+
+        def regler(attribut, valeur):
+            v = ctypes.c_int(valeur)
+            return ctypes.windll.dwmapi.DwmSetWindowAttribute(poignee, attribut, ctypes.byref(v), 4) == 0
+
+        r, v, b = rvb(fond)[:3]
+        sombre = int(r * 0.3 + v * 0.59 + b * 0.11 < 128)
+        if not regler(20, sombre):              # 19 sur les premiers Windows 10
+            regler(19, sombre)
+        prise = True
+        for attribut, couleur in ((34, fond), (35, fond), (36, texte)):     # bord, fond, texte
+            r, v, b = rvb(couleur)[:3]
+            prise = regler(attribut, r | v << 8 | b << 16) and prise
+        return prise
+    except (AttributeError, OSError):           # Windows 7
+        return False
+
+
 class Appli(tk.Tk):
     def __init__(self):
         super().__init__()
@@ -2430,7 +2457,8 @@ class Appli(tk.Tk):
         self.long, self.texte_dx, self.udp_bloque = False, "", False
         self.visibles, self.actif = [0], self.config_["actif"]
         self.images, self.attente, self.vue, self.gris, self.minute = {}, None, None, None, 0
-        self.version_logo, self.digital = 0, None
+        self.version_logo, self.digital, self.titre_colore = 0, None, False
+        self.bind_class("Toplevel", "<Map>", lambda ev: colorer_titre(ev.widget, ev.widget["bg"], TEXTE), add="+")
         self.barre, self.t_barre, self.fen_bienvenue = None, None, None
         self.maj, self.maj_prete, self.maj_demandee, self.nouvelles = None, "", False, queue.Queue()
 
@@ -2921,6 +2949,8 @@ class Appli(tk.Tk):
                                  self.frontieres, self.T)
             b = round(plan.rayon * e) + MARGE
             cx, cy = round(self.ox + plan.cx * e), round(self.oy + plan.cy * e)
+            haut = fond.resize((1, 1), Image.BOX, (0, 0, l, min(h, 6))).getpixel((0, 0))
+            self.titre_colore = colorer_titre(self, "#%02x%02x%02x" % haut[:3], self.T["texte"])
             self.base = self.base_nue = fond.crop((cx - b, cy - b, cx + b, cy + b))
             self.gris, rayon = None, round(plan.rayon * e)
             if self.logo_actif():
@@ -4079,6 +4109,15 @@ def autotest(rapport):
             ImageGrab.grab((x, y, x + f.winfo_width(), y + f.winfo_height())).save(
                 os.path.join(os.environ["AXEROTOR_CAPTURE"], "ecran2.png"))
             f.fermer()
+        if os.name == "nt":
+            a.geometry("805x250+40+40")
+            a.attributes("-topmost", True)
+            laisser(1)
+            numero, x, y = sys.getwindowsversion().build, a.winfo_rootx() + 300, a.winfo_rooty()
+            from PIL import ImageGrab
+            vu = [ImageGrab.grab((x, y + k, x + 1, y + k + 1)).getpixel((0, 0))[:3] for k in (-12, 1)]
+            dire("barre de titre (Windows %d) : %s, couleurs vues %s" % (
+                numero, "coloree" if a.titre_colore else "d'origine", vu), a.titre_colore or numero < 22000)
         dire("%d langues, %d styles, 3 tailles" % (len(LANGUES), len(THEMES)), True)
         a.config_["simulation"] = a.simulation = True
         a.demarrer_mode()
