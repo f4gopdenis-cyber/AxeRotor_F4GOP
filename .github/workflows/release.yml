@@ -58,6 +58,7 @@ jobs:
           name: windows
           path: AxeRotor_F4GOP_Windows.zip
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: images-windows
           path: images
@@ -154,6 +155,7 @@ jobs:
           name: linux
           path: AxeRotor_F4GOP_Linux.tar.gz
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: images-linux
           path: images

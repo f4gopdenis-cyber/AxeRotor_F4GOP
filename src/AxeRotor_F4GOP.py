@@ -826,6 +826,15 @@ INCONNUS = set()        # pour les essais : textes sans traduction
 
 
 # ---------------------------------------------------------------- Calculs
+def ports_com():
+    """Ports serie de ce PC. Sous Linux, l'USB d'abord : le reste est souvent fictif."""
+    try:
+        noms = [x.device for x in list_ports.comports()] if serial else []
+    except OSError:
+        return []
+    return noms if os.name == "nt" else sorted(noms, key=lambda n: ("USB" not in n and "ACM" not in n, len(n), n))
+
+
 def nom_du_port(texte):
     """'com4 ' -> 'COM4'. Sous Linux, /dev/ttyUSB0 garde ses minuscules."""
     texte = texte.strip()
@@ -3463,10 +3472,7 @@ class Appli(tk.Tk):
         f.transient(self)
         f.attributes("-topmost", self.config_["dessus"])
         f.resizable(False, False)
-        try:
-            ports = [x.device for x in list_ports.comports()] if serial else []
-        except OSError:
-            ports = []
+        ports = ports_com()
         c = tk.Frame(f, bg=PANNEAU, padx=16, pady=12)
         c.pack(fill="x", pady=(0, 8))
         c.columnconfigure(4, weight=1)
@@ -3713,10 +3719,7 @@ class Appli(tk.Tk):
             e.grid(row=n, column=1, sticky="ew", pady=1)
             return e
 
-        try:
-            ports = [x.device for x in list_ports.comports()] if serial else []
-        except OSError:
-            ports = []
+        ports = ports_com()
         rotors = []
         for i, r in enumerate(c["rotors"]):
             p = page(tr("Rotor %d") % (i + 1))
@@ -4027,8 +4030,11 @@ def autotest(rapport):
             raise RuntimeError("Hamlib absent")
         sortie = subprocess.run([hamlib or "rotctld", "-l"], capture_output=True, text=True, timeout=30,
                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
-        dire("hamlib : les %d boitiers sont connus" % len(BOITIERS),
-             all(re.search(r"^\s*%d\s" % m[0], sortie, re.M) for m in BOITIERS.values()))
+        absents = [nom for nom, m in BOITIERS.items() if not re.search(r"^\s*%d\s" % m[0], sortie, re.M)]
+        # Windows : Hamlib est livre avec le programme. Linux : celui du systeme, parfois ancien.
+        dire("hamlib : %d boitiers sur %d%s" % (len(BOITIERS) - len(absents), len(BOITIERS),
+             " (absents : %s)" % ", ".join(absents) if absents else ""),
+             not absents or os.name != "nt" and len(absents) <= 1)
     except Exception:
         lignes.append("ECHEC  " + traceback.format_exc())
     bon = not any(l.startswith("ECHEC") for l in lignes)
