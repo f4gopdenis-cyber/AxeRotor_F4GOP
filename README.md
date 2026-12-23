@@ -1,4 +1,6 @@
-# <img src="docs/icone.png" width="56" align="center"> AxeRotor F4GOP
+<p align="center"><img src="docs/logo.png" width="320" alt="AxeRotor F4GOP"></p>
+
+# AxeRotor F4GOP
 
 **Programme Windows et Linux pour piloter un ou deux rotors d'antenne.** — [English below](#english)
 

@@ -1,5 +1,10 @@
 # Nouveautés
 
+## Version 0.26
+- Nouveau logo AxeRotor : icône du programme, barre des tâches et fenêtre de bienvenue.
+
+*New AxeRotor logo: program icon, taskbar and welcome window.*
+
 ## Version 0.25
 - Windows 11 : la barre de titre prend la couleur du style choisi, pour une fenêtre d'une seule couleur. Sous Windows 10, elle devient sombre ou claire selon le style.
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AxeRotor F4GOP - pilotage de deux rotors - version 0.25
+AxeRotor F4GOP - pilotage de deux rotors - version 0.26
 
 Lancement :  py AxeRotor_F4GOP.py
 Les modules Pillow (dessin) et pyserial (port COM) s'installent au premier lancement.
@@ -54,7 +54,7 @@ try:                                # dessin de la fenetre
 except ImportError:
     Image = None
 
-VERSION = "0.25"
+VERSION = "0.26"
 DOSSIER = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else sys.argv[0]))
 FICHIER_CONFIG = os.path.join(DOSSIER, "axerotor_f4gop.json")
 # Reglages des versions 0.1 a 0.16, quand le programme s'appelait Rotors F4GOP
@@ -2469,8 +2469,9 @@ class Appli(tk.Tk):
         self.champ_dx.bind("<KeyRelease>", lambda ev: self.calculer_dx())
         self.champ_dx.bind("<Return>", lambda ev: self.tourner_saisie())
         self.rotors = [Rotor(self, i) for i in range(2)]
-        self.icone = self.dessiner_icone()
-        self.iconphoto(True, self.icone)
+        self.logo_axerotor = self.lire_logo()
+        self.icone = self.dessiner_icones()
+        self.iconphoto(True, *self.icone)
 
         self.plan, self.dessus = LARGE, tk.BooleanVar(value=self.config_["dessus"])
         self.t_fenetre = None
@@ -2505,6 +2506,9 @@ class Appli(tk.Tk):
         f.transient(self)
         f.resizable(False, False)
         f.geometry("+%d+%d" % (self.winfo_rootx() + 80, self.winfo_rooty() + 80))
+        if self.logo_axerotor:
+            f.logo = ImageTk.PhotoImage(self.logo_axerotor.resize((170, 170), Image.LANCZOS))
+            tk.Label(f, image=f.logo, bg=PANNEAU).grid(row=0, column=2, rowspan=7, padx=(26, 0))
         tk.Label(f, text=tr("Bienvenue"), bg=PANNEAU, fg=AIGUILLE, font=(POLICE_TEXTE, 16, "bold")).grid(
             row=0, column=0, columnspan=2, sticky="w")
         tk.Label(f, text=tr("Ton locator place la carte et calcule les azimuts."), bg=PANNEAU, fg=DISCRET,
@@ -2911,6 +2915,22 @@ class Appli(tk.Tk):
         self.terres = projeter_carte(*self.centre)
         self.frontieres = projeter_frontieres(*self.centre)
 
+    @staticmethod
+    def lire_logo():
+        """Logo d'AxeRotor, livre avec le programme. None s'il manque : rien de grave."""
+        dossier = getattr(sys, "_MEIPASS", None) or os.path.dirname(os.path.abspath(__file__))
+        try:
+            with Image.open(os.path.join(dossier, "axerotor.png")) as im:
+                return im.convert("RGBA")
+        except (OSError, ValueError):
+            return None
+
+    def dessiner_icones(self):
+        """Le logo, et une simple aiguille pour les tailles ou il serait illisible."""
+        simple = self.dessiner_icone()
+        return [ImageTk.PhotoImage((simple if n < 24 or self.logo_axerotor is None else self.logo_axerotor)
+                                   .resize((n, n), Image.LANCZOS)) for n in (256, 64, 48, 32, 24, 16)]
+
     def dessiner_icone(self):
         im = Image.new("RGBA", (256, 256), (10, 15, 38, 0))
         d = ImageDraw.Draw(im)
@@ -2921,7 +2941,7 @@ class Appli(tk.Tk):
         x, y = polaire(128, 40, 92)
         d.ellipse((x - 16, y - 16, x + 16, y + 16), fill="#fff2cc")
         d.ellipse(rond(128, 15), fill="#ffffff")
-        return ImageTk.PhotoImage(im.resize((64, 64), Image.LANCZOS))
+        return im
 
     # --- ecran
     def redimensionner(self, ev=None):
@@ -4072,6 +4092,7 @@ def autotest(rapport):
         f.champs[0].insert(0, "W1AW")
         f.valider()
         dire("premier lancement : locator exige", f.winfo_exists())
+        dire("logo du programme", a.logo_axerotor is not None)
         f.champs[1].insert(0, "FN31PR")
         f.valider()
         laisser(0.3)
