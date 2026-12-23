@@ -448,6 +448,50 @@ _T = {
                                     "%s: atteso un numero intero.", "%s: ожидается целое число.", "%s：应为整数。"),
     "Rotor %d, ": ("Rotator %d, ", "Rotor %d, ", "Rotor %d, ", "Rotore %d, ", "Ротор %d, ", "旋转器 %d，"),
     "Rotor %d, %s": ("Rotator %d, %s", "Rotor %d, %s", "Rotor %d, %s", "Rotore %d, %s", "Ротор %d, %s", "旋转器 %d，%s"),
+    # --- recherche par indicatif
+    "Indicatif, locator ou azimut": ("Callsign, locator or azimuth", "Rufzeichen, Locator oder Azimut", "Indicativo, locator o azimut",
+                                     "Nominativo, locator o azimut", "Позывной, локатор или азимут", "呼号、网格或方位角"),
+    "Indicatif, locator, azimut": ("Callsign, locator, azimuth", "Rufz., Loc., Azimut", "Indicativo, locator, azimut",
+                                   "Nomin., loc., azimut", "Позывной, локатор", "呼号、网格、方位角"),
+    "Tape un indicatif (W1AW), un locator (FN20) ou un azimut (290)": (
+        "Type a callsign (W1AW), a locator (FN20) or an azimuth (290)", "Rufzeichen (W1AW), Locator (FN20) oder Azimut (290) eingeben",
+        "Escribe un indicativo (W1AW), un locator (FN20) o un azimut (290)", "Scrivi un nominativo (W1AW), un locator (FN20) o un azimut (290)",
+        "Введите позывной (W1AW), локатор (FN20) или азимут (290)", "输入呼号（W1AW）、网格（FN20）或方位角（290）"),
+    "Recherche...": ("Searching...", "Suche...", "Buscando...", "Ricerca...", "Поиск...", "正在查找..."),
+    "Introuvable": ("Not found", "Nicht gefunden", "No encontrado", "Non trovato", "Не найдено", "未找到"),
+    "Pas de réponse": ("No answer", "Keine Antwort", "Sin respuesta", "Nessuna risposta", "Нет ответа", "无应答"),
+    "Indicatif inconnu : tape son locator": (
+        "Unknown callsign: type the locator", "Unbekanntes Rufzeichen: Locator eingeben", "Indicativo desconocido: escribe su locator",
+        "Nominativo sconosciuto: scrivi il locator", "Неизвестный позывной: введите локатор", "未知呼号：请输入网格"),
+    "Annuaire injoignable : tape son locator": (
+        "Callbook unreachable: type the locator", "Callbook nicht erreichbar: Locator eingeben", "Directorio inaccesible: escribe su locator",
+        "Callbook irraggiungibile: scrivi il locator", "Справочник недоступен: введите локатор", "无法访问呼号簿：请输入网格"),
+    "En mer ou en vol : pas de position": (
+        "At sea or in flight: no position", "Auf See oder im Flug: keine Position", "En el mar o en vuelo: sin posición",
+        "In mare o in volo: nessuna posizione", "В море или в полёте: нет координат", "海上或空中：无位置"),
+    "%s · %s (position du pays)": ("%s · %s (country position)", "%s · %s (Position des Landes)", "%s · %s (posición del país)",
+                                   "%s · %s (posizione del paese)", "%s · %s (координаты страны)", "%s · %s（国家位置）"),
+    "Annuaires": ("Callbooks", "Callbooks", "Directorios", "Callbook", "Справочники", "呼号簿"),
+    "Pour trouver un OM par son indicatif.\nSans compte : position du pays seulement.": (
+        "To find a station by its callsign.\nWithout an account: country position only.",
+        "Zum Finden einer Station über das Rufzeichen.\nOhne Konto: nur die Position des Landes.",
+        "Para encontrar una estación por su indicativo.\nSin cuenta: solo la posición del país.",
+        "Per trovare una stazione dal nominativo.\nSenza account: solo la posizione del paese.",
+        "Поиск станции по позывному.\nБез учётной записи: только координаты страны.",
+        "通过呼号查找电台。\n无账号：仅国家位置。"),
+    "HamQTH.com : compte gratuit": ("HamQTH.com: free account", "HamQTH.com: kostenloses Konto", "HamQTH.com: cuenta gratuita",
+                                    "HamQTH.com: account gratuito", "HamQTH.com: бесплатная учётная запись", "HamQTH.com：免费账号"),
+    "QRZ.com : abonnement XML payant": ("QRZ.com: paid XML subscription", "QRZ.com: kostenpflichtiges XML-Abo", "QRZ.com: suscripción XML de pago",
+                                        "QRZ.com: abbonamento XML a pagamento", "QRZ.com: платная подписка XML", "QRZ.com：付费 XML 订阅"),
+    "Nom d'utilisateur": ("User name", "Benutzername", "Usuario", "Nome utente", "Имя пользователя", "用户名"),
+    "Mot de passe": ("Password", "Passwort", "Contraseña", "Password", "Пароль", "密码"),
+    "Les mots de passe restent sur ce PC, et ne vont qu'à leur site.": (
+        "Passwords stay on this PC and go only to their own site.", "Passwörter bleiben auf diesem PC und gehen nur an ihre Website.",
+        "Las contraseñas quedan en este PC y solo van a su propio sitio.", "Le password restano su questo PC e vanno solo al proprio sito.",
+        "Пароли хранятся на этом ПК и отправляются только на свой сайт.", "密码仅保存在本机，只发送给对应网站。"),
+    "%s  annuaire %s : %s": ("%s  callbook %s: %s",),
+    "compte refusé, à vérifier dans Options avancées": ("account refused, to be checked in Advanced options",),
+    "pas de réponse (%s)": ("no answer (%s)",),
     # --- premier lancement et mise a jour
     "Bienvenue": ("Welcome", "Willkommen", "Bienvenido", "Benvenuto", "Добро пожаловать", "欢迎"),
     "Ton locator place la carte et calcule les azimuts.": (

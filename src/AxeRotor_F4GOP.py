@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AxeRotor F4GOP - pilotage de deux rotors - version 0.26
+AxeRotor F4GOP - pilotage de deux rotors - version 0.27
 
 Lancement :  py AxeRotor_F4GOP.py
 Les modules Pillow (dessin) et pyserial (port COM) s'installent au premier lancement.
@@ -41,6 +41,7 @@ from collections import deque
 from tkinter import font as tkfont
 from tkinter import colorchooser, filedialog, messagebox, ttk
 
+import axerotor_annuaire as annuaire
 import axerotor_maj as maj
 from axerotor_langues import CARDINAUX, LANGUES, TRADUCTIONS
 
@@ -54,7 +55,7 @@ try:                                # dessin de la fenetre
 except ImportError:
     Image = None
 
-VERSION = "0.26"
+VERSION = "0.27"
 DOSSIER = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else sys.argv[0]))
 FICHIER_CONFIG = os.path.join(DOSSIER, "axerotor_f4gop.json")
 # Reglages des versions 0.1 a 0.16, quand le programme s'appelait Rotors F4GOP
@@ -103,6 +104,7 @@ ROTOR_DEFAUT = {
 }
 CONFIG_DEFAUT = {
     "accueil": False, "chercher_maj": True,
+    "annuaires": {"HamQTH": ["", ""], "QRZ.com": ["", ""]},     # nom, mot de passe protege
     "langue": "", "indicatif": "", "fenetre": "", "locator": "IN98QR", "double_clic": False, "unite": "km", "dessus": False,
     "simulation": False, "reseau_local": False,
     "ligne_grise": True, "aiguille": "Lumineuse", "couleur": "Or", "couleur2": "Bleu",
@@ -1090,6 +1092,10 @@ def verifier_config(c):
     if not isinstance(c["police_degres"], str) or not c["police_degres"]:
         raise ValueError(tr("Police non valable."))
     entier(c["taille_logo"], 30, 300, tr("Taille du logo"))
+    if set(c["annuaires"]) != {"HamQTH", "QRZ.com"} or not all(
+            isinstance(v, list) and len(v) == 2 and all(isinstance(t, str) for t in v)
+            for v in c["annuaires"].values()):
+        raise ValueError("Annuaires.")
     if c["unite"] not in ("km", "miles"):
         raise ValueError(tr("Unité inconnue."))
 
@@ -2457,6 +2463,7 @@ class Appli(tk.Tk):
         self.long, self.texte_dx, self.udp_bloque = False, "", False
         self.visibles, self.actif = [0], self.config_["actif"]
         self.images, self.attente, self.vue, self.gris, self.minute = {}, None, None, None, 0
+        self.fiches, self.info_dx, self.cherche_om, self.t_om = {}, "", "", None
         self.version_logo, self.digital, self.titre_colore = 0, None, False
         self.bind_class("Toplevel", "<Map>", lambda ev: colorer_titre(ev.widget, ev.widget["bg"], TEXTE), add="+")
         self.barre, self.t_barre, self.fen_bienvenue = None, None, None
@@ -3046,7 +3053,7 @@ class Appli(tk.Tk):
         if p.reglages["decalage2"] is not None:
             self.bouton_rond(x0 + DL - 96, y0 + 66, 76, 36, tr("Ant. %d") % p.antenne, self.changer_antenne)
             self.texte(x0 + DL - 20, y0 + 120, "", 13, self.T["discret"], True, "e", "autre")
-        self.texte(x0 + 20, y0 + 209, tr("Locator ou azimut"), 12, self.T["discret"])
+        self.texte(x0 + 20, y0 + 209, tr("Indicatif, locator ou azimut"), 12, self.T["discret"])
         self.champ_dx.config(font=(POLICE_TEXTE, -max(9, round(17 * e)), "bold"))
         t.create_window(self.ox + (x0 + 95) * e, self.oy + (y0 + 243) * e, window=self.champ_dx,
                         width=round(134 * e), height=round(28 * e))
@@ -3056,7 +3063,7 @@ class Appli(tk.Tk):
         t.tag_bind("court", "<Button-1>", lambda ev: self.choisir_chemin(False))
         t.tag_bind("long", "<Button-1>", lambda ev: self.choisir_chemin(True))
         aide = tr("Clique sur la carte, ou tape puis Tourner")
-        self.texte(x0 + 20, y0 + 282, aide, self.tenir(aide, 11.5, DL - 36, False), self.T["discret"])
+        self.texte(x0 + 20, y0 + 282, aide, self.tenir(aide, 11.5, DL - 36, False), self.T["discret"], marque="aide")
         for x, l_, nom, action, genre in (
                 (0, 82, "◀  10°", lambda: self.rotors[self.actif].pas(-1), "normal"),
                 (91, 82, "10°  ▶", lambda: self.rotors[self.actif].pas(1), "normal"),
@@ -3099,7 +3106,9 @@ class Appli(tk.Tk):
         t.create_window(self.ox + (x + 54) * e, self.oy + (y + 16) * e, window=self.champ_dx,
                         width=round(94 * e), height=round(23 * e))
         self.bouton_rond(x + 116, y, 88, 32, tr("Tourner"), self.tourner_saisie, "or", 13)
-        self.texte(x, y + 47, tr("Locator ou azimut"), 12, self.T["accent"], True, marque="dx")
+        aide = tr("Indicatif, locator, azimut")
+        self.taille_dx = self.tenir(aide, 12, 124)
+        self.texte(x, y + 47, aide, self.taille_dx, self.T["accent"], True, marque="dx")
         # cale a droite : "long" finit au bord du bandeau, quelle que soit la langue
         petit = self.tenir(tr("court") + tr("long"), 11.5, 62)
         n = self.texte(x + 134, y + 47, "court", petit, self.T["discret"], True, marque="court")
@@ -3330,7 +3339,9 @@ class Appli(tk.Tk):
                      else tr("●  Non connecté"), fill=self.T["ok"] if lie else self.T["alerte"])
         t.itemconfig("point", fill=self.T["accent"] if self.simulation else self.T["ok"] if lie else self.T["alerte"])
         calme = fr(p.texte_info) in ("Liaison OK", "Arrêté", "Arrêtée (dernière position reçue)")
-        if calme and p.az is not None:
+        if calme and self.info_dx and self.plan.compact:
+            t.itemconfig("etat", text=self.info_dx, fill=self.T["discret"])
+        elif calme and p.az is not None:
             t.itemconfig("etat", text=tr("%s  ·  arrêtée") % tr(VENTS[round(p.az / 22.5) % 16]), fill=self.T["discret"])
         else:
             t.itemconfig("etat", text=p.texte_info, fill=self.T[{VERT: "ok", ROUGE: "alerte", ORANGE: "attente"}.get(p.couleur, "discret")])
@@ -3377,13 +3388,19 @@ class Appli(tk.Tk):
         self.calculer_dx()
 
     def tourner_saisie(self):
-        texte, p = self.champ_dx.get().strip(), self.rotors[self.actif]
+        self.calculer_dx()                      # aussi apres un collage a la souris
+        texte, p = self.champ_dx.get().strip().upper(), self.rotors[self.actif]
         if re.fullmatch(r"\d{1,3}", texte) and int(texte) <= 360:
             p.aller(int(texte))
         elif self.dx:
             p.aller(self.dx["court"] + (180 if self.long else 0))
+        elif annuaire.est_indicatif(texte):     # pas encore trouve : chercher, sans tourner
+            if self.fiches.get(texte, {}).get("panne"):
+                del self.fiches[texte]
+            if texte not in self.fiches:
+                self.chercher_om(texte)
         else:
-            p.dire(tr("Tape un locator (FN20) ou un azimut (290)"))
+            p.dire(tr("Tape un indicatif (W1AW), un locator (FN20) ou un azimut (290)"))
 
     def editer_memoire(self, n):
         """Petite fenetre : nom et azimut d'une memoire."""
@@ -3476,7 +3493,7 @@ class Appli(tk.Tk):
                 lu = json.load(f)
             # Les reglages absents (fichier de la 0.1) gardent leur valeur d'origine.
             cfg["accueil"] = lu.get("accueil", True)        # deja utilise : pas de bienvenue
-            for cle in ("chercher_maj", "langue", "indicatif", "fenetre", "locator", "double_clic", "unite", "dessus", "simulation", "reseau_local",
+            for cle in ("chercher_maj", "annuaires", "langue", "indicatif", "fenetre", "locator", "double_clic", "unite", "dessus", "simulation", "reseau_local",
                         "ligne_grise", "aiguille", "couleur", "couleur2",
                         "fond", "taille_logo", "actif", "style", "boutons", "couleurs_boutons",
                         "police_degres", "couleur_degres", "degres_cadran", "marque",
@@ -3497,6 +3514,8 @@ class Appli(tk.Tk):
         try:
             with open(FICHIER_CONFIG, "w", encoding="utf-8") as fic:
                 json.dump(self.config_, fic, ensure_ascii=False, indent=2)
+            if os.name != "nt" and any(v[1] for v in self.config_["annuaires"].values()):
+                os.chmod(FICHIER_CONFIG, 0o600)
         except OSError as e:
             messagebox.showwarning(tr("Réglages"), tr("Réglages non enregistrés :\n%s") % e,
                                    parent=parent or self)
@@ -3546,33 +3565,90 @@ class Appli(tk.Tk):
 
     # --- correspondant
     def calculer_dx(self):
-        texte = self.champ_dx.get().strip()
-        self.dx, self.texte_dx = None, ""
+        texte = self.champ_dx.get().strip().upper()
+        self.dx, self.texte_dx, self.info_dx, fiche = None, "", "", None
+        if self.t_om:
+            self.after_cancel(self.t_om)
+        self.t_om = None
         try:
             lat, lon = locator_vers_latlon(texte)
         except ValueError:
             if re.fullmatch(r"\d{1,3}", texte) and int(texte) <= 360:
                 self.texte_dx = tr("Azimut %d°") % int(texte)
+            elif annuaire.est_indicatif(texte):
+                fiche = self.fiches.get(texte)
+                if fiche is None:               # on attend la fin de la frappe avant de chercher
+                    self.texte_dx = tr("Recherche...") if texte == self.cherche_om else "..."
+                    self.t_om = self.after(900, lambda: self.chercher_om(texte))
+                elif "raison" in fiche:
+                    self.texte_dx, self.info_dx = tr(fiche["titre"]), tr(fiche["raison"])
             elif len(texte) >= 6:
                 self.texte_dx = tr("Non reconnu")
-            self.afficher_dx()
-            return
+            if not fiche or "raison" in fiche:
+                self.afficher_dx()
+                return
+            lat, lon = fiche["lat"], fiche["lon"]
+            self.info_dx = ("%s · %s · %s" % (texte, fiche["locator"], fiche["site"]) if fiche["precis"] else
+                            tr("%s · %s (position du pays)") % (texte, fiche["pays"][:24]))
         court, km = cap_distance(*self.centre, lat, lon)
         cap = round(court + 180 if self.long else court) % 360
         self.dx = {"court": court, "km": km, "long": self.long}
         dist = 2 * math.pi * 6371 - km if self.long else km
         if self.config_["unite"] == "miles":
             dist /= 1.609344
-        self.texte_dx = "%d° · %s %s" % (cap, format(round(dist), ",").replace(",", " "),
-                                         self.config_["unite"])
+        self.texte_dx = "%s%d° · %s %s" % ("≈ " if fiche and not fiche["precis"] else "", cap,
+                                           format(round(dist), ",").replace(",", " "), self.config_["unite"])
         self.afficher_dx()
 
     def afficher_dx(self):
         t = self.toile
-        t.itemconfig("dx", text=self.texte_dx or (tr("Locator ou azimut") if self.plan.compact else ""),
-                     fill=self.T["accent"] if self.texte_dx else self.T["discret"])
+        texte = self.texte_dx or (tr("Indicatif, locator, azimut") if self.plan.compact else "")
+        t.itemconfig("dx", text=texte, fill=self.T["accent"] if self.texte_dx else self.T["discret"])
+        if self.plan.compact:
+            taille = self.tenir(texte, 12, 124)
+        else:
+            taille = self.tenir(texte, 16, 150)
+            t.itemconfig("aide", text=self.info_dx or tr("Clique sur la carte, ou tape puis Tourner"),
+                         fill=self.T["texte"] if self.info_dx else self.T["discret"])
+        t.itemconfig("dx", font=self.police(taille, True))
         t.itemconfig("court", fill=self.T["discret"] if self.long else self.T["accent"])
         t.itemconfig("long", fill=self.T["accent"] if self.long else self.T["discret"])
+
+    # --- recherche d'un OM par son indicatif
+    def chercher_om(self, appel):
+        """Cherche sa position sur Internet. L'antenne ne bouge pas : l'OM voit d'abord
+        l'azimut, puis clique sur Tourner."""
+        if appel == self.cherche_om:
+            return
+        self.cherche_om = appel
+        comptes = {site: (nom, annuaire.retrouver(garde))
+                   for site, (nom, garde) in self.config_["annuaires"].items()}
+
+        def noter(site, cause):
+            self.journal.put(tr("%s  annuaire %s : %s") % (time.strftime("%H:%M:%S"), site, (
+                tr("compte refusé, à vérifier dans Options avancées") if cause == "refuse" else
+                tr("pas de réponse (%s)") % cause)))
+
+        def travail():
+            try:
+                fiche = annuaire.chercher(appel, comptes, noter)
+            except annuaire.Introuvable as e:
+                fiche = {"titre": "Introuvable", "raison": "En mer ou en vol : pas de position"
+                         if "mer" in str(e) else "Indicatif inconnu : tape son locator"}
+            except Exception:       # panne d'Internet ou reponse inattendue
+                fiche = {"titre": "Pas de réponse", "raison": "Annuaire injoignable : tape son locator",
+                         "panne": True}
+            return lambda: self.om_trouve(appel, fiche)
+
+        self.en_arriere_plan(travail)
+        self.calculer_dx()
+
+    def om_trouve(self, appel, fiche):
+        if self.cherche_om == appel:
+            self.cherche_om = ""
+        self.fiches[appel] = fiche
+        if self.champ_dx.get().strip().upper() == appel:
+            self.calculer_dx()
 
     # --- fenetres annexes
     def ouvrir_reglages(self):
@@ -3899,6 +3975,21 @@ class Appli(tk.Tk):
         boutons = liste(p, 11, tr("Boutons"), c["boutons"], BOUTONS, tr("couleur : clic droit sur un bouton"))
         cherche = liste(p, 12, tr("Chercher les mises à jour"), "Oui" if c["chercher_maj"] else "Non",
                         ("Oui", "Non"), tr("au démarrage et toutes les 6 heures"))
+        p = page(tr("Annuaires"))
+        tk.Label(p, text=tr("Pour trouver un OM par son indicatif.\n"
+                            "Sans compte : position du pays seulement."), bg=PANNEAU, fg=TEXTE, justify="left",
+                 font=(POLICE_TEXTE, 10)).grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 10))
+        comptes, n = {}, 1
+        for site, aide in (("HamQTH", "HamQTH.com : compte gratuit"), ("QRZ.com", "QRZ.com : abonnement XML payant")):
+            nom, garde = c["annuaires"][site]
+            tk.Label(p, text=tr(aide), bg=PANNEAU, fg=AIGUILLE, font=(POLICE_TEXTE, 11, "bold")).grid(
+                row=n, column=0, columnspan=3, sticky="w", pady=(8, 2))
+            a, b = saisie(p, n + 1, tr("Nom d'utilisateur"), nom), saisie(p, n + 2, tr("Mot de passe"), "")
+            b.config(show="•")
+            b.insert(0, annuaire.retrouver(garde))
+            comptes[site], n = (a, b), n + 3
+        tk.Label(p, text=tr("Les mots de passe restent sur ce PC, et ne vont qu'à leur site."), bg=PANNEAU, fg=DISCRET,
+                 font=(POLICE_TEXTE, 9)).grid(row=n, column=0, columnspan=3, sticky="w", pady=(10, 0))
         livre.select(onglet)
 
         def entier(texte, quoi, vide=False):
@@ -3910,7 +4001,11 @@ class Appli(tk.Tk):
             return int(texte)
 
         def lire():
-            n = {"accueil": c["accueil"], "chercher_maj": cherche.get() == "Oui",
+            n = {"accueil": c["accueil"],
+                 "annuaires": {site: [a.get().strip(), annuaire.proteger(b.get()) if b.get() !=
+                                      annuaire.retrouver(c["annuaires"][site][1]) else c["annuaires"][site][1]]
+                               for site, (a, b) in comptes.items()},
+                 "chercher_maj": cherche.get() == "Oui",
                  "langue": c["langue"], "indicatif": c["indicatif"], "fenetre": c["fenetre"], "fond": c["fond"], "couleurs_boutons": c["couleurs_boutons"],
                  "police_degres": c["police_degres"], "couleur_degres": c["couleur_degres"],
                  "degres_cadran": c["degres_cadran"], "marque": c["marque"],
@@ -3956,6 +4051,10 @@ class Appli(tk.Tk):
                 nouveau["memoires"] = memoires_du_lieu(nouveau["memoires"], c["locator"], nouveau["locator"])
                 self.config_ = nouveau
                 self.calculer_carte()
+            if nouveau["annuaires"] != c["annuaires"]:      # nouveaux comptes : tout rechercher
+                self.fiches.clear()
+                annuaire.REFUSES.clear()
+                annuaire.SESSIONS.clear()
             self.config_, self.simulation = nouveau, nouveau["simulation"]
             self.enregistrer(f)
             f.destroy()
@@ -3965,7 +4064,7 @@ class Appli(tk.Tk):
             self.demarrer_udp()
             self.calculer_dx()
 
-        f.valider, f.champs, f.memoires = valider, rotors, memoires
+        f.valider, f.champs, f.memoires, f.comptes = valider, rotors, memoires, comptes
         bas = tk.Frame(f, bg=PANNEAU)
         bas.pack(fill="x", pady=(12, 0))
         self.bouton(bas, tr("Enregistrer"), valider, fond="#2f56a8", gras=True).pack(side="right")
@@ -4092,6 +4191,9 @@ def autotest(rapport):
         f.champs[0].insert(0, "W1AW")
         f.valider()
         dire("premier lancement : locator exige", f.winfo_exists())
+        secret = "Essai é & 73"
+        garde = annuaire.proteger(secret)
+        dire("mot de passe garde et relu", secret not in garde and annuaire.retrouver(garde) == secret)
         dire("logo du programme", a.logo_axerotor is not None)
         f.champs[1].insert(0, "FN31PR")
         f.valider()
@@ -4109,7 +4211,7 @@ def autotest(rapport):
             a.ouvrir_reglages()
             a.update()
             a.fen_reglages.fermer()
-            for onglet in range(4):
+            for onglet in range(5):
                 a.ouvrir_avance(onglet)
                 a.update()
                 a.fen_reglages.valider()

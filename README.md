@@ -47,7 +47,8 @@ AxeRotor écoute sur les mêmes ports UDP que PstRotator : 12000 et 12040 pour l
 
 ## Ce qu'il fait
 
-- Clic sur la carte, locator, azimut ou mémoire pour tourner ; chemin court ou long.
+- Clic sur la carte, indicatif, locator, azimut ou mémoire pour tourner ; chemin court ou long.
+- Recherche d'un OM par son **indicatif** : position du pays sans compte, position de l'OM avec un compte HamQTH (gratuit) ou un abonnement XML QRZ.com. Les mots de passe restent sur votre PC (chiffrés sous Windows) et ne vont qu'à leur site.
 - Ligne grise en temps réel, ou votre logo à la place de la carte.
 - Deuxième antenne décalée sur le même mât.
 - Fenêtre réductible jusqu'à un bandeau avec toutes les commandes.
@@ -122,6 +123,10 @@ After that, a banner offers each update: one click installs it. Your settings an
 ### Other software
 
 AxeRotor listens on the same UDP ports as PstRotator: 12000 and 12040 for rotator 1, 12002 and 12041 for rotator 2. Set up your software (OpsLog, Log4OM, N1MM+, DXLog.net…) as you would for PstRotator, and close PstRotator.
+
+### Finding a station by its callsign
+
+Type a **callsign** in the box: AxeRotor shows azimuth and distance, then turns when you click **Rotate**. Without an account you get the country position; with a free HamQTH account or a QRZ.com XML subscription you get the station position (Settings → Advanced options → Callbooks). Passwords stay on your PC (encrypted on Windows) and go only to their own site.
 
 ### Safety
 

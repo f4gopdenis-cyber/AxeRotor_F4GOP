@@ -1,5 +1,11 @@
 # Nouveautés
 
+## Version 0.27
+- La case « locator » accepte aussi un **indicatif** : AxeRotor cherche la position de l'OM sur Internet et affiche l'azimut et la distance. L'antenne ne tourne que si vous cliquez sur **Tourner**.
+- Sans compte : position du pays (marquée « ≈ »). Avec un compte gratuit HamQTH, ou un abonnement XML QRZ.com : position de l'OM. À régler dans **Options avancées → Annuaires**.
+
+*The locator box also accepts a **callsign**: AxeRotor finds the station on the Internet and shows azimuth and distance. The antenna only turns when you click **Rotate**. Country position without an account; station position with a free HamQTH account or a QRZ.com XML subscription (Advanced options → Callbooks).*
+
 ## Version 0.26
 - Nouveau logo AxeRotor : icône du programme, barre des tâches et fenêtre de bienvenue.
 

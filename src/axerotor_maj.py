@@ -54,15 +54,19 @@ def plus_recente(autre, ici):
     return bool(numero(autre)) and numero(autre) > numero(ici)
 
 
-def ouvrir(adresse, delai):
+def contexte_https():
     contexte = ssl.create_default_context()         # certificats de Windows...
     try:
         import certifi                              # ... et ceux livres avec le programme
         contexte.load_verify_locations(certifi.where())
     except (ImportError, OSError):
         pass
+    return contexte
+
+
+def ouvrir(adresse, delai):
     demande = urllib.request.Request(adresse, headers={"User-Agent": NOM})
-    return urllib.request.urlopen(demande, timeout=delai, context=contexte)
+    return urllib.request.urlopen(demande, timeout=delai, context=contexte_https())
 
 
 def chercher():
