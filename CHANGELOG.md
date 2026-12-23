@@ -1,5 +1,10 @@
 # Nouveautés
 
+## Version 0.29
+- Huit ambiances **néon** : bleu, violet, vert, rouge, ambre, trio, festival et cyan. À choisir dans **Options avancées → Général → Style d'écran**, ou par un clic droit dans la fenêtre. Les réglages, le journal et les menus prennent aussi ces couleurs.
+
+*Eight neon screen styles: blue, purple, green, red, amber, trio, festival and cyan (Advanced options → General → Screen style, or right-click in the window). Settings, log and menus follow the same colours.*
+
 ## Version 0.28
 - Bouton « ♥ Faire un don » dans Réglages et au clic droit, pour ceux qui veulent soutenir AxeRotor. Le programme reste entièrement gratuit.
 
