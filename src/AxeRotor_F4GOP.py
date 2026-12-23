@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AxeRotor F4GOP - pilotage de deux rotors - version 0.22
+AxeRotor F4GOP - pilotage de deux rotors - version 0.23
 
 Lancement :  py AxeRotor_F4GOP.py
 Les modules Pillow (dessin) et pyserial (port COM) s'installent au premier lancement.
@@ -54,13 +54,20 @@ try:                                # dessin de la fenetre
 except ImportError:
     Image = None
 
-VERSION = "0.22"
+VERSION = "0.23"
 DOSSIER = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else sys.argv[0]))
 FICHIER_CONFIG = os.path.join(DOSSIER, "axerotor_f4gop.json")
 # Reglages des versions 0.1 a 0.16, quand le programme s'appelait Rotors F4GOP
 ANCIENS = [os.path.join(d, "rotors_f4gop.json") for d in
            (DOSSIER, os.path.join(os.path.dirname(DOSSIER), "Rotors_F4GOP"))]
 FICHIER_LOGO = os.path.join(DOSSIER, "logo_perso.png")
+
+if sys.platform.startswith("linux") and getattr(sys, "frozen", False):
+    # Les programmes lances d'ici (rotctld, navigateur) doivent utiliser les bibliotheques du systeme.
+    avant = os.environ.pop("LD_LIBRARY_PATH_ORIG", None)
+    os.environ.pop("LD_LIBRARY_PATH", None)
+    if avant:
+        os.environ["LD_LIBRARY_PATH"] = avant
 
 AUTO = "Automatique (GS-232, Prosistel)"
 # Boitiers pilotes par Hamlib : numero du modele, vitesse, sait donner sa position.
@@ -819,6 +826,12 @@ INCONNUS = set()        # pour les essais : textes sans traduction
 
 
 # ---------------------------------------------------------------- Calculs
+def nom_du_port(texte):
+    """'com4 ' -> 'COM4'. Sous Linux, /dev/ttyUSB0 garde ses minuscules."""
+    texte = texte.strip()
+    return texte if texte.startswith("/") else texte.upper()
+
+
 def locator_vers_latlon(loc):
     """Centre du carre locator (4 ou 6 caracteres). ValueError si invalide."""
     loc = loc.strip().upper()
@@ -1159,7 +1172,8 @@ class LienHamlib:
     def __init__(self, r):
         programme = chercher_rotctld()
         if not programme:
-            raise OSError(tr("il manque le dossier 'hamlib' à côté du programme"))
+            raise OSError(tr("il manque le dossier 'hamlib' à côté du programme") if os.name == "nt" else
+                          tr("il faut installer Hamlib : sudo apt install libhamlib-utils"))
         modele, _, self.lecture = BOITIERS[r["boitier"]]
         com = r["liaison"] == "com"
         cible = r["com"] if com else "%s:%s" % (r["ip"], r["port"])
@@ -1221,6 +1235,8 @@ def expliquer(erreur, r):
     """Message clair pour une liaison qui ne s'ouvre pas."""
     texte = str(erreur)
     if r["liaison"] == "com":
+        if os.name != "nt" and "Permission denied" in texte:
+            return tr("%s refusé : tape  sudo usermod -aG dialout $USER  puis redémarre.") % r["com"]
         if "PermissionError" in texte or "Access" in texte:
             return tr("%s est occupé : ferme PstRotator, puis réessaie.") % r["com"]
         if "FileNotFoundError" in texte or "No such file" in texte:
@@ -3594,7 +3610,7 @@ class Appli(tk.Tk):
             if f.occupe:
                 return
             n = dict(self.config_["rotors"][i], nom=nom.get().strip() or r["nom"],
-                     liaison=liaison.get(), com=com.get().strip().upper())
+                     liaison=liaison.get(), com=nom_du_port(com.get()))
             n["boitier"] = boitier.get().replace(" (non testé)", "")
             if n["boitier"] != self.config_["rotors"][i]["boitier"]:
                 n["vitesse"] = 9600 if n["boitier"] == AUTO else BOITIERS[n["boitier"]][1]
@@ -3711,7 +3727,7 @@ class Appli(tk.Tk):
                 "ip": saisie(p, 2, "Adresse IP", r["ip"], "réseau, comme dans PstRotator"),
                 "port": saisie(p, 3, "Port réseau", r["port"], "réseau, comme dans PstRotator"),
                 "com": liste(p, 4, "Port COM", r["com"], ports,
-                             "exemple : COM5" if serial else "il faut installer pyserial", True),
+                             "exemple : COM5" if serial and os.name == "nt" else "exemple : /dev/ttyUSB0" if serial else "il faut installer pyserial", True),
                 "vitesse": liste(p, 5, "Vitesse (bauds)", r["vitesse"], VITESSES, "port COM"),
                 "protocole": liste(p, 6, "Protocole", r["protocole"], PROTOCOLES,
                                    "le même que dans PstRotator"),
@@ -3785,7 +3801,7 @@ class Appli(tk.Tk):
             for i, ch in enumerate(rotors, 1):
                 r = {k: e.get().strip() for k, e in ch.items()}
                 r["liaison"] = "com" if r["liaison"] == "Port COM" else "reseau"
-                r["com"] = r["com"].upper()
+                r["com"] = nom_du_port(r["com"])
                 avant = c["rotors"][i - 1]
                 meme = all(r[k] == avant[k] for k in ("liaison", "ip", "port", "com"))
                 r["derniere"] = avant["derniere"] if meme else None
@@ -3973,6 +3989,23 @@ def autotest(rapport):
                 a.ouvrir_avance(onglet)
                 a.update()
                 a.fen_reglages.valider()
+        if os.environ.get("AXEROTOR_CAPTURE"):          # image de controle de la fabrication
+            from PIL import ImageGrab
+            a.choisir_la_langue("fr")
+            a.regler("style", "Satellite")
+            for k, taille in enumerate(("1180x780", "805x250")):
+                a.geometry(taille + "+0+0")
+                laisser(0.8)
+                x, y = a.winfo_rootx(), a.winfo_rooty()
+                ImageGrab.grab((x, y, x + a.winfo_width(), y + a.winfo_height())).save(
+                    os.path.join(os.environ["AXEROTOR_CAPTURE"], "ecran%d.png" % k))
+            a.ouvrir_reglages()
+            laisser(0.6)
+            f = a.fen_reglages
+            x, y = f.winfo_rootx(), f.winfo_rooty()
+            ImageGrab.grab((x, y, x + f.winfo_width(), y + f.winfo_height())).save(
+                os.path.join(os.environ["AXEROTOR_CAPTURE"], "ecran2.png"))
+            f.fermer()
         dire("%d langues, %d styles, 3 tailles" % (len(LANGUES), len(THEMES)), True)
         a.config_["simulation"] = a.simulation = True
         a.demarrer_mode()
@@ -3990,6 +4023,8 @@ def autotest(rapport):
             dire("ports COM : %d" % len(list(list_ports.comports())), True)
         else:
             dire("module des ports COM", False)
+        if not hamlib and os.name != "nt":
+            raise RuntimeError("Hamlib absent")
         sortie = subprocess.run([hamlib or "rotctld", "-l"], capture_output=True, text=True, timeout=30,
                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
         dire("hamlib : les %d boitiers sont connus" % len(BOITIERS),

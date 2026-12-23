@@ -1,46 +1,32 @@
-# A chaque envoi sur main : si la version de src/AxeRotor_F4GOP.py n'est pas encore publiee,
-# GitHub fabrique le programme, l'essaie sous Windows, puis publie la version vX.YY.
-# Un seul essai en echec, et rien n'est publie.
+# Fabrique AxeRotor pour Windows 10 / 11, Windows 7 / 8 et Linux, et essaie chaque programme.
+# Sur main : si la version de src/AxeRotor_F4GOP.py n'est pas encore publiee, et si TOUS les
+# essais sont bons, publie la version vX.YY. Sur une branche essai/... : rien n'est publie.
 name: Release
 
 on:
   push:
-    branches: [main]
-    paths: ["src/**", "tests/**", "CHANGELOG.md", ".github/**", "requirements-build.txt"]
+    branches: [main, "essai/**"]
+    paths: ["src/**", "tests/**", "CHANGELOG.md", ".github/**", "requirements-build*.txt"]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: release
+  group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   windows:
     runs-on: windows-latest
     timeout-minutes: 30
-    env:
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-
-      - name: Version
-        id: ver
-        shell: bash
-        run: |
-          v=$(grep -m1 -oP '^VERSION = "\K[0-9.]+' src/AxeRotor_F4GOP.py)
-          echo "version=$v" >> "$GITHUB_OUTPUT"
-          if gh release view "v$v" >/dev/null 2>&1; then echo "nouvelle=non" >> "$GITHUB_OUTPUT"
-          else echo "nouvelle=oui" >> "$GITHUB_OUTPUT"; fi
-
       - name: Outils
         run: python -m pip install -r requirements-build.txt
-
       - name: Fabrication
         working-directory: src
         shell: bash
@@ -49,13 +35,71 @@ jobs:
           cp -r hamlib dist/AxeRotor_F4GOP/
           cp ../LICENSE dist/AxeRotor_F4GOP/LICENSE.txt
           cp ../THIRD_PARTY.md dist/AxeRotor_F4GOP/THIRD_PARTY.txt
-
       - name: Essais (langues, mise a jour)
         shell: bash
         env:
           AXEROTOR_FABRIQUE: ${{ github.workspace }}\src\dist\AxeRotor_F4GOP
         run: python -m unittest discover -s tests -v
+      - name: Autotest du programme
+        working-directory: src
+        shell: pwsh
+        run: |
+          $env:AXEROTOR_CAPTURE = "$env:GITHUB_WORKSPACE\images"; mkdir $env:AXEROTOR_CAPTURE | Out-Null
+          $r = "$env:RUNNER_TEMP\rapport.txt"
+          $p = Start-Process "dist\AxeRotor_F4GOP\AxeRotor_F4GOP.exe" -ArgumentList "--autotest", $r -PassThru
+          if (-not $p.WaitForExit(300000)) { $p.Kill(); throw "autotest bloque" }
+          Get-Content $r
+          if (-not (Select-String -Path $r -Pattern "^RESULTAT : OK" -Quiet)) { throw "autotest en echec" }
+      - name: Archive
+        shell: pwsh
+        run: Compress-Archive -Path src\dist\AxeRotor_F4GOP -DestinationPath AxeRotor_F4GOP_Windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: AxeRotor_F4GOP_Windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: images-windows
+          path: images
 
+  win7:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.8"
+          architecture: x64
+      - name: Outils
+        run: python -m pip install -r requirements-build-win7.txt
+      - name: Bibliotheque C universelle (absente de certains Windows 7)
+        working-directory: src
+        shell: pwsh
+        run: |
+          $d = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Redist" -Recurse -Directory -Filter x64 -ErrorAction SilentlyContinue |
+               Where-Object { $_.FullName -match '\\ucrt\\DLLs\\x64$' } | Select-Object -First 1
+          if (-not $d) { throw "bibliotheque C universelle introuvable" }
+          mkdir ucrt | Out-Null
+          Copy-Item "$($d.FullName)\*.dll" ucrt\
+          echo "$((Get-ChildItem ucrt).Count) fichiers"
+      - name: Fabrication (un seul fichier .exe)
+        working-directory: src
+        shell: bash
+        run: |
+          pyinstaller --noconfirm --clean --onefile --windowed --hidden-import PIL._tkinter_finder --add-binary "ucrt/*.dll;." \
+            --icon axerotor.ico --distpath dist/AxeRotor_F4GOP --name AxeRotor_F4GOP AxeRotor_F4GOP.py
+          cp -r hamlib dist/AxeRotor_F4GOP/
+          cp ../LICENSE dist/AxeRotor_F4GOP/LICENSE.txt
+          cp ../THIRD_PARTY.md dist/AxeRotor_F4GOP/THIRD_PARTY.txt
+      - name: Aucune fonction absente de Windows 7
+        working-directory: src
+        run: python ..\.github\scripts\win7check.py build\AxeRotor_F4GOP\Analysis-00.toc
+      - name: Essais (langues, mise a jour)
+        shell: bash
+        env:
+          AXEROTOR_FABRIQUE: ${{ github.workspace }}\src\dist\AxeRotor_F4GOP
+        run: python -m unittest discover -s tests -v
       - name: Autotest du programme
         working-directory: src
         shell: pwsh
@@ -65,21 +109,73 @@ jobs:
           if (-not $p.WaitForExit(300000)) { $p.Kill(); throw "autotest bloque" }
           Get-Content $r
           if (-not (Select-String -Path $r -Pattern "^RESULTAT : OK" -Quiet)) { throw "autotest en echec" }
-
-      - name: Archive et nouveautes
+      - name: Archive
         shell: pwsh
-        run: |
-          Compress-Archive -Path src\dist\AxeRotor_F4GOP -DestinationPath AxeRotor_F4GOP_Windows.zip
-          $t = Get-Content CHANGELOG.md -Raw -Encoding utf8
-          $v = [regex]::Escape("${{ steps.ver.outputs.version }}")
-          $m = [regex]::Match($t, "(?ms)^## Version $v\s*?\n(.*?)(?=^## |\z)")
-          if (-not $m.Success) { throw "version absente de CHANGELOG.md" }
-          $m.Groups[1].Value.Trim() | Set-Content notes.md -Encoding utf8
+        run: Compress-Archive -Path src\dist\AxeRotor_F4GOP -DestinationPath AxeRotor_F4GOP_Win7.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: win7
+          path: AxeRotor_F4GOP_Win7.zip
 
-      - name: Publication
-        if: steps.ver.outputs.nouvelle == 'oui' && github.ref == 'refs/heads/main'
-        shell: bash
+  linux:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Outils
         run: |
-          v="${{ steps.ver.outputs.version }}"
-          gh release create "v$v" AxeRotor_F4GOP_Windows.zip --target "$GITHUB_SHA" \
-            --title "AxeRotor F4GOP $v" --notes-file notes.md --latest
+          sudo apt-get update && sudo apt-get install -y xvfb libhamlib-utils
+          python -m pip install -r requirements-build.txt
+      - name: Fabrication
+        working-directory: src
+        run: |
+          pyinstaller --noconfirm --clean --hidden-import PIL._tkinter_finder --name AxeRotor_F4GOP AxeRotor_F4GOP.py
+          cp axerotor.png installer_menu.sh dist/AxeRotor_F4GOP/
+          cp ../LICENSE dist/AxeRotor_F4GOP/LICENSE.txt
+          cp ../THIRD_PARTY.md dist/AxeRotor_F4GOP/THIRD_PARTY.txt
+      - name: Essais (langues, mise a jour)
+        env:
+          AXEROTOR_FABRIQUE: ${{ github.workspace }}/src/dist/AxeRotor_F4GOP
+        run: xvfb-run -a python -m unittest discover -s tests -v
+      - name: Autotest du programme
+        run: |
+          mkdir images
+          AXEROTOR_CAPTURE="$PWD/images" LANG=fr_FR.UTF-8 timeout 300 xvfb-run -a -s "-screen 0 1540x950x24" \
+            src/dist/AxeRotor_F4GOP/AxeRotor_F4GOP --autotest "$RUNNER_TEMP/rapport.txt" || true
+          cat "$RUNNER_TEMP/rapport.txt"
+          grep -q "^RESULTAT : OK" "$RUNNER_TEMP/rapport.txt"
+      - name: Archive
+        run: tar -C src/dist -czf AxeRotor_F4GOP_Linux.tar.gz AxeRotor_F4GOP
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: AxeRotor_F4GOP_Linux.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: images-linux
+          path: images
+
+  publication:
+    needs: [windows, win7, linux]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: fichiers
+      - name: Publication
+        run: |
+          v=$(grep -m1 -oP '^VERSION = "\K[0-9.]+' src/AxeRotor_F4GOP.py)
+          if gh release view "v$v" >/dev/null 2>&1; then echo "v$v est deja publiee"; exit 0; fi
+          awk -v v="$v" '$0 == "## Version " v {on=1; next} on && /^## / {exit} on' CHANGELOG.md > notes.md
+          grep -q . notes.md || { echo "::error::version absente de CHANGELOG.md"; exit 1; }
+          gh release create "v$v" fichiers/windows/*.zip fichiers/win7/*.zip fichiers/linux/*.tar.gz \
+            --target "$GITHUB_SHA" --title "AxeRotor F4GOP $v" --notes-file notes.md --latest

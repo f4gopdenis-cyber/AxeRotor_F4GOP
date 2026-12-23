@@ -1,16 +1,30 @@
 # <img src="docs/icone.png" width="56" align="center"> AxeRotor F4GOP
 
-**Programme Windows pour piloter un ou deux rotors d'antenne.** — [English below](#english)
+**Programme Windows et Linux pour piloter un ou deux rotors d'antenne.** — [English below](#english)
 
 ![Fenêtre principale](docs/fenetre.png)
 
 ## Téléchargement
 
-👉 **[AxeRotor_F4GOP_Windows.zip](https://github.com/f4gopdenis-cyber/AxeRotor_F4GOP/releases/latest)** (Windows 10 / 11, 64 bits)
+| Votre PC (64 bits) | Fichier |
+|---|---|
+| **Windows 10 / 11** | [AxeRotor_F4GOP_Windows.zip](https://github.com/f4gopdenis-cyber/AxeRotor_F4GOP/releases/latest/download/AxeRotor_F4GOP_Windows.zip) |
+| **Windows 7 / 8** | [AxeRotor_F4GOP_Win7.zip](https://github.com/f4gopdenis-cyber/AxeRotor_F4GOP/releases/latest/download/AxeRotor_F4GOP_Win7.zip) |
+| **Linux** (Ubuntu 22.04+, Debian 12, Mint 21…) | [AxeRotor_F4GOP_Linux.tar.gz](https://github.com/f4gopdenis-cyber/AxeRotor_F4GOP/releases/latest/download/AxeRotor_F4GOP_Linux.tar.gz) |
+
+**Windows**
 
 1. Décompressez le dossier `AxeRotor_F4GOP` où vous voulez (Documents, Bureau…), mais pas dans « Program Files ».
 2. Lancez `AxeRotor_F4GOP.exe`. Si Windows affiche un avertissement : « Informations complémentaires », puis « Exécuter quand même ».
 3. Indiquez votre indicatif et votre locator, choisissez le port, cliquez sur **Connecter**.
+
+Windows 7 doit avoir le Service Pack 1 et ses mises à jour (KB2533623). Cette version n'a pas encore été essayée sur un vrai Windows 7 : vos retours sont les bienvenus.
+
+**Linux**
+
+1. Ouvrez l'archive dans votre dossier personnel, puis lancez `AxeRotor_F4GOP`. Pour l'ajouter au menu : `sh installer_menu.sh`.
+2. Pour le port USB : `sudo usermod -aG dialout $USER`, puis redémarrez. Le port s'appelle par exemple `/dev/ttyUSB0`.
+3. Pour les boîtiers par Hamlib seulement : `sudo apt install libhamlib-utils`.
 
 Ensuite, le programme se met à jour par un bandeau, en un clic. Vos réglages et votre logo sont gardés.
 
@@ -61,17 +75,31 @@ Licence [GNU GPL v3](LICENSE). Composants tiers : [THIRD_PARTY.md](THIRD_PARTY.m
 
 ## English
 
-**Windows program to control one or two antenna rotators.**
+**Windows and Linux program to control one or two antenna rotators.**
 
 ![Main window](docs/window.png)
 
 ### Download
 
-👉 **[AxeRotor_F4GOP_Windows.zip](https://github.com/f4gopdenis-cyber/AxeRotor_F4GOP/releases/latest)** (Windows 10 / 11, 64-bit)
+| Your PC (64-bit) | File |
+|---|---|
+| **Windows 10 / 11** | [AxeRotor_F4GOP_Windows.zip](https://github.com/f4gopdenis-cyber/AxeRotor_F4GOP/releases/latest/download/AxeRotor_F4GOP_Windows.zip) |
+| **Windows 7 / 8** | [AxeRotor_F4GOP_Win7.zip](https://github.com/f4gopdenis-cyber/AxeRotor_F4GOP/releases/latest/download/AxeRotor_F4GOP_Win7.zip) |
+| **Linux** (Ubuntu 22.04+, Debian 12, Mint 21…) | [AxeRotor_F4GOP_Linux.tar.gz](https://github.com/f4gopdenis-cyber/AxeRotor_F4GOP/releases/latest/download/AxeRotor_F4GOP_Linux.tar.gz) |
+
+**Windows**
 
 1. Unzip the `AxeRotor_F4GOP` folder anywhere (Documents, Desktop…), but not in "Program Files".
 2. Start `AxeRotor_F4GOP.exe`. If Windows shows a warning: "More info", then "Run anyway".
 3. Enter your callsign and locator, choose the port, click **Connect**.
+
+Windows 7 needs Service Pack 1 and its updates (KB2533623). This version has not been tried on a real Windows 7 yet: reports are welcome.
+
+**Linux**
+
+1. Unpack the archive in your home folder, then start `AxeRotor_F4GOP`. To add it to the menu: `sh installer_menu.sh`.
+2. For the USB port: `sudo usermod -aG dialout $USER`, then restart. The port is for example `/dev/ttyUSB0`.
+3. For Hamlib controllers only: `sudo apt install libhamlib-utils`.
 
 After that, a banner offers each update: one click installs it. Your settings and logo are kept.
 

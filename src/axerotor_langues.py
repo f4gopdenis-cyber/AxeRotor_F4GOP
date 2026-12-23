@@ -489,6 +489,11 @@ _T = {
     "adresse de téléchargement refusée": ("download address refused",),
     "version publiée sans empreinte de contrôle": ("published version has no checksum",),
     "fichier abîmé pendant le téléchargement": ("file damaged during the download",), "archive refusée": ("archive refused",),
+    "exemple : /dev/ttyUSB0": ("example: /dev/ttyUSB0", "Beispiel: /dev/ttyUSB0", "ejemplo: /dev/ttyUSB0", "esempio: /dev/ttyUSB0",
+                               "пример: /dev/ttyUSB0", "例如 /dev/ttyUSB0"),
+    "%s refusé : tape  sudo usermod -aG dialout $USER  puis redémarre.": (
+        "%s refused: type  sudo usermod -aG dialout $USER  then restart.",),
+    "il faut installer Hamlib : sudo apt install libhamlib-utils": ("Hamlib must be installed: sudo apt install libhamlib-utils",),
     # --- messages techniques et journal : anglais seulement
     "inconnue": ("unknown",), "vitesse": ("speed",), "course": ("rotation range",), "parking": ("park",),
     "ouverture": ("beamwidth",),
