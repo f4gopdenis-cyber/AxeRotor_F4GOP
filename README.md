@@ -44,6 +44,13 @@ AxeRotor écoute sur les mêmes ports UDP que PstRotator : 12000 et 12040 pour l
 - Arrêt automatique si l'antenne ne bouge plus pendant 8 secondes, ou si sa position est perdue pendant la rotation.
 - **Surveillez toujours votre antenne** et gardez la main sur l'arrêt du boîtier. Ce programme est fourni sans garantie.
 
+## Soutenir AxeRotor
+
+AxeRotor est **gratuit** et le restera. Si vous voulez soutenir son développement, un don est possible par PayPal :
+👉 **[paypal.me/F4GOP](https://www.paypal.com/paypalme/F4GOP)**
+
+Merci ! — 73, Denis F4GOP
+
 ## Contact
 
 Denis, F4GOP (IN98QR) — f4gop.denis@gmail.com. En cas de problème : **Journal → Copier tout**, et envoyez-moi le texte.
@@ -85,6 +92,13 @@ AxeRotor listens on the same UDP ports as PstRotator: 12000 and 12040 for rotato
 - STOP is sent to the controller as soon as you click it, or with the Esc key.
 - Automatic stop if the antenna has not moved for 8 seconds, or if its position is lost while turning.
 - **Always watch your antenna** and stay within reach of the controller. This program comes without any warranty.
+
+### Support AxeRotor
+
+AxeRotor is **free** and will stay free. If you wish to support its development, you can make a donation with PayPal:
+👉 **[paypal.me/F4GOP](https://www.paypal.com/paypalme/F4GOP)**
+
+Thank you! — 73, Denis F4GOP
 
 ### Contact
 
