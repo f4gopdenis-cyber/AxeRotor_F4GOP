@@ -1,0 +1,6 @@
+__pycache__/
+build/
+dist/
+*.spec
+axerotor_f4gop.json
+logo_perso.png
