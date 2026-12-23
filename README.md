@@ -34,7 +34,10 @@ Ensuite, le programme se met à jour par un bandeau, en un clic. Vos réglages e
 |---|---|
 | D Prosistel (Visual Rotor), port COM | Essayé en vrai avec un Yaesu G-1000DXC |
 | Yaesu GS-232A / GS-232B, port COM ou réseau | Essayé seulement avec un boîtier simulé |
+| Hamlib NET rotctl, par le réseau (port 4533 d'habitude) | Essayé seulement avec le rotor fictif de Hamlib |
 | HyGain DCU-1, DCU-2 / DCU-3, Green Heron RT-21, Rotor-EZ, ERC DF9GR, SPID RAK / RAU, SPID RAS / BIG-RAS, M2 RC2800, Easycom 1 et 2, Radant AZ-1, SARtek (par Hamlib) | **Non testé** : vos retours sont les bienvenus |
+
+**Boîtier sur le réseau** (Wi-Fi ou Ethernet) : dans Réglages, choisissez **Réseau**, donnez l'adresse IP et le port, puis **Connecter**. AxeRotor trouve seul le protocole (GS-232, Prosistel ou Hamlib).
 
 ## Autres logiciels
 
@@ -109,7 +112,10 @@ After that, a banner offers each update: one click installs it. Your settings an
 |---|---|
 | D Prosistel (Visual Rotor), COM port | Tested on real hardware with a Yaesu G-1000DXC |
 | Yaesu GS-232A / GS-232B, COM port or network | Tested with a simulated controller only |
+| Hamlib NET rotctl, over the network (usually port 4533) | Tested with Hamlib's dummy rotator only |
 | HyGain DCU-1, DCU-2 / DCU-3, Green Heron RT-21, Rotor-EZ, ERC DF9GR, SPID RAK / RAU, SPID RAS / BIG-RAS, M2 RC2800, Easycom 1 and 2, Radant AZ-1, SARtek (through Hamlib) | **Untested**: reports are welcome |
+
+**Controller on the network** (Wi-Fi or Ethernet): in Settings, choose **Network**, enter the IP address and port, then **Connect**. AxeRotor finds the protocol by itself (GS-232, Prosistel or Hamlib).
 
 ### Other software
 

@@ -1,5 +1,13 @@
 # Nouveautés
 
+## Version 0.24
+- Rotors par le **réseau** : le protocole de Hamlib (« Hamlib NET rotctl ») est ajouté à GS-232 et Prosistel. Choisissez **Réseau**, donnez l'adresse IP et le port (4533 d'habitude), puis **Connecter** : le protocole est trouvé tout seul.
+- Les mises à jour sont aussi cherchées toutes les 6 heures, quand le programme reste ouvert.
+- Le journal écrit « arrivé » seulement quand l'antenne est arrêtée.
+- Alerte si le boîtier refuse un STOP, ou si la liaison tombe à ce moment-là.
+
+*New: rotators over the network with the Hamlib protocol (rotctl, usually port 4533), found automatically like GS-232 and Prosistel; updates are also checked every 6 hours; warning if a STOP is refused or lost.*
+
 ## Version 0.23
 - Version **Linux** 64 bits (Ubuntu 22.04 et plus récents, Debian 12, Mint 21…).
 - Version **Windows 7 / 8** 64 bits.

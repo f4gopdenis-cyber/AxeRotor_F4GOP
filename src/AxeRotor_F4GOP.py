@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AxeRotor F4GOP - pilotage de deux rotors - version 0.23
+AxeRotor F4GOP - pilotage de deux rotors - version 0.24
 
 Lancement :  py AxeRotor_F4GOP.py
 Les modules Pillow (dessin) et pyserial (port COM) s'installent au premier lancement.
@@ -54,7 +54,7 @@ try:                                # dessin de la fenetre
 except ImportError:
     Image = None
 
-VERSION = "0.23"
+VERSION = "0.24"
 DOSSIER = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else sys.argv[0]))
 FICHIER_CONFIG = os.path.join(DOSSIER, "axerotor_f4gop.json")
 # Reglages des versions 0.1 a 0.16, quand le programme s'appelait Rotors F4GOP
@@ -966,7 +966,8 @@ def projeter_carte(lat0, lon0):
 
 
 PROSISTEL = "D Prosistel"
-PROTOCOLES = ("GS-232A", "GS-232B", PROSISTEL)
+ROTCTL = "Hamlib NET rotctl"             # par le reseau seulement, port 4533 d'habitude
+PROTOCOLES = ("GS-232A", "GS-232B", PROSISTEL, ROTCTL)
 
 
 def lire_reponse(ligne):
@@ -1047,7 +1048,7 @@ def verifier_config(c):
             raise ValueError(q + tr("port réseau : de 1 à 65535."))
         entier(r["vitesse"], 300, 921600, q + "vitesse")
         if r["protocole"] not in PROTOCOLES or r["butee"] not in ("Nord", "Sud") \
-                or r["course"] not in (360, 450):
+                or r["course"] not in (360, 450) or r["protocole"] == ROTCTL and r["liaison"] == "com":
             raise ValueError(q + tr("protocole, course ou butée inconnus."))
         entier(r["decalage1"], -180, 180, q + tr("décalage antenne 1"))
         if r["decalage2"] is not None:
@@ -1212,7 +1213,7 @@ class LienHamlib:
             except OSError:
                 time.sleep(0.1)
         self.s.settimeout(12)
-        self.tampon = b""
+        self.tampon, self.elevation = b"", "0"
 
     def ligne(self):
         while b"\n" not in self.tampon:
@@ -1236,8 +1237,11 @@ class LienHamlib:
         reponse = self.ligne()
         if reponse.startswith("RPRT"):
             return None
-        self.ligne()                            # elevation, sans interet ici
-        return round(float(reponse.replace(",", "."))) % 720
+        elevation = self.ligne()                # renvoyee telle quelle avec chaque ordre d'azimut
+        if re.fullmatch(r"-?\d+(\.\d+)?", elevation):
+            self.elevation = elevation
+        az = round(float(reponse.replace(",", ".")))
+        return az % 360 if az < 0 else az % 720
 
     def fermer(self):
         if getattr(self, "s", None):
@@ -1245,6 +1249,34 @@ class LienHamlib:
         if self.processus.poll() is None:
             self.processus.kill()
         self.processus.wait()
+
+
+class LienRotctl(LienHamlib):
+    """Boitier (ou autre PC) qui parle deja le protocole reseau de Hamlib : rien a lancer ici."""
+    lecture = True
+
+    def __init__(self, r, attente=3):
+        self.nom = "%s:%s" % (r["ip"], r["port"])
+        self.s = socket.create_connection((r["ip"], int(r["port"])), timeout=3)
+        self.s.settimeout(attente)
+        self.tampon, self.elevation = b"", "0"
+
+    def fermer(self):
+        self.s.close()
+
+
+def essayer_rotctl(r):
+    """Azimut si le boitier parle rotctl, sinon None. Ne demande que la position."""
+    try:
+        lien = LienRotctl(r, 1.5)
+    except OSError:
+        return None                             # l'erreur sera expliquee par detecter()
+    try:
+        return lien.position()
+    except (OSError, ValueError):
+        return None
+    finally:
+        lien.fermer()
 
 
 def expliquer(erreur, r):
@@ -1280,6 +1312,10 @@ def detecter(r):
             return r["protocole"], r["vitesse"], az
         finally:
             lien.fermer()
+    if r["liaison"] == "reseau" and r["port"] == "4533":
+        az = essayer_rotctl(r)
+        if az is not None:
+            return ROTCTL, r["vitesse"], az
     vitesses = [r["vitesse"]]
     if r["liaison"] == "com":
         vitesses += [v for v in (9600, 4800, 1200) if v != r["vitesse"]]
@@ -1312,6 +1348,10 @@ def detecter(r):
             raise OSError(tr("La liaison s'est coupée : %s") % e) from None
         finally:
             lien.fermer()
+    if r["liaison"] == "reseau" and r["port"] != "4533":
+        az = essayer_rotctl(r)
+        if az is not None:
+            return ROTCTL, r["vitesse"], az
     raise OSError(tr("%s s'ouvre, mais le boîtier ne répond pas. Est-il allumé ?")
                   % (r["com"] if r["liaison"] == "com" else tr("La liaison")))
 
@@ -1379,11 +1419,12 @@ class LiaisonReelle(threading.Thread):
                 self.alarme = texte
             return
         if self.cible is not None and self.ordre is None:
-            if ecart_angle(self.az, self.cible) <= 3:
+            reste = ecart_angle(self.az, self.cible)
+            if self.repere[1] is None or ecart_angle(self.az, self.repere[1]) >= 1:
+                self.repere = (t, self.az)
+            elif reste <= 3 and t - self.repere[0] > (1.5 if reste < 1 else 3.5):   # ne bouge plus
                 self.note(tr("arrivé à %d° (demandé %d°)") % (self.az, self.cible))
                 self.cible = None
-            elif self.repere[1] is None or ecart_angle(self.az, self.repere[1]) >= 1:
-                self.repere = (t, self.az)
             elif t - self.repere[0] > self.BLOCAGE:
                 texte = tr("NE BOUGE PLUS à %d° (demandé %d°)") % (self.az, self.cible)
                 self.note(texte + tr(" : STOP automatique"))
@@ -1402,7 +1443,7 @@ class LiaisonReelle(threading.Thread):
     def fermer(self):
         self.fin.set()
         self.join(0.6)      # laisse partir le STOP et liberer le port COM
-        if self.is_alive() and isinstance(self.lien, LienHamlib):
+        if self.is_alive() and hasattr(self.lien, "processus"):
             self.lien.processus.kill()          # ne jamais laisser rotctld derriere nous
 
     def run(self):
@@ -1418,7 +1459,7 @@ class LiaisonReelle(threading.Thread):
             except (OSError, ValueError) as e:
                 if not self.fin.is_set():
                     self.note(tr("liaison perdue ou impossible : %s") % e)
-            if self.cible is not None and not self.fin.is_set():
+            if (self.cible is not None or self.demande_stop.is_set()) and not self.fin.is_set():
                 self.alarme = tr("LIAISON PERDUE EN ROTATION : surveille l'antenne !")
                 self.note(self.alarme)
             self.ordre = self.cible = self.t_stop = None
@@ -1435,12 +1476,12 @@ class LiaisonReelle(threading.Thread):
         self.connecte = True
         self.message, self.couleur = tr("Connecté, attente de la position"), ORANGE
         tampon, dernier_envoi, dernier_octet = "", 0.0, 0.0
-        derniere_position, muet = time.monotonic(), False
+        derniere_position, muet, reveil = time.monotonic(), False, False
         self.az = self.derniere if self.prosistel else None
         while not self.fin.is_set():
             if self.demande_stop.is_set():
-                self.demande_stop.clear()
                 lien.envoyer(b"\x02AG999\r" if self.prosistel else b"S\r")
+                self.demande_stop.clear()
                 self.note(tr("envoyé : %s (STOP)") % ("AG999" if self.prosistel else "S"))
                 self.t_stop, self.pos_stop = time.monotonic(), None
             ordre = self.ordre
@@ -1494,9 +1535,11 @@ class LiaisonReelle(threading.Thread):
                     muet = True
                     self.note(tr("le boîtier se tait, dernière position : %s")
                               % ("inconnue" if self.az is None else "%d°" % self.az))
-                    if self.cible is None:
-                        lien.envoyer(b"\x02AS\r")
-                        self.note(tr("envoyé : AS (réveil)"))
+                    reveil = True
+                if reveil and self.cible is None:
+                    reveil = False
+                    lien.envoyer(b"\x02AS\r")
+                    self.note(tr("envoyé : AS (réveil)"))
                 if self.cible is not None:
                     self.message, self.couleur = tr("En rotation vers %d°") % self.cible, VERT
                 elif self.az is None:
@@ -1520,11 +1563,12 @@ class LiaisonHamlib(LiaisonReelle):
     """Memes services et memes securites, mais par Hamlib."""
 
     def __init__(self, reglages, journal):
-        self.sans_lecture = not BOITIERS[reglages["boitier"]][2]
+        self.reseau = reglages["boitier"] == AUTO
+        self.sans_lecture = not self.reseau and not BOITIERS[reglages["boitier"]][2]
         super().__init__(dict(reglages, protocole="Hamlib"), journal)
 
     def ouvrir(self, r):
-        return LienHamlib(r)
+        return LienRotctl(r) if self.reseau else LienHamlib(r)
 
     def dialoguer(self, lien):
         self.aveugle = self.sans_lecture
@@ -1535,9 +1579,14 @@ class LiaisonHamlib(LiaisonReelle):
         prochaine, vue = 0.0, time.monotonic()
         while not self.fin.is_set():
             if self.demande_stop.is_set():
-                self.demande_stop.clear()
-                lien.ordre("S")
-                self.note(tr("envoyé : STOP"))
+                try:
+                    lien.ordre("S")
+                    self.demande_stop.clear()
+                    self.note(tr("envoyé : STOP"))
+                except ValueError as e:
+                    self.demande_stop.clear()
+                    self.alarme = tr("STOP REFUSÉ : coupe au boîtier !")
+                    self.note("%s (%s)" % (self.alarme, e))
                 self.t_stop, self.pos_stop = time.monotonic(), None
                 if self.aveugle:
                     self.az, self.message = None, tr("STOP envoyé, position inconnue")
@@ -1546,7 +1595,7 @@ class LiaisonHamlib(LiaisonReelle):
             if ordre is not None:
                 self.repere, self.t_stop = (time.monotonic(), None), None
                 try:
-                    lien.ordre("P %d 0" % ordre)
+                    lien.ordre("P %d %s" % (ordre, lien.elevation))
                     self.note(tr("envoyé : aller à %d°") % ordre)
                 except ValueError as e:
                     self.note(tr("ordre refusé par Hamlib : %s") % e)
@@ -2415,8 +2464,8 @@ class Appli(tk.Tk):
         if fait:
             self.montrer_barre(tr("Mise à jour faite : version %s") % VERSION if fait == "ok" else
                                tr("La mise à jour n'a pas réussi, la version %s est gardée") % VERSION, duree=12)
-        if self.config_["chercher_maj"] and not os.environ.get("AXEROTOR_SANS_MAJ"):
-            self.after(5000, self.chercher_maj)
+        if not os.environ.get("AXEROTOR_SANS_MAJ"):
+            self.after(5000, self.veiller_maj)
 
     # --- premier lancement
     def bienvenue(self):
@@ -2507,6 +2556,12 @@ class Appli(tk.Tk):
                 suite = lambda e=e: self.maj_ratee(e)
             self.nouvelles.put(suite)
         threading.Thread(target=fil, daemon=True).start()
+
+    def veiller_maj(self):
+        """Au demarrage, puis toutes les 6 heures : beaucoup laissent le programme ouvert."""
+        if self.config_["chercher_maj"] and self.barre is None:
+            self.chercher_maj()
+        self.after(6 * 3600 * 1000, self.veiller_maj)
 
     def chercher_maj(self, demande=False):
         """demande : l'OM l'a demande au menu, on lui repond dans tous les cas."""
@@ -3407,7 +3462,8 @@ class Appli(tk.Tk):
             if self.simulation:
                 p.moteur = RotorSimule((300, 60)[i], r)
             elif est_configure(r):
-                p.moteur = (LiaisonReelle if r["boitier"] == AUTO else LiaisonHamlib)(r, self.journal)
+                p.moteur = (LiaisonReelle if r["boitier"] == AUTO and r["protocole"] != ROTCTL
+                            else LiaisonHamlib)(r, self.journal)
             else:
                 p.moteur = None
         # On ne montre que les rotors regles (les deux en simulation).
@@ -3612,8 +3668,13 @@ class Appli(tk.Tk):
             for w in (l_ip, l_port, ip, port):
                 (w.grid if liaison.get() == "reseau" else w.grid_remove)()
 
+        def choisir():
+            if liaison.get() == "reseau" and not port.get():
+                port.insert(0, "4533")          # le port habituel, comme dans PstRotator
+            montrer()
+
         for texte, v in ((tr("USB / port COM"), "com"), (tr("Réseau"), "reseau")):
-            tk.Radiobutton(choix, text=texte, value=v, variable=liaison, command=montrer, bg=PANNEAU,
+            tk.Radiobutton(choix, text=texte, value=v, variable=liaison, command=choisir, bg=PANNEAU,
                            fg=TEXTE, selectcolor=CHAMP, activebackground=PANNEAU,
                            activeforeground=TEXTE, font=(POLICE_TEXTE, 10),
                            highlightthickness=0).pack(side="left")
@@ -3629,6 +3690,8 @@ class Appli(tk.Tk):
                 n["vitesse"] = 9600 if n["boitier"] == AUTO else BOITIERS[n["boitier"]][1]
             if n["liaison"] == "reseau":
                 n.update(ip=ip.get().strip(), port=port.get().strip())
+            elif n["protocole"] == ROTCTL:
+                n["protocole"] = "GS-232A"      # rotctl n'existe pas sur un port COM
             if not est_configure(n):
                 etat.config(text=tr("Choisis d'abord le port COM.") if n["liaison"] == "com"
                             else tr("Il faut l'adresse IP et le port."), fg=ORANGE)
@@ -3682,7 +3745,7 @@ class Appli(tk.Tk):
         b = self.bouton(c, tr("Connecter"), connecter, fond="#2f56a8", taille=11, gras=True)
         b.grid(row=10, column=0, columnspan=2, sticky="ew")
         return {"nom": nom, "liaison": liaison, "com": com, "ip": ip, "port": port, "etat": etat,
-                "montrer": montrer, "connecter": connecter, "boitier": boitier,
+                "montrer": montrer, "choisir": choisir, "connecter": connecter, "boitier": boitier,
                 "antenne2": antenne2}
 
     def ouvrir_avance(self, onglet=0):
@@ -3785,7 +3848,7 @@ class Appli(tk.Tk):
         style = liste(p, 10, tr("Style d'écran"), c["style"], tuple(THEMES), tr("ou clic droit dans la fenêtre"))
         boutons = liste(p, 11, tr("Boutons"), c["boutons"], BOUTONS, tr("couleur : clic droit sur un bouton"))
         cherche = liste(p, 12, tr("Chercher les mises à jour"), "Oui" if c["chercher_maj"] else "Non",
-                        ("Oui", "Non"), tr("au démarrage, sur GitHub"))
+                        ("Oui", "Non"), tr("au démarrage et toutes les 6 heures"))
         livre.select(onglet)
 
         def entier(texte, quoi, vide=False):

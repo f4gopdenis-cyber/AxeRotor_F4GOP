@@ -483,8 +483,12 @@ _T = {
                                    "Проверить обновления", "检查更新"),
     "Chercher les mises à jour": ("Check for updates ", "Nach Updates suchen ", "Buscar actualizaciones ", "Cerca aggiornamenti ",
                                   "Проверять обновления", "检查更新 "),
-    "au démarrage, sur GitHub": ("at start-up, on GitHub", "beim Start, auf GitHub", "al iniciar, en GitHub", "all'avvio, su GitHub",
-                                 "при запуске, на GitHub", "启动时，通过 GitHub"),
+    "STOP REFUSÉ : coupe au boîtier !": (
+        "STOP REFUSED: switch off the controller!", "STOP ABGELEHNT: Steuergerät ausschalten!", "STOP RECHAZADO: ¡apaga el controlador!",
+        "STOP RIFIUTATO: spegni il controller!", "STOP ОТКЛОНЁН: выключите контроллер!", "停止被拒绝：请关闭控制器！"),
+    "au démarrage et toutes les 6 heures": (
+        "at start-up and every 6 hours", "beim Start und alle 6 Stunden", "al iniciar y cada 6 horas", "all'avvio e ogni 6 ore",
+        "при запуске и каждые 6 часов", "启动时及每 6 小时"),
     "%s  mise à jour : %s": ("%s  update: %s",),
     "adresse de téléchargement refusée": ("download address refused",),
     "version publiée sans empreinte de contrôle": ("published version has no checksum",),
