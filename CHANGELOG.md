@@ -1,5 +1,10 @@
 # Nouveautés
 
+## Version 0.28
+- Bouton « ♥ Faire un don » dans Réglages et au clic droit, pour ceux qui veulent soutenir AxeRotor. Le programme reste entièrement gratuit.
+
+*"♥ Donate" button in Settings and in the right-click menu, for those who wish to support AxeRotor. The program stays completely free.*
+
 ## Version 0.27
 - La case « locator » accepte aussi un **indicatif** : AxeRotor cherche la position de l'OM sur Internet et affiche l'azimut et la distance. L'antenne ne tourne que si vous cliquez sur **Tourner**.
 - Sans compte : position du pays (marquée « ≈ »). Avec un compte gratuit HamQTH, ou un abonnement XML QRZ.com : position de l'OM. À régler dans **Options avancées → Annuaires**.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AxeRotor F4GOP - pilotage de deux rotors - version 0.27
+AxeRotor F4GOP - pilotage de deux rotors - version 0.28
 
 Lancement :  py AxeRotor_F4GOP.py
 Les modules Pillow (dessin) et pyserial (port COM) s'installent au premier lancement.
@@ -55,7 +55,7 @@ try:                                # dessin de la fenetre
 except ImportError:
     Image = None
 
-VERSION = "0.27"
+VERSION = "0.28"
 DOSSIER = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else sys.argv[0]))
 FICHIER_CONFIG = os.path.join(DOSSIER, "axerotor_f4gop.json")
 # Reglages des versions 0.1 a 0.16, quand le programme s'appelait Rotors F4GOP
@@ -116,6 +116,8 @@ CONFIG_DEFAUT = {
                  ["Afr. du Sud", 154], ["Inde", 78], ["Japon", 31], ["Australie", 65],
                  ["", None], ["", None], ["", None], ["", None]],
 }
+DON = "https://www.paypal.com/paypalme/F4GOP"
+
 # Endroits des memoires d'origine : leur azimut est calcule depuis le locator de l'OM.
 LIEUX = {"USA Est": (40.5, -75), "USA Ouest": (34, -118), "Caraïbes": (16.2, -61.5), "Brésil": (-23, -46.5),
          "Afr. du Sud": (-26.2, 28), "Inde": (28.6, 77.2), "Japon": (35.7, 139.7), "Australie": (-33.8, 151)}
@@ -2499,9 +2501,16 @@ class Appli(tk.Tk):
         fait = maj.bilan()
         if fait:
             self.montrer_barre(tr("Mise à jour faite : version %s") % VERSION if fait == "ok" else
-                               tr("La mise à jour n'a pas réussi, la version %s est gardée") % VERSION, duree=12)
+                               tr("La mise à jour n'a pas réussi, la version %s est gardée") % VERSION,
+                               (("♥  " + tr("Faire un don"), self.faire_un_don, "#b8325a"),) if fait == "ok" else (),
+                               duree=12)
         if not os.environ.get("AXEROTOR_SANS_MAJ"):
             self.after(5000, self.veiller_maj)
+
+    @staticmethod
+    def faire_un_don():
+        """Ouvre la page PayPal de F4GOP dans le navigateur. Rien n'est paye dans le programme."""
+        webbrowser.open(DON)
 
     # --- premier lancement
     def bienvenue(self):
@@ -2842,6 +2851,7 @@ class Appli(tk.Tk):
         m.add_command(label=tr("Réglages"), command=self.ouvrir_reglages)
         m.add_command(label=tr("Journal"), command=self.ouvrir_journal)
         m.add_command(label=tr("Rechercher une mise à jour"), command=lambda: self.chercher_maj(True))
+        m.add_command(label="♥  " + tr("Faire un don"), command=self.faire_un_don)
         m.tk_popup(ev.x_root, ev.y_root)
 
     def logo_actif(self):
@@ -3739,6 +3749,8 @@ class Appli(tk.Tk):
         bas = tk.Frame(f, bg=FOND)
         bas.pack(fill="x", pady=(8, 0))
         self.bouton(bas, tr("Options avancées"), avance).pack(side="left")
+        f.don = self.bouton(bas, "♥  " + tr("Faire un don"), self.faire_un_don, fond="#b8325a")
+        f.don.pack(side="left", padx=10)
         self.bouton(bas, tr("Fermer"), fermer).pack(side="right")
 
     def carte_rotor(self, f, i, ports):

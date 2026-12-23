@@ -448,6 +448,7 @@ _T = {
                                     "%s: atteso un numero intero.", "%s: ожидается целое число.", "%s：应为整数。"),
     "Rotor %d, ": ("Rotator %d, ", "Rotor %d, ", "Rotor %d, ", "Rotore %d, ", "Ротор %d, ", "旋转器 %d，"),
     "Rotor %d, %s": ("Rotator %d, %s", "Rotor %d, %s", "Rotor %d, %s", "Rotore %d, %s", "Ротор %d, %s", "旋转器 %d，%s"),
+    "Faire un don": ("Donate", "Spenden", "Donar", "Fai una donazione", "Поддержать", "捐助"),
     # --- recherche par indicatif
     "Indicatif, locator ou azimut": ("Callsign, locator or azimuth", "Rufzeichen, Locator oder Azimut", "Indicativo, locator o azimut",
                                      "Nominativo, locator o azimut", "Позывной, локатор или азимут", "呼号、网格或方位角"),
