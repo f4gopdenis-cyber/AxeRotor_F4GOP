@@ -53,11 +53,12 @@ AxeRotor écoute sur les mêmes ports UDP que PstRotator : 12000 et 12040 pour l
 - Ligne grise en temps réel, ou votre logo à la place de la carte.
 - Deuxième antenne décalée sur le même mât.
 - Fenêtre réductible jusqu'à un bandeau avec toutes les commandes.
-- 6 styles, 7 aiguilles, boutons et polices au choix.
+- 14 styles (dont 8 néon), 7 aiguilles, boutons et polices au choix.
 - Français, anglais, allemand, espagnol, italien, russe, chinois. Les traductions sont automatiques : corrections bienvenues.
 
 ![Bandeau](docs/bandeau.png)
 ![Styles](docs/styles.jpg)
+![Styles néon](docs/neon.jpg)
 
 ## Sécurité
 

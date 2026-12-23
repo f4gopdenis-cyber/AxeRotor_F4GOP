@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AxeRotor F4GOP - pilotage de deux rotors - version 0.28
+AxeRotor F4GOP - pilotage de deux rotors - version 0.29
 
 Lancement :  py AxeRotor_F4GOP.py
 Les modules Pillow (dessin) et pyserial (port COM) s'installent au premier lancement.
@@ -55,7 +55,7 @@ try:                                # dessin de la fenetre
 except ImportError:
     Image = None
 
-VERSION = "0.28"
+VERSION = "0.29"
 DOSSIER = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else sys.argv[0]))
 FICHIER_CONFIG = os.path.join(DOSSIER, "axerotor_f4gop.json")
 # Reglages des versions 0.1 a 0.16, quand le programme s'appelait Rotors F4GOP
@@ -221,12 +221,49 @@ def lisible_sur(couleur):
     return "#10141f" if 0.3 * r_ + 0.59 * v + 0.11 * b > 150 else "#ffffff"
 
 
-# Couleurs
+def neon(ciel, vif, second, bouton, action, stop="#ff2244", arc=()):
+    """Style neon : fond presque noir, traits vifs. ciel : du centre au bord. vif : cadres, cercle,
+    azimut. second : textes, terres. arc : plusieurs couleurs autour du cadran et des memoires."""
+    def ton(couleur, k):
+        return "#%02x%02x%02x" % nuance(rvb(couleur), k)
+
+    return {
+        "ciel": ciel, "etoiles": False, "lueur": vif, "neon": True, "arc": arc,
+        "cercle": ton(vif, 0.25), "grad": ton(second, 0.2), "petit_grad": ton(vif, -0.45), "azimuts": ton(second, 0.35),
+        "carte": ciel[1], "bord": vif, "champ": ciel[2], "champ_bord": vif,
+        "texte": "#ffffff", "discret": ton(second, 0.4), "accent": ton(vif, 0.2), "ok": "#5cffa0",
+        "alerte": "#ff8fa0", "attente": "#ffc04a", "metal": False,
+        "normal": bouton, "or": action, "stop": stop, "vide": ciel[1],
+        "terre": {"seule": (ton(vif, -0.76), ton(vif, -0.83), ton(vif, -0.91), ton(second, -0.45), ton(second, -0.5),
+                            ton(second, 0.2), False),
+                  "jour": (ton(vif, -0.58), ton(vif, -0.67), ton(vif, -0.78), ton(second, -0.2), ton(second, -0.28),
+                           ton(second, 0.55), False),
+                  "nuit": (ton(vif, -0.85), ton(vif, -0.89), ton(vif, -0.94), ton(second, -0.66), ton(second, -0.7),
+                           ton(second, -0.2), False)}}
+
+
+THEMES.update({
+    "Néon bleu": neon(("#0a1440", "#060b24", "#03050f"), "#2f7bff", "#5aa8ff", "#122559", "#1f5fe0"),
+    "Néon violet": neon(("#200b42", "#110624", "#070210"), "#a63dff", "#c07bff", "#321463", "#8527e0"),
+    "Néon vert": neon(("#06280f", "#041508", "#020803"), "#2bff5e", "#5dff86", "#0c3d1b", "#12a03c"),
+    "Néon rouge": neon(("#330810", "#1a0408", "#0b0103"), "#ff2d4a", "#ff6b7d", "#4a0f1b", "#8f1a30", "#ff1a33"),
+    "Néon ambre": neon(("#2e1a04", "#170d02", "#0a0501"), "#ff9d1a", "#ffb84d", "#45280a", "#c26c08"),
+    "Néon trio": neon(("#1d0d42", "#0f0822", "#07040f"), "#ff2fd0", "#9b6bff", "#2b1a55", "#c41fa0",
+                      arc=("#ff2fd0", "#8a4dff", "#22e0ff")),
+    "Néon festival": neon(("#1a0c38", "#0d0a20", "#05040d"), "#ff3dbb", "#2ee6d6", "#241a4a", "#d9267f",
+                          arc=("#ff3dbb", "#ff8a1f", "#ffe93d", "#3dff7a", "#22d3ff", "#9a4dff")),
+    "Néon cyan": neon(("#04283a", "#03141f", "#01080d"), "#14e0ff", "#5cecff", "#0a3a4d", "#0a8fae"),
+})
+
+
+# Couleurs des autres fenetres (reglages, journal, menus). Appli.habiller les change en style neon.
 FOND, PANNEAU, CHAMP = "#0a0f26", "#121a30", "#060a18"
+SELECTION = "#2f56a8"
 TEXTE, DISCRET, BOUTON = "#ffffff", "#93a3c9", "#26345c"
 MER, TERRE, GRILLE = "mer", "terre", "#3a4c7d"
 AIGUILLE, CIBLE = "#f7c65a", "#5fd4ff"
 VERT, ROUGE, ORANGE = "#7be3a4", "#d8344f", "#ffb02e"
+FENETRES = FOND, PANNEAU, CHAMP, DISCRET, BOUTON, GRILLE, SELECTION, AIGUILLE      # couleurs d'origine
 
 CARTE = (
     'c-lOBb$Am?`*xDuWH+`O_qIq~lGNQP?(Xg`2RU$XcMcrf-TeTkg#r~ETA&o#(&+A{ZmGt9$@^W`_s4zB>~r7q%w%@tnc0@aCOxlyp+8%_TfeD#'
@@ -1997,8 +2034,8 @@ def chiffres_digitaux(texte, h, couleur, eteint):
     return im.resize((max(1, im.width // n), h), Image.LANCZOS)
 
 
-def relief(l, h, rayon, couleur, enfonce, epaisseur):
-    """Bouton en relief : tranche sombre, face bombee, reflet en haut."""
+def relief(l, h, rayon, couleur, enfonce, epaisseur, bord=None):
+    """Bouton en relief : tranche sombre, face bombee, reflet en haut. bord : contour vif."""
     n = 3
     L, H, E, q = l * n, h * n, epaisseur * n, rayon * n
     im = Image.new("RGBA", (L, H), nuance(couleur, -0.6) + (0,))
@@ -2021,6 +2058,8 @@ def relief(l, h, rayon, couleur, enfonce, epaisseur):
     fondu.paste(ImageOps.invert(Image.linear_gradient("L")).resize((L, max(1, (bas - haut) // 2))), (0, haut))
     reflet.putalpha(ImageChops.multiply(reflet.getchannel("A"), fondu))
     im.alpha_composite(reflet)
+    if bord:
+        d.rounded_rectangle((n // 2, haut, L - 1 - n // 2, bas), q, outline=rvb(bord, 255), width=n)
     return im.resize((l, h), Image.LANCZOS)
 
 
@@ -2180,6 +2219,19 @@ class LigneGrise:
         return im
 
 
+def roue(cote, couleurs):
+    """Carre ou les couleurs se suivent en tournant autour du centre."""
+    n, k = 256, len(couleurs)
+    im = Image.new("RGB", (n, n))
+    d = ImageDraw.Draw(im)
+    for a in range(0, 360, 2):
+        i, part = divmod(a / 360 * k, 1)
+        c1, c2 = rvb(couleurs[int(i)]), rvb(couleurs[(int(i) + 1) % k])
+        d.pieslice((-n, -n, 2 * n, 2 * n), a - 90, a - 87,
+                   fill=tuple(round(u + (v - u) * part) for u, v in zip(c1, c2)))
+    return im.resize((cote, cote), Image.BICUBIC)
+
+
 def dessiner_fond(plan, l, h, e, ox, oy, lat0, lon0, terres, frontieres, theme):
     """Tout ce qui ne bouge pas : ciel, Terre, graduations, cadres de droite."""
     g = Image.radial_gradient("L").resize((int(l * 2.2), int(h * 2.2)), Image.BILINEAR)
@@ -2197,7 +2249,8 @@ def dessiner_fond(plan, l, h, e, ox, oy, lat0, lon0, terres, frontieres, theme):
     b = round((plan.rayon + 60) * e)
     q = Image.new("L", (2 * b, 2 * b), 0)
     ImageDraw.Draw(q).ellipse(rond(b, rayon + 3 * e), fill=165)
-    im.paste(Image.new("RGB", q.size, theme["lueur"]), (cx - b, cy - b),
+    arc = theme.get("arc")
+    im.paste(roue(2 * b, arc) if arc else Image.new("RGB", q.size, theme["lueur"]), (cx - b, cy - b),
              q.filter(ImageFilter.GaussianBlur(15 * e)))
     im.paste(dessiner_terre(rayon, lat0, lon0, terres, frontieres, "seule", theme), (cx - rayon, cy - rayon),
              disque_lisse(rayon))
@@ -2222,10 +2275,17 @@ def dessiner_fond(plan, l, h, e, ox, oy, lat0, lon0, terres, frontieres, theme):
                          else theme["petit_grad"], 255),
                 width=max(2, round((2 if a % 30 == 0 else 1) * u)))
     q = q.resize((2 * b, 2 * b), Image.LANCZOS)
-    im.paste(q, (cx - b, cy - b), q)
+    im.paste(roue(2 * b, arc) if arc else q, (cx - b, cy - b), q)
     if not plan.a:
         return im
     ax, ay = plan.a
+    if theme.get("neon"):                   # halo autour des cadres
+        q = Image.new("L", (l, h), 0)
+        for y, haut in ((0, 176), (188, 112)):
+            x1, y1 = ox + ax * e, oy + (ay + y) * e
+            ImageDraw.Draw(q).rounded_rectangle((x1, y1, x1 + DL * e, y1 + haut * e), 16 * e, outline=200,
+                                                width=max(2, round(3 * e)))
+        im.paste(Image.new("RGB", (l, h), theme["lueur"]), (0, 0), q.filter(ImageFilter.GaussianBlur(5 * e)))
     for y, haut in ((0, 176), (188, 112)):
         q = rectangle(round(DL * e), round(haut * e), round(16 * e), rvb(theme["carte"], 200),
                       rvb(theme["bord"], 255))
@@ -2571,19 +2631,19 @@ class Appli(tk.Tk):
         langue.bind("<<ComboboxSelected>>", changer)
         f.champs, f.valider, f.changer, f.etat = (indicatif, lieu), valider, changer, etat
         f.bind("<Return>", valider)
-        self.bouton(f, tr("Commencer"), valider, fond="#2f56a8", gras=True).grid(row=6, column=1, sticky="e", pady=(12, 0))
+        self.bouton(f, tr("Commencer"), valider, fond=SELECTION, gras=True).grid(row=6, column=1, sticky="e", pady=(12, 0))
         indicatif.focus_set()
 
     # --- mise a jour
     def montrer_barre(self, texte, boutons=(), duree=0):
         """Bandeau en bas de la fenetre, avec ses boutons. Rien d'autre n'est cache."""
         self.fermer_barre()
-        b = self.barre = tk.Frame(self, bg="#2f56a8", padx=10, pady=4)
+        b = self.barre = tk.Frame(self, bg=SELECTION, padx=10, pady=4)
         b.pack(side="bottom", fill="x", before=self.toile)
         b.boutons = [self.bouton(b, nom, action, fond=fond, taille=9, gras=True) for nom, action, fond in boutons]
         for c in reversed(b.boutons):
             c.pack(side="right", padx=(8, 0))
-        b.texte = tk.Label(b, text=texte, bg="#2f56a8", fg="white", font=(POLICE_TEXTE, 10), anchor="w")
+        b.texte = tk.Label(b, text=texte, bg=SELECTION, fg="white", font=(POLICE_TEXTE, 10), anchor="w")
         b.texte.pack(side="left", fill="x", expand=True)
         if duree:
             self.t_barre = self.after(duree * 1000, self.fermer_barre)
@@ -2722,7 +2782,7 @@ class Appli(tk.Tk):
             self.t_fenetre = self.after(700, self.retenir_fenetre)
 
     def nouveau_menu(self, parent=None):
-        return tk.Menu(parent or self, tearoff=False, bg=PANNEAU, fg=TEXTE, activebackground="#2f56a8",
+        return tk.Menu(parent or self, tearoff=False, bg=PANNEAU, fg=TEXTE, activebackground=SELECTION,
                        activeforeground=TEXTE, font=(POLICE_TEXTE, 10))
 
     def remplir_menu_degres(self, m):
@@ -2769,7 +2829,7 @@ class Appli(tk.Tk):
         cadre.pack(fill="both", expand=True)
         noms = sorted({n for n in tkfont.families(self) if not n.startswith("@")}, key=str.lower)
         barre = tk.Scrollbar(cadre)
-        l = f.liste = tk.Listbox(cadre, bg=CHAMP, fg=TEXTE, selectbackground="#2f56a8", height=18, width=34,
+        l = f.liste = tk.Listbox(cadre, bg=CHAMP, fg=TEXTE, selectbackground=SELECTION, height=18, width=34,
                                  font=(POLICE_TEXTE, 11), relief="flat", highlightthickness=0,
                                  exportselection=False, yscrollcommand=barre.set)
         barre.config(command=l.yview)
@@ -2910,7 +2970,7 @@ class Appli(tk.Tk):
 
         f.valider = valider
         f.bind("<Return>", valider)
-        self.bouton(f, tr("Enregistrer"), valider, fond="#2f56a8", gras=True).pack(anchor="e")
+        self.bouton(f, tr("Enregistrer"), valider, fond=SELECTION, gras=True).pack(anchor="e")
         champ.focus_set()
 
     def regler(self, cle, valeur):
@@ -2971,6 +3031,7 @@ class Appli(tk.Tk):
         if self.attente:
             self.after_cancel(self.attente)
         self.attente = None
+        self.habiller()
         t = self.toile
         l, h = t.winfo_width(), t.winfo_height()
         if l < 100 or h < 100:
@@ -3248,6 +3309,8 @@ class Appli(tk.Tk):
         perso = self.config_["couleurs_boutons"].get(cle)
         teinte = rvb(perso or T.get(genre) or {"choisi": T["normal"], "attention": "#8a5a12"}[genre])
         bord = T["accent"] if genre == "choisi" else T["champ_bord"] if genre in ("normal", "vide") else None
+        if T.get("arc") and cle.startswith("mem"):
+            bord = T["arc"][int(cle[3:]) % len(T["arc"])]
         couleur = T["discret"] if genre == "vide" else lisible_sur(teinte) if perso or genre in (
             "or", "stop", "attention") else T["texte"]
         L, H, r_ = round(l * e), round(h * e), round(min(16, h / 4) * e)
@@ -3259,7 +3322,8 @@ class Appli(tk.Tk):
             ref = (L, H, c, en_relief, nom == "appui", bord)
             if ref not in self.images:
                 self.images[ref] = ImageTk.PhotoImage(
-                    relief(L, H, r_, c, nom == "appui", ep) if en_relief
+                    relief(L, H, r_, c, nom == "appui", ep, bord if T.get("neon") and not perso else None)
+                    if en_relief
                     else rectangle(L, H, r_, c + (255,), rvb(bord, 255) if bord and not perso else None))
             etats.append(self.images[ref])
         n = t.create_image(round(self.ox + x * e), round(self.oy + y * e), image=etats[0], anchor="nw")
@@ -3448,14 +3512,15 @@ class Appli(tk.Tk):
 
         f.champs, f.valider = champs, valider
         f.bind("<Return>", valider)
-        self.bouton(f, tr("Enregistrer"), valider, fond="#2f56a8", gras=True).grid(
+        self.bouton(f, tr("Enregistrer"), valider, fond=SELECTION, gras=True).grid(
             row=3, column=1, sticky="e", pady=(10, 0))
         if nom:
             self.bouton(f, tr("Effacer"), lambda: garder(["", None])).grid(row=3, column=0, pady=(10, 0))
         champs[0].focus_set()
 
     # --- petits elements
-    def bouton(self, parent, texte, action, fond=BOUTON, taille=10, gras=False):
+    def bouton(self, parent, texte, action, fond=None, taille=10, gras=False):
+        fond = fond or BOUTON
         return tk.Button(parent, text=tr(texte), command=action or (lambda: None), bg=fond, fg="white",
                          activebackground=fond, activeforeground="white", relief="flat", bd=0,
                          padx=10, pady=5, cursor="hand2", disabledforeground="#6b7b8b",
@@ -3474,6 +3539,16 @@ class Appli(tk.Tk):
         self.enregistrer()
         self.dessiner()
 
+    def habiller(self):
+        """Donne aux autres fenetres les couleurs du style neon, ou celles d'origine."""
+        global FOND, PANNEAU, CHAMP, DISCRET, BOUTON, GRILLE, SELECTION, AIGUILLE
+        T = self.T
+        voulu = ((T["ciel"][2], T["carte"], T["champ"], T["discret"], T["normal"], T["bord"], T["or"], T["accent"])
+                 if T.get("neon") else FENETRES)
+        if voulu != (FOND, PANNEAU, CHAMP, DISCRET, BOUTON, GRILLE, SELECTION, AIGUILLE):
+            FOND, PANNEAU, CHAMP, DISCRET, BOUTON, GRILLE, SELECTION, AIGUILLE = voulu
+            self.style_ttk()
+
     def style_ttk(self):
         st = ttk.Style(self)
         st.theme_use("clam")
@@ -3481,7 +3556,7 @@ class Appli(tk.Tk):
                      bordercolor=GRILLE, lightcolor=PANNEAU, darkcolor=PANNEAU)
         st.configure("TNotebook.Tab", background=BOUTON, foreground=TEXTE, padding=(14, 6),
                      font=(POLICE_TEXTE, 10), borderwidth=0)
-        st.map("TNotebook.Tab", background=[("selected", "#2f56a8")])
+        st.map("TNotebook.Tab", background=[("selected", SELECTION)])
         st.configure("TCombobox", fieldbackground=CHAMP, background=BOUTON, foreground=TEXTE,
                      arrowcolor=TEXTE, bordercolor=GRILLE, lightcolor=CHAMP, darkcolor=CHAMP)
         st.map("TCombobox", fieldbackground=[("readonly", CHAMP)], foreground=[("readonly", TEXTE)],
@@ -3880,7 +3955,7 @@ class Appli(tk.Tk):
 
             attendre()
 
-        b = self.bouton(c, tr("Connecter"), connecter, fond="#2f56a8", taille=11, gras=True)
+        b = self.bouton(c, tr("Connecter"), connecter, fond=SELECTION, taille=11, gras=True)
         b.grid(row=10, column=0, columnspan=2, sticky="ew")
         return {"nom": nom, "liaison": liaison, "com": com, "ip": ip, "port": port, "etat": etat,
                 "montrer": montrer, "choisir": choisir, "connecter": connecter, "boitier": boitier,
@@ -3922,7 +3997,7 @@ class Appli(tk.Tk):
         def liste(p, n, texte, valeur, choix, aide="", libre=False):
             etiquette(p, n, texte, aide)
             e = Choix(p, values=choix, state="normal" if libre else "readonly",
-                             font=(POLICE_FIXE, 11), justify="center", width=18)
+                             font=(POLICE_FIXE, 11), justify="center", width=18, height=15)
             e.set(valeur)
             e.grid(row=n, column=1, sticky="ew", pady=1)
             return e
@@ -4079,7 +4154,7 @@ class Appli(tk.Tk):
         f.valider, f.champs, f.memoires, f.comptes = valider, rotors, memoires, comptes
         bas = tk.Frame(f, bg=PANNEAU)
         bas.pack(fill="x", pady=(12, 0))
-        self.bouton(bas, tr("Enregistrer"), valider, fond="#2f56a8", gras=True).pack(side="right")
+        self.bouton(bas, tr("Enregistrer"), valider, fond=SELECTION, gras=True).pack(side="right")
         self.bouton(bas, tr("Annuler"), f.destroy).pack(side="right", padx=8)
 
     def ouvrir_journal(self):
