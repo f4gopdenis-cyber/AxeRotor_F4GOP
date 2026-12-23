@@ -112,7 +112,7 @@ class Installation(unittest.TestCase):
         shutil.copytree(FABRIQUE, self.neuf)
         os.environ.pop("AXR_SANS_RELANCE")
         os.environ["AXEROTOR_SANS_MAJ"] = "1"
-        ecrire(os.path.join(self.ici, "axerotor_f4gop.json"), "{}")
+        os.remove(os.path.join(self.ici, "axerotor_f4gop.json"))    # faux reglages des autres essais
         maj.installer(self.neuf, self.ici, 999999).wait(120)
         time.sleep(12)
         if maj.WINDOWS:
