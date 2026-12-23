@@ -24,7 +24,7 @@ Windows 7 doit avoir le Service Pack 1 et ses mises à jour (KB2533623). Cette v
 
 1. Ouvrez l'archive dans votre dossier personnel, puis lancez `AxeRotor_F4GOP`. Pour l'ajouter au menu : `sh installer_menu.sh`.
 2. Pour le port USB : `sudo usermod -aG dialout $USER`, puis redémarrez. Le port s'appelle par exemple `/dev/ttyUSB0`.
-3. Pour les boîtiers par Hamlib seulement : `sudo apt install libhamlib-utils`.
+3. Pour les boîtiers par Hamlib seulement : `sudo apt install libhamlib-utils`. Celui d'Ubuntu 22.04 ne connaît pas le HyGain DCU-2 / DCU-3.
 
 Ensuite, le programme se met à jour par un bandeau, en un clic. Vos réglages et votre logo sont gardés.
 
@@ -99,7 +99,7 @@ Windows 7 needs Service Pack 1 and its updates (KB2533623). This version has not
 
 1. Unpack the archive in your home folder, then start `AxeRotor_F4GOP`. To add it to the menu: `sh installer_menu.sh`.
 2. For the USB port: `sudo usermod -aG dialout $USER`, then restart. The port is for example `/dev/ttyUSB0`.
-3. For Hamlib controllers only: `sudo apt install libhamlib-utils`.
+3. For Hamlib controllers only: `sudo apt install libhamlib-utils`. The one in Ubuntu 22.04 does not support the HyGain DCU-2 / DCU-3.
 
 After that, a banner offers each update: one click installs it. Your settings and logo are kept.
 

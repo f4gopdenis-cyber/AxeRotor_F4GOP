@@ -69,6 +69,9 @@ if sys.platform.startswith("linux") and getattr(sys, "frozen", False):
     if avant:
         os.environ["LD_LIBRARY_PATH"] = avant
 
+# Polices de Windows ; ailleurs, celles que le systeme designe.
+POLICE_TEXTE, POLICE_FIXE = ("Segoe UI", "Consolas") if os.name == "nt" else ("Sans", "Monospace")
+
 AUTO = "Automatique (GS-232, Prosistel)"
 # Boitiers pilotes par Hamlib : numero du modele, vitesse, sait donner sa position.
 # Aucun n'a ete essaye sur du vrai materiel. Les modeles sans commande STOP dans
@@ -124,6 +127,10 @@ MARQUES = ("Viseur", "Point", "Antenne", "Épingle", "Aucune")   # ma station, a
 POLICES = {"Fine": ("Segoe UI Light", False), "Épaisse": ("Segoe UI", True), "Digitale": (None, True),
            "Machine": ("Consolas", True), "Technique": ("Bahnschrift", False),
            "Classique": ("Georgia", True), "Affiche": ("Impact", False), "Ronde": ("Trebuchet MS", True)}
+if os.name != "nt":
+    POLICES.update({"Fine": ("Sans", False), "Épaisse": ("Sans", True), "Machine": ("Monospace", True),
+                    "Technique": ("DejaVu Sans Condensed", False), "Classique": ("Serif", True),
+                    "Affiche": ("DejaVu Sans Condensed", True), "Ronde": ("Sans", True)})
 PALETTE = {"Rouge": "#d8344f", "Orange": "#e8862c", "Jaune": "#f7c65a", "Vert": "#2fa860",
            "Turquoise": "#1fa6a6", "Bleu": "#2f6fd0", "Violet": "#7a4fd0", "Rose": "#d0568f",
            "Gris": "#5b6678", "Noir": "#1a1e2a", "Blanc": "#e8ecf5"}
@@ -2421,20 +2428,20 @@ class Appli(tk.Tk):
         f.transient(self)
         f.resizable(False, False)
         f.geometry("+%d+%d" % (self.winfo_rootx() + 80, self.winfo_rooty() + 80))
-        tk.Label(f, text=tr("Bienvenue"), bg=PANNEAU, fg=AIGUILLE, font=("Segoe UI", 16, "bold")).grid(
+        tk.Label(f, text=tr("Bienvenue"), bg=PANNEAU, fg=AIGUILLE, font=(POLICE_TEXTE, 16, "bold")).grid(
             row=0, column=0, columnspan=2, sticky="w")
         tk.Label(f, text=tr("Ton locator place la carte et calcule les azimuts."), bg=PANNEAU, fg=DISCRET,
-                 font=("Segoe UI", 10)).grid(row=1, column=0, columnspan=2, sticky="w", pady=(0, 12))
+                 font=(POLICE_TEXTE, 10)).grid(row=1, column=0, columnspan=2, sticky="w", pady=(0, 12))
         noms = list(LANGUES.values())
-        langue = f.langue = ttk.Combobox(f, values=noms, state="readonly", width=12, font=("Segoe UI", 10))
+        langue = f.langue = ttk.Combobox(f, values=noms, state="readonly", width=12, font=(POLICE_TEXTE, 10))
         langue.set(LANGUES[LANGUE])
         indicatif, lieu = self.champ(f, 12), self.champ(f, 12)
         for k, (nom, c) in enumerate(((tr("Langue"), langue), (tr("Mon indicatif"), indicatif),
                                       (tr("Mon locator"), lieu)), 2):
-            tk.Label(f, text=nom, bg=PANNEAU, fg=TEXTE, font=("Segoe UI", 10)).grid(
+            tk.Label(f, text=nom, bg=PANNEAU, fg=TEXTE, font=(POLICE_TEXTE, 10)).grid(
                 row=k, column=0, sticky="w", padx=(0, 16), pady=5)
             c.grid(row=k, column=1, sticky="w", ipady=3 if c is not langue else 0)
-        etat = tk.Label(f, bg=PANNEAU, fg=ORANGE, font=("Segoe UI", 10))
+        etat = tk.Label(f, bg=PANNEAU, fg=ORANGE, font=(POLICE_TEXTE, 10))
         etat.grid(row=5, column=0, columnspan=2, sticky="w")
 
         def changer(ev=None):
@@ -2479,7 +2486,7 @@ class Appli(tk.Tk):
         b.boutons = [self.bouton(b, nom, action, fond=fond, taille=9, gras=True) for nom, action, fond in boutons]
         for c in reversed(b.boutons):
             c.pack(side="right", padx=(8, 0))
-        b.texte = tk.Label(b, text=texte, bg="#2f56a8", fg="white", font=("Segoe UI", 10), anchor="w")
+        b.texte = tk.Label(b, text=texte, bg="#2f56a8", fg="white", font=(POLICE_TEXTE, 10), anchor="w")
         b.texte.pack(side="left", fill="x", expand=True)
         if duree:
             self.t_barre = self.after(duree * 1000, self.fermer_barre)
@@ -2613,14 +2620,14 @@ class Appli(tk.Tk):
 
     def nouveau_menu(self, parent=None):
         return tk.Menu(parent or self, tearoff=False, bg=PANNEAU, fg=TEXTE, activebackground="#2f56a8",
-                       activeforeground=TEXTE, font=("Segoe UI", 10))
+                       activeforeground=TEXTE, font=(POLICE_TEXTE, 10))
 
     def remplir_menu_degres(self, m):
         c = self.config_
         sous = self.nouveau_menu(m)
         for nom, (famille, gras) in POLICES.items():
             sous.add_command(label=("✓  " if nom == c["police_degres"] else "     ") + tr(nom),
-                             font=(famille or "Consolas", 11, "bold" if gras else "normal"),
+                             font=(famille or POLICE_FIXE, 11, "bold" if gras else "normal"),
                              command=lambda v=nom: self.regler("police_degres", v))
         perso = c["police_degres"] not in POLICES
         sous.add_command(label="✓  %s..." % c["police_degres"] if perso else "     " + tr("Autre police..."),
@@ -2660,7 +2667,7 @@ class Appli(tk.Tk):
         noms = sorted({n for n in tkfont.families(self) if not n.startswith("@")}, key=str.lower)
         barre = tk.Scrollbar(cadre)
         l = f.liste = tk.Listbox(cadre, bg=CHAMP, fg=TEXTE, selectbackground="#2f56a8", height=18, width=34,
-                                 font=("Segoe UI", 11), relief="flat", highlightthickness=0,
+                                 font=(POLICE_TEXTE, 11), relief="flat", highlightthickness=0,
                                  exportselection=False, yscrollcommand=barre.set)
         barre.config(command=l.yview)
         barre.pack(side="right", fill="y")
@@ -2781,11 +2788,11 @@ class Appli(tk.Tk):
         f.geometry("+%d+%d" % (self.winfo_rootx() + 60, self.winfo_rooty() + 60))
         tk.Label(f, text=tr("Décalage par rapport à l'antenne 1, en degrés.\n"
                  "+90 = 90° à droite.  -90 = 90° à gauche.  Vide = une seule antenne."), bg=PANNEAU,
-                 fg=TEXTE, font=("Segoe UI", 10), justify="left").pack(anchor="w")
+                 fg=TEXTE, font=(POLICE_TEXTE, 10), justify="left").pack(anchor="w")
         champ = f.champ = self.champ(f, 10)
         champ.insert(0, "" if p.ecart_antennes() is None else "%+d" % p.ecart_antennes())
         champ.pack(pady=8, ipady=3)
-        etat = tk.Label(f, bg=PANNEAU, fg=ORANGE, font=("Segoe UI", 10))
+        etat = tk.Label(f, bg=PANNEAU, fg=ORANGE, font=(POLICE_TEXTE, 10))
         etat.pack(anchor="w")
 
         def valider(ev=None):
@@ -2881,11 +2888,11 @@ class Appli(tk.Tk):
             cote = 5 if not nom and a % 180 in (60, 120) else 0    # les nombres larges, a cote des traits
             x, y = polaire(0, a, plan.rayon + (19 + cote if plan.compact else 33 + cote))
             if nom or plan.compact or e > 0.4:  # en tout petit : N, E, S, O seulement
-                couleur, famille, gras = self.T["accent"] if nom else self.T["azimuts"], "Segoe UI", bool(nom)
+                couleur, famille, gras = self.T["accent"] if nom else self.T["azimuts"], POLICE_TEXTE, bool(nom)
                 if self.config_["degres_cadran"]:
                     choix = self.config_["police_degres"]
                     famille, gras = POLICES.get(choix, (choix, bool(nom)))
-                    famille = famille or "Consolas"
+                    famille = famille or POLICE_FIXE
                     couleur = self.config_["couleur_degres"] or couleur
                 self.texte(plan.cx + x, plan.cy + y, nom or str(a),
                            (14 if nom else 11) if plan.compact else (18 if nom else 13) if plan.a else (26 if nom else 17),
@@ -2935,7 +2942,7 @@ class Appli(tk.Tk):
             self.bouton_rond(x0 + DL - 96, y0 + 66, 76, 36, tr("Ant. %d") % p.antenne, self.changer_antenne)
             self.texte(x0 + DL - 20, y0 + 120, "", 13, self.T["discret"], True, "e", "autre")
         self.texte(x0 + 20, y0 + 209, tr("Locator ou azimut"), 12, self.T["discret"])
-        self.champ_dx.config(font=("Segoe UI", -max(9, round(17 * e)), "bold"))
+        self.champ_dx.config(font=(POLICE_TEXTE, -max(9, round(17 * e)), "bold"))
         t.create_window(self.ox + (x0 + 95) * e, self.oy + (y0 + 243) * e, window=self.champ_dx,
                         width=round(134 * e), height=round(28 * e))
         self.texte(x0 + 186, y0 + 236, "", 16, self.T["accent"], True, marque="dx")
@@ -2983,7 +2990,7 @@ class Appli(tk.Tk):
             round(108 * e), round(32 * e), round(8 * e), rvb(self.T["champ"], 255),
             rvb(self.T["champ_bord"], 255)))
         t.create_image(round(self.ox + x * e), round(self.oy + y * e), image=cadre, anchor="nw")
-        self.champ_dx.config(font=("Segoe UI", -max(9, round(15 * e)), "bold"))
+        self.champ_dx.config(font=(POLICE_TEXTE, -max(9, round(15 * e)), "bold"))
         t.create_window(self.ox + (x + 54) * e, self.oy + (y + 16) * e, window=self.champ_dx,
                         width=round(94 * e), height=round(23 * e))
         self.bouton_rond(x + 116, y, 88, 32, tr("Tourner"), self.tourner_saisie, "or", 13)
@@ -3073,11 +3080,11 @@ class Appli(tk.Tk):
         if len(self.visibles) > 1:              # un clic sur le nom passe a l'autre rotor
             self.toile.tag_bind("nom", "<Button-1>", lambda ev: self.rotor_suivant())
 
-    def police(self, taille, gras=False, famille="Segoe UI"):
+    def police(self, taille, gras=False, famille=POLICE_TEXTE):
         return (famille, -max(8, round(taille * self.e)), "bold" if gras else "normal")
 
     def texte(self, x, y, texte, taille, couleur, gras=False, ancre="w", marque="", largeur=0,
-              police="Segoe UI"):
+              police=POLICE_TEXTE):
         return self.toile.create_text(
             self.ox + x * self.e, self.oy + y * self.e, text=tr(texte) if texte else "", fill=couleur, anchor=ancre,
             font=self.police(taille, gras, police), tags=marque, width=round(largeur * self.e))
@@ -3285,13 +3292,13 @@ class Appli(tk.Tk):
         champs = []
         for k, (titre, v) in enumerate(((tr("Nom"), tr(nom) if nom else ""), (tr("Azimut (°)"), az if az is not None else
                                                       "" if p.az is None else round(p.az) % 360))):
-            tk.Label(f, text=titre, bg=PANNEAU, fg=TEXTE, font=("Segoe UI", 10)).grid(
+            tk.Label(f, text=titre, bg=PANNEAU, fg=TEXTE, font=(POLICE_TEXTE, 10)).grid(
                 row=k, column=0, sticky="w", padx=(0, 12), pady=4)
             c = self.champ(f, 16)
             c.insert(0, str(v))
             c.grid(row=k, column=1, ipady=3)
             champs.append(c)
-        etat = tk.Label(f, bg=PANNEAU, fg=ORANGE, font=("Segoe UI", 10))
+        etat = tk.Label(f, bg=PANNEAU, fg=ORANGE, font=(POLICE_TEXTE, 10))
         etat.grid(row=2, column=0, columnspan=2, sticky="w")
 
         def garder(valeur):
@@ -3321,11 +3328,11 @@ class Appli(tk.Tk):
                          activebackground=fond, activeforeground="white", relief="flat", bd=0,
                          padx=10, pady=5, cursor="hand2", disabledforeground="#6b7b8b",
                          takefocus=0, highlightthickness=0,
-                         font=("Segoe UI", taille, "bold" if gras else "normal"))
+                         font=(POLICE_TEXTE, taille, "bold" if gras else "normal"))
 
     def champ(self, parent, largeur):
         return tk.Entry(parent, width=largeur, bg=CHAMP, fg=TEXTE, insertbackground=TEXTE,
-                        relief="flat", justify="center", font=("Consolas", 12),
+                        relief="flat", justify="center", font=(POLICE_FIXE, 12),
                         highlightthickness=1, highlightbackground=GRILLE, highlightcolor=CIBLE)
 
     def choisir_la_langue(self, code):
@@ -3341,7 +3348,7 @@ class Appli(tk.Tk):
         st.configure("TNotebook", background=PANNEAU, borderwidth=0,
                      bordercolor=GRILLE, lightcolor=PANNEAU, darkcolor=PANNEAU)
         st.configure("TNotebook.Tab", background=BOUTON, foreground=TEXTE, padding=(14, 6),
-                     font=("Segoe UI", 10), borderwidth=0)
+                     font=(POLICE_TEXTE, 10), borderwidth=0)
         st.map("TNotebook.Tab", background=[("selected", "#2f56a8")])
         st.configure("TCombobox", fieldbackground=CHAMP, background=BOUTON, foreground=TEXTE,
                      arrowcolor=TEXTE, bordercolor=GRILLE, lightcolor=CHAMP, darkcolor=CHAMP)
@@ -3479,17 +3486,17 @@ class Appli(tk.Tk):
         moi = []
         for k, (texte, valeur) in enumerate(((tr("Mon indicatif"), self.config_["indicatif"]),
                                              (tr("Mon locator"), self.config_["locator"]))):
-            tk.Label(c, text=texte, bg=PANNEAU, fg=TEXTE, font=("Segoe UI", 10)).grid(
+            tk.Label(c, text=texte, bg=PANNEAU, fg=TEXTE, font=(POLICE_TEXTE, 10)).grid(
                 row=0, column=2 * k, sticky="w", padx=(0 if k == 0 else 16, 8))
             champ = self.champ(c, 9)
             champ.insert(0, valeur)
             champ.grid(row=0, column=2 * k + 1, ipady=3)
             moi.append(champ)
         f.moi = moi
-        tk.Label(c, text=tr("Langue"), bg=PANNEAU, fg=TEXTE, font=("Segoe UI", 10)).grid(
+        tk.Label(c, text=tr("Langue"), bg=PANNEAU, fg=TEXTE, font=(POLICE_TEXTE, 10)).grid(
             row=2, column=0, sticky="w", pady=(10, 0))
         noms = list(LANGUES.values())
-        f.langue = ttk.Combobox(c, values=noms, state="readonly", width=12, font=("Segoe UI", 10))
+        f.langue = ttk.Combobox(c, values=noms, state="readonly", width=12, font=(POLICE_TEXTE, 10))
         f.langue.set(LANGUES[LANGUE])
         f.langue.grid(row=2, column=1, columnspan=2, sticky="w", pady=(10, 0))
 
@@ -3509,7 +3516,7 @@ class Appli(tk.Tk):
 
         f.langue.bind("<<ComboboxSelected>>", changer_langue)
         f.changer_langue = changer_langue
-        f.erreur = tk.Label(c, bg=PANNEAU, fg="#ff7a7a", font=("Segoe UI", 10))
+        f.erreur = tk.Label(c, bg=PANNEAU, fg="#ff7a7a", font=(POLICE_TEXTE, 10))
         f.cartes = [self.carte_rotor(f, i, ports) for i in range(2)]
 
         def fermer():
@@ -3557,10 +3564,10 @@ class Appli(tk.Tk):
         c = tk.Frame(f, bg=PANNEAU, padx=16, pady=12)
         c.pack(fill="x", pady=(0, 8))
         tk.Label(c, text=tr("Rotor %d") % (i + 1), bg=PANNEAU, fg=AIGUILLE,
-                 font=("Segoe UI", 12, "bold")).grid(row=0, column=0, sticky="w")
+                 font=(POLICE_TEXTE, 12, "bold")).grid(row=0, column=0, sticky="w")
 
         def etiquette(texte, n):
-            e = tk.Label(c, text=tr(texte), bg=PANNEAU, fg=TEXTE, font=("Segoe UI", 10))
+            e = tk.Label(c, text=tr(texte), bg=PANNEAU, fg=TEXTE, font=(POLICE_TEXTE, 10))
             e.grid(row=n, column=0, sticky="w", padx=(0, 14), pady=3)
             return e
 
@@ -3570,7 +3577,7 @@ class Appli(tk.Tk):
         nom.grid(row=1, column=1, sticky="ew", ipady=3)
         etiquette(tr("Boîtier"), 7)
         boitier = Choix(c, values=[AUTO] + ["%s (non testé)" % b for b in BOITIERS],
-                               state="readonly", font=("Segoe UI", 10), width=30, height=15)
+                               state="readonly", font=(POLICE_TEXTE, 10), width=30, height=15)
         boitier.set(r["boitier"] if r["boitier"] == AUTO else r["boitier"] + " (non testé)")
         boitier.grid(row=7, column=1, sticky="ew", ipady=2)
         cadre = tk.Frame(c, bg=PANNEAU)
@@ -3581,13 +3588,13 @@ class Appli(tk.Tk):
         antenne2.insert(0, "" if ecart is None else "%+d" % ecart)
         antenne2.pack(side="left", ipady=2)
         tk.Label(cadre, text=tr("° de décalage, vide = aucune"), bg=PANNEAU, fg=DISCRET,
-                 font=("Segoe UI", 9)).pack(side="left", padx=8)
+                 font=(POLICE_TEXTE, 9)).pack(side="left", padx=8)
         etiquette(tr("Branché par"), 2)
         liaison = tk.StringVar(value="com" if r["liaison"] == "com" or not r["ip"] else "reseau")
         choix = tk.Frame(c, bg=PANNEAU)
         choix.grid(row=2, column=1, sticky="w")
         l_com, l_ip, l_port = etiquette("Port COM", 3), etiquette(tr("Adresse IP"), 4), etiquette(tr("Port"), 5)
-        com = Choix(c, values=ports, font=("Consolas", 12), justify="center", width=22)
+        com = Choix(c, values=ports, font=(POLICE_FIXE, 12), justify="center", width=22)
         com.set(r["com"])
         com.grid(row=3, column=1, sticky="ew", ipady=2)
         ip, port = self.champ(c, 24), self.champ(c, 24)
@@ -3595,7 +3602,7 @@ class Appli(tk.Tk):
         port.insert(0, r["port"])
         ip.grid(row=4, column=1, sticky="ew", ipady=3)
         port.grid(row=5, column=1, sticky="ew", ipady=3)
-        etat = tk.Label(c, bg=PANNEAU, fg=DISCRET, font=("Segoe UI", 10), wraplength=360,
+        etat = tk.Label(c, bg=PANNEAU, fg=DISCRET, font=(POLICE_TEXTE, 10), wraplength=360,
                         justify="left", text=tr("Connecté") if self.rotors[i].connecte() else "")
         etat.grid(row=9, column=0, columnspan=2, sticky="w", pady=(8, 4))
 
@@ -3608,7 +3615,7 @@ class Appli(tk.Tk):
         for texte, v in ((tr("USB / port COM"), "com"), (tr("Réseau"), "reseau")):
             tk.Radiobutton(choix, text=texte, value=v, variable=liaison, command=montrer, bg=PANNEAU,
                            fg=TEXTE, selectcolor=CHAMP, activebackground=PANNEAU,
-                           activeforeground=TEXTE, font=("Segoe UI", 10),
+                           activeforeground=TEXTE, font=(POLICE_TEXTE, 10),
                            highlightthickness=0).pack(side="left")
         montrer()
 
@@ -3697,10 +3704,10 @@ class Appli(tk.Tk):
             return p
 
         def etiquette(p, n, texte, aide=""):
-            tk.Label(p, text=tr(texte), bg=PANNEAU, fg=TEXTE, font=("Segoe UI", 10)).grid(
+            tk.Label(p, text=tr(texte), bg=PANNEAU, fg=TEXTE, font=(POLICE_TEXTE, 10)).grid(
                 row=n, column=0, sticky="w", pady=3, padx=(0, 12))
             if aide:
-                tk.Label(p, text=tr(aide), bg=PANNEAU, fg=DISCRET, font=("Segoe UI", 9)).grid(
+                tk.Label(p, text=tr(aide), bg=PANNEAU, fg=DISCRET, font=(POLICE_TEXTE, 9)).grid(
                     row=n, column=2, sticky="w", padx=(10, 0))
 
         def saisie(p, n, texte, valeur, aide=""):
@@ -3714,7 +3721,7 @@ class Appli(tk.Tk):
         def liste(p, n, texte, valeur, choix, aide="", libre=False):
             etiquette(p, n, texte, aide)
             e = Choix(p, values=choix, state="normal" if libre else "readonly",
-                             font=("Consolas", 11), justify="center", width=18)
+                             font=(POLICE_FIXE, 11), justify="center", width=18)
             e.set(valeur)
             e.grid(row=n, column=1, sticky="ew", pady=1)
             return e
@@ -3750,10 +3757,10 @@ class Appli(tk.Tk):
             })
         p = page(tr("Mémoires"))
         for k, t in enumerate((tr("Nom"), tr("Azimut (°)"))):
-            tk.Label(p, text=t, bg=PANNEAU, fg=DISCRET, font=("Segoe UI", 10)).grid(row=0, column=k + 1)
+            tk.Label(p, text=t, bg=PANNEAU, fg=DISCRET, font=(POLICE_TEXTE, 10)).grid(row=0, column=k + 1)
         memoires = []
         for i, (nom, az) in enumerate(c["memoires"], 1):
-            tk.Label(p, text=str(i), bg=PANNEAU, fg=TEXTE, font=("Segoe UI", 10)).grid(
+            tk.Label(p, text=str(i), bg=PANNEAU, fg=TEXTE, font=(POLICE_TEXTE, 10)).grid(
                 row=i, column=0, padx=(0, 10))
             a, b = self.champ(p, 18), self.champ(p, 8)
             a.insert(0, nom)
@@ -3864,7 +3871,7 @@ class Appli(tk.Tk):
             self.clipboard_append("\n".join(fr(l) for l in self.lignes))
 
         self.bouton(f, tr("Copier tout"), copier).pack(side="bottom", anchor="e", pady=(8, 0))
-        self.texte_journal = tk.Text(f, bg=CHAMP, fg=TEXTE, relief="flat", font=("Consolas", 10))
+        self.texte_journal = tk.Text(f, bg=CHAMP, fg=TEXTE, relief="flat", font=(POLICE_FIXE, 10))
         self.texte_journal.pack(fill="both", expand=True)
         self.texte_journal.insert("end", "".join(l + "\n" for l in self.lignes))
         self.texte_journal.see("end")
@@ -3912,7 +3919,7 @@ def installer_modules():
     f.resizable(False, False)
     tk.Label(f, text=tr("Premier lancement : installation de deux petits modules...\n"
              "Cela prend moins d'une minute, avec Internet."), bg=FOND, fg=TEXTE,
-             font=("Segoe UI", 11), justify="left").pack()
+             font=(POLICE_TEXTE, 11), justify="left").pack()
     resultat = queue.Queue()
 
     def installer():
