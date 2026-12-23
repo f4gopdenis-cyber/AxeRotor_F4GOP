@@ -1,5 +1,14 @@
 # Nouveautés
 
+## Version 0.30
+- Rotors **azimut + élévation** (Yaesu G-5500, G-5500DC…), avec une interface GS-232A, GS-232B ou ERC réglée en GS-232. Dans **Réglages**, choisissez **Élévation : 0 à 90° ou 0 à 180°**, puis **Connecter**.
+- Cadran d'élévation sous la carte : cliquez dessus, ou utilisez ▲ ▼ (5°). On peut aussi taper `290/45` (azimut et élévation) ou `/45` (élévation seule).
+- STOP arrête les deux axes. Arrêt automatique si l'élévation ne bouge plus pendant 8 secondes ou n'est plus reçue.
+- Limites et parking en élévation : **Options avancées → Élévation**. Les ordres d'élévation des autres logiciels sont acceptés, comme avec PstRotator.
+- Essayé seulement avec un boîtier simulé : vos retours sont les bienvenus.
+
+*Azimuth + elevation rotators (Yaesu G-5500, G-5500DC…) through a GS-232A, GS-232B or ERC interface set to GS-232. In Settings choose Elevation, then Connect. Elevation dial under the map, ▲ ▼ buttons, or type `290/45`. STOP and the automatic stop cover both axes. Tested with a simulated controller only: reports are welcome.*
+
 ## Version 0.29
 - Huit ambiances **néon** : bleu, violet, vert, rouge, ambre, trio, festival et cyan. À choisir dans **Options avancées → Général → Style d'écran**, ou par un clic droit dans la fenêtre. Les réglages, le journal et les menus prennent aussi ces couleurs.
 
