@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AxeRotor F4GOP - pilotage de deux rotors - version 0.29
+AxeRotor F4GOP - pilotage de deux rotors - version 0.30
 
 Lancement :  py AxeRotor_F4GOP.py
 Les modules Pillow (dessin) et pyserial (port COM) s'installent au premier lancement.
@@ -10,6 +10,8 @@ Utilisation : Reglages, choisir le port, Connecter. Le protocole est trouve tout
   - GS-232 : C (lire), S (stop), Mxxx (aller a xxx degres).
   - D Prosistel : A? (lire), AG999 (stop), AGxxx (aller a xxx degres),
     AS (fin de l'envoi continu, pour reveiller un boitier devenu muet).
+  - Rotor azimut + elevation (Yaesu G-5500...) : GS-232 avec C2 (lire les deux) et
+    Wxxx yyy (aller a xxx degres d'azimut et yyy degres d'elevation).
   - Autres marques : par Hamlib (dossier "hamlib", programme rotctld).
 
 Autres logiciels (OpsLog, Log4OM, DXLog.net, N1MM+...) : le programme ecoute en UDP
@@ -55,7 +57,7 @@ try:                                # dessin de la fenetre
 except ImportError:
     Image = None
 
-VERSION = "0.29"
+VERSION = "0.30"
 DOSSIER = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else sys.argv[0]))
 FICHIER_CONFIG = os.path.join(DOSSIER, "axerotor_f4gop.json")
 # Reglages des versions 0.1 a 0.16, quand le programme s'appelait Rotors F4GOP
@@ -92,6 +94,8 @@ BOITIERS = {
     "Radant AZ-1": (2201, 9600, True),
     "SARtek": (501, 1200, False),
 }
+# Ceux qui savent aussi piloter et lire l'elevation
+BOITIERS_ELEVATION = ("SPID RAS / BIG-RAS", "M2 RC2800", "Easycom 2", "Radant AZ-1")
 ROTOR_DEFAUT = {
     "boitier": AUTO,
     "nom": "", "liaison": "reseau", "ip": "", "port": "", "com": "", "vitesse": 9600,
@@ -100,6 +104,8 @@ ROTOR_DEFAUT = {
     "lim_min": None, "lim_max": None,       # None = toute la course du rotor
     "parking": 0, "ouverture": 60, "lecture": 0.5,
     "antenne": 1,       # antenne choisie : 1 ou 2
+    "elevation": False, "el_min": 0, "el_max": 90,      # rotor azimut + elevation
+    "el_parking": 0,    # None = le parking ne touche pas a l'elevation
     "derniere": None,   # derniere position recue, reprise au lancement suivant
 }
 CONFIG_DEFAUT = {
@@ -1022,6 +1028,21 @@ def lire_reponse(ligne):
     return None, None
 
 
+def lire_elevation(ligne):
+    """'+0123+0045' (GS-232A) ou 'AZ=123  EL=045' (GS-232B) -> 45. None sinon."""
+    m = re.search(r"\+0\d{3}\s*\+0(\d{3})(?!\d)|EL=(\d{3})(?!\d)", ligne)
+    el = int(m.group(1) or m.group(2)) if m else None
+    return el if el is not None and el <= 180 else None
+
+
+def lire_azel(texte):
+    """'290/45' ou '290 45' -> (290, 45) ; '/45' -> (None, 45) : elevation seule. None sinon."""
+    m = re.fullmatch(r"(\d{1,3})?\s*[/ ]\s*(\d{1,3})", texte.strip())
+    if not m or int(m.group(1) or 0) > 360 or int(m.group(2)) > 180:
+        return None
+    return int(m.group(1)) if m.group(1) else None, int(m.group(2))
+
+
 def ecart_angle(a, b):
     """Ecart entre deux azimuts, de 0 a 180."""
     return abs((a - b + 180) % 360 - 180)
@@ -1064,6 +1085,23 @@ def cible_rotor(r, cap, decalage, position):
     return min(choix, key=lambda c: abs(c - position)) if choix else None
 
 
+ELEVATIONS = ("Non", "0 à 90°", "0 à 180°")
+
+
+def choix_elevation(r):
+    return ELEVATIONS[0 if not r["elevation"] else 1 if r["el_max"] <= 90 else 2]
+
+
+def regler_elevation(r, choix):
+    """Choix de la fenetre Reglages. Des limites plus fines (Options avancees) sont gardees."""
+    if choix != choix_elevation(r):
+        r["elevation"] = choix != ELEVATIONS[0]
+        if r["elevation"]:
+            r["el_min"], r["el_max"] = 0, 90 if choix == ELEVATIONS[1] else 180
+            if r["el_parking"] is not None:
+                r["el_parking"] = min(r["el_parking"], r["el_max"])
+
+
 def verifier_config(c):
     """Controle tous les reglages. ValueError avec un message clair sinon."""
     def entier(v, bas, haut, quoi):
@@ -1102,6 +1140,18 @@ def verifier_config(c):
         if bas >= haut:
             raise ValueError(q + tr("la limite mini doit être plus petite que la limite maxi."))
         entier(r["parking"], 0, 360, q + "parking")
+        if not isinstance(r["elevation"], bool):
+            raise ValueError(q + tr("élévation"))
+        entier(r["el_min"], 0, 180, q + tr("élévation mini"))
+        entier(r["el_max"], 0, 180, q + tr("élévation maxi"))
+        if r["el_min"] >= r["el_max"]:
+            raise ValueError(q + tr("la limite mini doit être plus petite que la limite maxi."))
+        if r["el_parking"] is not None:
+            entier(r["el_parking"], r["el_min"], r["el_max"], q + tr("parking en élévation"))
+        if r["elevation"] and (r["boitier"] not in (AUTO,) + BOITIERS_ELEVATION
+                               or r["boitier"] == AUTO and r["protocole"] == PROSISTEL):
+            raise ValueError(q + tr("pas d'élévation possible avec ce boîtier. Pour un G-5500 avec GS-232 ou ERC : "
+                                    "choisis « Automatique »."))
         if r["derniere"] is not None:
             entier(r["derniere"], 0, 719, q + tr("dernière position"))
         entier(r["ouverture"], 0, 180, q + "ouverture")
@@ -1142,16 +1192,28 @@ def verifier_config(c):
 # ------------------------------------------------- Rotor fictif (simulation)
 class RotorSimule:
     VITESSE = 12.0      # degres par seconde (plus rapide qu'un vrai rotor)
+    VITESSE_EL = 6.0
 
     def __init__(self, depart, reglages):
         self.bas, self.haut = limites_rotor(reglages)
         self.az = min(self.haut, max(self.bas, float(depart)))
         self.cible, self.sens = None, 0
+        self.el, self.cible_el = float(reglages["el_min"]) if reglages["elevation"] else None, None
         self.t = time.monotonic()
+
+    @property
+    def tourne(self):
+        return self.cible is not None or self.cible_el is not None
 
     def etat(self):
         t = time.monotonic()
-        pas, self.t = self.VITESSE * (t - self.t), t
+        pas, pas_el, self.t = self.VITESSE * (t - self.t), self.VITESSE_EL * (t - self.t), t
+        if self.cible_el is not None:
+            ecart = self.cible_el - self.el
+            if abs(ecart) <= pas_el:
+                self.el, self.cible_el = float(self.cible_el), None
+            else:
+                self.el += math.copysign(pas_el, ecart)
         if self.cible is not None:
             ecart = self.cible - self.az
             if abs(ecart) <= pas:
@@ -1162,16 +1224,19 @@ class RotorSimule:
             self.az = min(self.haut, max(self.bas, self.az + self.sens * pas))
             if self.az == (self.haut if self.sens > 0 else self.bas):
                 return self.az, tr("Limite atteinte"), ORANGE
-        bouge = self.cible is not None or self.sens != 0
+        bouge = self.tourne or self.sens != 0
         return self.az, (tr("En rotation") if bouge else tr("Arrêté")), VERT if bouge else DISCRET
 
-    def aller(self, position):
+    def aller(self, position, elevation=None):
         self.etat()
-        self.sens, self.cible = 0, position
+        if position is not None:
+            self.sens, self.cible = 0, position
+        if elevation is not None:
+            self.cible_el = elevation
 
     def stop(self):
         self.etat()
-        self.cible, self.sens = None, 0
+        self.cible, self.cible_el, self.sens = None, None, 0
         return ""
 
     def fermer(self):
@@ -1258,7 +1323,7 @@ class LienHamlib:
             except OSError:
                 time.sleep(0.1)
         self.s.settimeout(12)
-        self.tampon, self.elevation = b"", "0"
+        self.tampon, self.azimut, self.elevation = b"", "0", "0"
 
     def ligne(self):
         while b"\n" not in self.tampon:
@@ -1285,6 +1350,7 @@ class LienHamlib:
         elevation = self.ligne()                # renvoyee telle quelle avec chaque ordre d'azimut
         if re.fullmatch(r"-?\d+(\.\d+)?", elevation):
             self.elevation = elevation
+        self.azimut = reponse                   # de meme avec un ordre d'elevation seule
         az = round(float(reponse.replace(",", ".")))
         return az % 360 if az < 0 else az % 720
 
@@ -1304,7 +1370,7 @@ class LienRotctl(LienHamlib):
         self.nom = "%s:%s" % (r["ip"], r["port"])
         self.s = socket.create_connection((r["ip"], int(r["port"])), timeout=3)
         self.s.settimeout(attente)
-        self.tampon, self.elevation = b"", "0"
+        self.tampon, self.azimut, self.elevation = b"", "0", "0"
 
     def fermer(self):
         self.s.close()
@@ -1341,6 +1407,44 @@ def expliquer(erreur, r):
 def detecter(r):
     """Cherche le protocole en demandant seulement la position.
     -> (protocole, vitesse, azimut). OSError avec un message clair sinon."""
+    protocole, vitesse, az = chercher_boitier(r)
+    if r["elevation"] and r["boitier"] == AUTO:
+        if protocole == PROSISTEL:
+            raise OSError(tr("Boîtier Prosistel trouvé : AxeRotor ne sait piloter que son azimut. "
+                             "Mets Élévation sur « Non »."))
+        if protocole != ROTCTL:
+            essayer_elevation(dict(r, vitesse=vitesse))
+    return protocole, vitesse, az
+
+
+def essayer_elevation(r):
+    """OSError si le boitier GS-232 ne donne que l'azimut."""
+    lien = None
+    for tentative in range(4):              # le port vient d'etre ferme
+        try:
+            lien = LienCom(r) if r["liaison"] == "com" else LienReseau(r)
+            break
+        except OSError as e:
+            if tentative == 3:
+                raise OSError(expliquer(e, r)) from None
+            time.sleep(0.5)
+    try:
+        for _ in range(8):                  # certaines interfaces redemarrent a l'ouverture du port
+            lien.envoyer(b"C2\r")
+            recu, fin = "", time.monotonic() + 0.8
+            while time.monotonic() < fin:
+                recu += lien.recevoir().decode("ascii", "replace")
+                if lire_elevation(recu) is not None:
+                    return
+    except OSError as e:
+        raise OSError(tr("La liaison s'est coupée : %s") % e) from None
+    finally:
+        lien.fermer()
+    raise OSError(tr("Le boîtier répond, mais ne donne que l'azimut. Vérifie qu'il est réglé en azimut + élévation, "
+                     "ou mets Élévation sur « Non »."))
+
+
+def chercher_boitier(r):
     if r["boitier"] != AUTO:
         lien = LienHamlib(r)
         try:
@@ -1416,16 +1520,30 @@ class LiaisonReelle(threading.Thread):
         self.prosistel = reglages["protocole"] == PROSISTEL
         self.aveugle = False                # vrai si le boitier ne donne pas sa position
         self.lien = None
-        self.question = b"\x02A?\r" if self.prosistel else b"C\r"
+        self.elevation = reglages["elevation"]
+        self.question = b"\x02A?\r" if self.prosistel else b"C2\r" if self.elevation else b"C\r"
         self.az, self.message, self.couleur = None, tr("Connexion..."), ORANGE
         self.connecte = False
         self.derniere = reglages["derniere"]
-        self.ordre = self.cible = None      # ordre a envoyer ; azimut du rotor vise
+        self.ordre = self.cible = None      # (azimut, elevation) a envoyer ; azimut du rotor vise
         self.repere = (0, None)             # dernier mouvement vu : (heure, position)
+        self.el = self.cible_el = None      # de meme en elevation
+        self.repere_el, self.vue_el = (0, None), 0
         self.t_stop = self.pos_stop = None  # surveillance apres un STOP
         self.alarme = ""
         self.fin, self.demande_stop = threading.Event(), threading.Event()
         self.start()
+
+    @property
+    def tourne(self):
+        return self.cible is not None or self.cible_el is not None
+
+    def message_rotation(self):
+        if self.cible_el is None:
+            return tr("En rotation vers %d°") % self.cible
+        if self.cible is None:
+            return tr("Élévation vers %d°") % self.cible_el
+        return tr("Vers azimut %d°, élévation %d°") % (self.cible, self.cible_el)
 
     def note(self, texte):
         self.journal.put(Texte.de("%s  %-10s %s", "%s  %-10s %s") % (time.strftime("%H:%M:%S"), self.nom, texte))
@@ -1444,15 +1562,49 @@ class LiaisonReelle(threading.Thread):
         return ""
 
     def envoyer_stop(self):
-        self.ordre = self.cible = None
+        self.ordre = self.cible = self.cible_el = None
         self.alarme = ""
         self.demande_stop.set()
 
-    def aller(self, azimut):
-        """Azimut du rotor, de 0 a 359."""
-        if self.connecte and (self.az is not None or self.prosistel or self.aveugle):
-            self.alarme = ""
-            self.ordre = self.cible = int(azimut) % 360
+    def aller(self, azimut, elevation=None):
+        """Azimut du rotor, de 0 a 359. None : ne changer que l'elevation."""
+        actuel = self.az                    # l'autre fil peut l'effacer pendant ce temps
+        if not self.connecte or actuel is None and not (self.prosistel or self.aveugle):
+            return
+        if elevation is not None and self.el is None or azimut is None and elevation is None:
+            return
+        self.alarme, attente = "", self.ordre
+        # Un axe deja en route garde sa surveillance : des ordres repetes (poursuite d'un
+        # satellite) ne doivent pas cacher une antenne bloquee.
+        if azimut is not None:
+            if self.cible is None:
+                self.repere = (time.monotonic(), None)
+            self.cible = int(azimut) % 360
+        if elevation is not None:
+            if self.cible_el is None:
+                self.repere_el = (time.monotonic(), None)
+            self.cible_el = int(elevation)
+        elif attente:                       # ordre d'elevation pas encore parti : ne pas le perdre
+            elevation = attente[1]
+        cible = self.cible
+        if elevation is None:
+            self.ordre = (int(azimut) % 360, None)
+        else:                               # W donne toujours les deux axes
+            self.ordre = (actuel if cible is None else cible, int(elevation))
+
+    def avancer(self, t, repere, position, cible, ecart):
+        """-> (repere, "bouge", "arrive" ou "bloque") pour un axe en rotation."""
+        reste = ecart(position, cible)
+        if repere[1] is None or ecart(position, repere[1]) >= 1:
+            return (t, position), "bouge"
+        if reste <= 3 and t - repere[0] > (1.5 if reste < 1 else 3.5):      # ne bouge plus
+            return repere, "arrive"
+        return repere, "bloque" if t - repere[0] > self.BLOCAGE else "bouge"
+
+    def arret_automatique(self, texte):
+        self.note(texte + tr(" : STOP automatique"))
+        self.envoyer_stop()
+        self.alarme = texte
 
     def surveiller(self, t):
         """Antenne bloquee pendant une rotation, ou qui tourne encore apres un STOP."""
@@ -1464,21 +1616,31 @@ class LiaisonReelle(threading.Thread):
                 self.alarme = texte
             return
         if self.cible is not None and self.ordre is None:
-            reste = ecart_angle(self.az, self.cible)
-            if self.repere[1] is None or ecart_angle(self.az, self.repere[1]) >= 1:
-                self.repere = (t, self.az)
-            elif reste <= 3 and t - self.repere[0] > (1.5 if reste < 1 else 3.5):   # ne bouge plus
+            self.repere, suite = self.avancer(t, self.repere, self.az, self.cible, ecart_angle)
+            if suite == "arrive":
                 self.note(tr("arrivé à %d° (demandé %d°)") % (self.az, self.cible))
                 self.cible = None
-            elif t - self.repere[0] > self.BLOCAGE:
-                texte = tr("NE BOUGE PLUS à %d° (demandé %d°)") % (self.az, self.cible)
-                self.note(texte + tr(" : STOP automatique"))
-                self.envoyer_stop()
-                self.alarme = texte
+            elif suite == "bloque":
+                self.arret_automatique(tr("NE BOUGE PLUS à %d° (demandé %d°)") % (self.az, self.cible))
+        if self.elevation and self.el is not None and t - self.vue_el > max(4, 3 * self.periode):
+            self.el = None
+            self.note(tr("le boîtier ne donne plus l'élévation"))
+        if self.cible_el is not None and self.ordre is None:
+            if self.el is None:
+                self.arret_automatique(tr("ÉLÉVATION PERDUE EN ROTATION"))
+            else:
+                self.repere_el, suite = self.avancer(t, self.repere_el, self.el, self.cible_el,
+                                                     lambda a, b: abs(a - b))
+                if suite == "arrive":
+                    self.note(tr("élévation arrivée à %d° (demandé %d°)") % (self.el, self.cible_el))
+                    self.cible_el = None
+                elif suite == "bloque":
+                    self.arret_automatique(tr("ÉLÉVATION BLOQUÉE à %d° (demandé %d°)") % (self.el, self.cible_el))
         if self.t_stop is not None and t - self.t_stop > 3:
             if self.pos_stop is None:
-                self.pos_stop = self.az
-            elif ecart_angle(self.az, self.pos_stop) > 3:
+                self.pos_stop = self.az, self.el
+            elif ecart_angle(self.az, self.pos_stop[0]) > 3 or (
+                    None not in (self.el, self.pos_stop[1]) and abs(self.el - self.pos_stop[1]) > 3):
                 self.alarme = tr("TOURNE ENCORE APRÈS LE STOP : coupe au boîtier !")
                 self.note(self.alarme)
                 self.t_stop = None
@@ -1504,11 +1666,11 @@ class LiaisonReelle(threading.Thread):
             except (OSError, ValueError) as e:
                 if not self.fin.is_set():
                     self.note(tr("liaison perdue ou impossible : %s") % e)
-            if (self.cible is not None or self.demande_stop.is_set()) and not self.fin.is_set():
+            if (self.tourne or self.demande_stop.is_set()) and not self.fin.is_set():
                 self.alarme = tr("LIAISON PERDUE EN ROTATION : surveille l'antenne !")
                 self.note(self.alarme)
-            self.ordre = self.cible = self.t_stop = None
-            self.connecte, self.az = False, None
+            self.ordre = self.cible = self.cible_el = self.t_stop = None
+            self.connecte, self.az, self.el = False, None, None
             self.demande_stop.clear()
             self.message, self.couleur = tr("PAS DE LIAISON"), ROUGE
             self.fin.wait(3)
@@ -1531,10 +1693,14 @@ class LiaisonReelle(threading.Thread):
                 self.t_stop, self.pos_stop = time.monotonic(), None
             ordre = self.ordre
             if ordre is not None:
-                commande = "%s%03d" % ("AG" if self.prosistel else "M", ordre)
+                if ordre[1] is None:
+                    commande = "%s%03d" % ("AG" if self.prosistel else "M", ordre[0])
+                    self.note(tr("envoyé : %s (aller à %d°)") % (commande, ordre[0]))
+                else:
+                    commande = "W%03d %03d" % ordre
+                    self.note(tr("envoyé : %s (azimut %d°, élévation %d°)") % ((commande,) + ordre))
                 lien.envoyer((("\x02" if self.prosistel else "") + commande + "\r").encode())
-                self.note(tr("envoyé : %s (aller à %d°)") % (commande, ordre))
-                self.repere, self.t_stop = (time.monotonic(), None), None
+                self.t_stop = None
                 if self.ordre == ordre:
                     self.ordre = None
             t = time.monotonic()
@@ -1562,14 +1728,19 @@ class LiaisonReelle(threading.Thread):
                 if vu != self.reglages["protocole"] and not self.protocole_note:
                     self.protocole_note = True
                     self.note(tr("le boîtier répond en %s, à corriger dans Réglages") % vu)
-                if az != self.az:
+                el = lire_elevation(ligne) if self.elevation else None
+                if az != self.az or el is not None and el != self.el:
                     self.note(tr("position : %d°   (reçu %r)") % (az, ligne))
+                if el is not None:
+                    self.el, self.vue_el = el, t
                 if muet:
                     self.note(tr("le boîtier répond de nouveau"))
                 self.az, derniere_position, muet = az, t, False
                 self.derniere = az
-                if self.cible is not None:
-                    self.message, self.couleur = tr("En rotation vers %d°") % self.cible, VERT
+                if self.tourne:
+                    self.message, self.couleur = self.message_rotation(), VERT
+                elif self.elevation and self.el is None:
+                    self.message, self.couleur = tr("Azimut reçu, mais pas d'élévation"), ORANGE
                 else:
                     self.message, self.couleur = tr("Liaison OK"), VERT
             self.surveiller(t)
@@ -1594,13 +1765,13 @@ class LiaisonReelle(threading.Thread):
             elif t - derniere_position > silence:
                 if self.couleur != ROUGE:
                     self.note(tr("connecté, mais aucune position reçue depuis %g s") % silence)
-                self.az = None
+                self.az = self.el = None
                 self.message, self.couleur = tr("CONNECTÉ MAIS PAS DE POSITION"), ROUGE
-                if self.cible is not None:
+                if self.tourne:
                     self.envoyer_stop()
                     self.alarme = tr("POSITION PERDUE EN ROTATION : STOP envoyé")
                     self.note(self.alarme)
-        if self.cible is not None:              # fermeture pendant une rotation
+        if self.tourne:                         # fermeture pendant une rotation
             lien.envoyer(b"\x02AG999\r" if self.prosistel else b"S\r")
 
 
@@ -1638,18 +1809,24 @@ class LiaisonHamlib(LiaisonReelle):
                     self.t_stop = None
             ordre = self.ordre
             if ordre is not None:
-                self.repere, self.t_stop = (time.monotonic(), None), None
+                self.t_stop = None
+                # L'axe qui ne change pas garde sa cible, ou sa position exacte.
+                cible, cible_el = self.cible, self.cible_el
+                az = lien.azimut if cible is None else "%d" % cible
+                el = lien.elevation if cible_el is None else "%d" % cible_el
                 try:
-                    lien.ordre("P %d %s" % (ordre, lien.elevation))
-                    self.note(tr("envoyé : aller à %d°") % ordre)
+                    lien.ordre("P %s %s" % (az, el))
+                    self.note(tr("envoyé : aller à %d°") % ordre[0] if ordre[1] is None else
+                              tr("envoyé : %s (azimut %d°, élévation %d°)") % (("P",) + ordre))
                 except ValueError as e:
                     self.note(tr("ordre refusé par Hamlib : %s") % e)
-                    self.cible, self.alarme = None, tr("Ordre refusé par le boîtier")
+                    self.cible = self.cible_el = None
+                    self.alarme = tr("Ordre refusé par le boîtier")
                 if self.ordre == ordre:
                     self.ordre = None
                 if self.aveugle and not self.alarme:
-                    self.az, self.cible = ordre, None
-                    self.message = tr("Envoyée à %d° (position non lue)") % ordre
+                    self.az, self.cible = ordre[0], None
+                    self.message = tr("Envoyée à %d° (position non lue)") % ordre[0]
             t = time.monotonic()
             if not self.aveugle and t >= prochaine:
                 az = lien.position()
@@ -1659,21 +1836,24 @@ class LiaisonHamlib(LiaisonReelle):
                     if az != self.az:
                         self.note(tr("position : %d°") % az)
                     self.az, vue = az, t
+                    if self.elevation:
+                        self.el, self.vue_el = round(float(lien.elevation)), t
                 elif t - vue > max(4, 3 * self.periode):
                     if self.couleur != ROUGE:
                         self.note(tr("connecté, mais le boîtier ne donne plus sa position"))
                     self.az, self.message, self.couleur = None, tr("CONNECTÉ MAIS PAS DE POSITION"), ROUGE
-                    if self.cible is not None:
+                    self.el = None
+                    if self.tourne:
                         self.envoyer_stop()
                         self.alarme = tr("POSITION PERDUE EN ROTATION : STOP envoyé")
                         self.note(self.alarme)
                         continue
                 self.surveiller(t)
                 if self.az is not None:
-                    self.message, self.couleur = ((tr("En rotation vers %d°") % self.cible, VERT)
-                                                  if self.cible is not None else (tr("Liaison OK"), VERT))
+                    self.message, self.couleur = ((self.message_rotation(), VERT)
+                                                  if self.tourne else (tr("Liaison OK"), VERT))
             self.fin.wait(0.05)
-        if self.cible is not None or self.demande_stop.is_set():
+        if self.tourne or self.demande_stop.is_set():
             lien.ordre("S")                     # fermeture pendant une rotation
 
 
@@ -1685,6 +1865,8 @@ def lire_ordre_udp(texte):
         return ordre
     if re.search(r"AZ\?", texte, re.I):
         ordre["position?"] = True
+    if re.search(r"EL\?", texte, re.I):
+        ordre["elevation?"] = True
     if re.search(r"TGA\?", texte, re.I):
         ordre["cible?"] = True
     if re.search(r"<STOP>\s*(1|<)", texte, re.I):
@@ -1694,6 +1876,9 @@ def lire_ordre_udp(texte):
     m = re.search(r"<(?:AZIMUTH|goazi)>\s*(\d{1,3}(?:[.,]\d+)?)\s*<", texte, re.I)
     if m and float(m.group(1).replace(",", ".")) <= 360:
         ordre["azimut"] = float(m.group(1).replace(",", "."))
+    m = re.search(r"<ELEVATION>\s*(-?\d{1,3}(?:[.,]\d+)?)\s*<", texte, re.I)
+    if m and float(m.group(1).replace(",", ".")) <= 180:
+        ordre["elevation"] = float(m.group(1).replace(",", "."))
     m = re.search(r"<QRA>\s*([A-R]{2}\d{2}(?:[A-X]{2})?)", texte, re.I)
     if m:
         ordre["locator"] = m.group(1)
@@ -1741,17 +1926,19 @@ class EcouteUDP(threading.Thread):
                 continue
             texte = octets.decode("utf-8", "replace")
             ordre = lire_ordre_udp(texte)
-            az, cible = self.appli.etat_udp[self.numero]
+            az, cible, el = self.appli.etat_udp[self.numero]
             if ordre.pop("position?", False):
                 self.note_une_fois("position", tr("un logiciel lit la position (%s)") % ip)
                 if az is not None:
                     self.repondre("AZ:%03d\r" % az, ip)
+            if ordre.pop("elevation?", False) and el is not None:
+                self.repondre("EL:%04.1f\r" % el, ip)
             if ordre.pop("cible?", False) and az is not None:
                 self.repondre("TGA:%03d\r" % (az if cible is None else cible), ip)
             if ordre:
                 self.note(tr("ordre reçu : %s") % " ".join(texte.split())[:160])
                 self.appli.ordres.put((self.numero, ordre))
-            elif not re.search(r"AZ\?|TGA\?|<FREQUENCY>|<TRACK>", texte, re.I):
+            elif not re.search(r"AZ\?|EL\?|TGA\?|<FREQUENCY>|<TRACK>", texte, re.I):
                 self.note_une_fois(texte[:25], tr("message ignoré : %s") % " ".join(texte.split())[:160])
         self.s.close()
 
@@ -1772,7 +1959,7 @@ class Choix(ttk.Combobox):
         v = str(v)
         if v.endswith(" (non testé)"):
             return "%s (%s)" % (tr(v[:-12]), tr("non testé"))
-        return str(tr(v)) if re.search(r"[A-Za-z]{2}", v) else v
+        return str(tr(v)) if v in TRADUCTIONS or re.search(r"[A-Za-z]{2}", v) else v
 
     def get(self):
         v = super().get()
@@ -1793,6 +1980,7 @@ class Rotor:
         self.sauvee, self.t_sauvee = None, 0
         self.az_autre = None                # azimut de l'autre antenne du meme mat
         self.az, self.texte_az, self.texte_info, self.couleur = None, "---°", "", DISCRET
+        self.el = self.el_vise = None       # elevation, et celle demandee
 
     def appliquer(self, reglages):
         self.reglages = reglages
@@ -1831,11 +2019,13 @@ class Rotor:
             texte += tr(" - recouvrement (%d°)") % round(az)
         if self.moteur and self.moteur.cible is None:
             self.cap_vise = None
+        a_el = self.moteur is not None and self.reglages["elevation"]
+        self.el, self.el_vise = (self.moteur.el, self.moteur.cible_el) if a_el else (None, None)
         if time.monotonic() < self.alerte[1]:
             texte, couleur = self.alerte[0], self.alerte[2]
         self.texte_info, self.couleur = texte, couleur
         self.appli.etat_udp[self.numero] = (
-            None if az is None else round(self.az) % 360, self.cap_vise)
+            None if az is None else round(self.az) % 360, self.cap_vise, self.el)
         if az is not None and isinstance(self.moteur, LiaisonReelle):
             self.reglages["derniere"] = az
             if az != self.sauvee and self.moteur.cible is None \
@@ -1849,7 +2039,10 @@ class Rotor:
     def connecte(self):
         return bool(self.moteur) and not self.appli.simulation and self.moteur.etat()[0] is not None
 
-    def aller(self, cap):
+    def aller(self, cap, elevation=None):
+        """elevation : None pour ne tourner qu'en azimut."""
+        if elevation is not None and not self.elevation_possible(elevation):
+            return
         actuel = self.moteur.etat()[0] if self.moteur else None
         if actuel is None:
             if not (isinstance(self.moteur, LiaisonReelle) and self.moteur.connecte
@@ -1863,8 +2056,34 @@ class Rotor:
             self.dire(tr("Azimut %d° refusé : hors limites") % cap, ROUGE)
             return
         # En reel, le boitier recoit un azimut de 0 a 359 et choisit son trajet.
-        self.moteur.aller(position)
+        self.moteur.aller(position, elevation)
         self.cap_vise = cap
+
+    def elevation_possible(self, elevation):
+        """Faux, avec la raison a l'ecran, si l'elevation est inconnue ou hors limites."""
+        if self.moteur is None or not self.reglages["elevation"] or self.moteur.el is None:
+            self.dire(tr("Rotation refusée : élévation inconnue"), ROUGE)
+        elif not self.reglages["el_min"] <= elevation <= self.reglages["el_max"]:
+            self.dire(tr("Élévation %d° refusée : hors limites") % elevation, ROUGE)
+        else:
+            return True
+        return False
+
+    def elever(self, elevation):
+        """Elevation seule : l'azimut ne change pas."""
+        elevation = round(elevation)
+        if self.elevation_possible(elevation):
+            self.moteur.aller(None, elevation)
+
+    def pas_elevation(self, sens):
+        """5 degres plus haut ou plus bas, sans depasser les limites."""
+        el = self.moteur.el if self.moteur and self.reglages["elevation"] else None
+        if el is None:
+            self.dire(tr("Rotation refusée : élévation inconnue"), ROUGE)
+            return
+        if self.moteur.cible_el is not None:    # plusieurs clics s'ajoutent
+            el = self.moteur.cible_el
+        self.elever(min(self.reglages["el_max"], max(self.reglages["el_min"], round(el) + 5 * sens)))
 
     def pas(self, sens):
         """Mode reel : 10 degres a droite ou a gauche, sans jamais franchir la butee
@@ -1892,16 +2111,27 @@ class Rotor:
         cap = ordre.get("azimut")
         if cap is None and "locator" in ordre:
             cap = cap_distance(*self.appli.centre, *locator_vers_latlon(ordre["locator"]))[0]
-        if cap is None or self.moteur.cible is not None and self.cap_vise == round(cap) % 360:
-            return                      # rien a faire, ou deja en route vers ce cap
-        self.aller(cap)
+        if self.moteur.cible is not None and cap is not None and self.cap_vise == round(cap) % 360:
+            cap = None                  # deja en route vers ce cap
+        el = ordre.get("elevation") if self.reglages["elevation"] else None
+        if el is not None:              # un satellite sous l'horizon : attendre en bas
+            el = max(self.reglages["el_min"], round(el))
+            if el == (self.moteur.el if self.moteur.cible_el is None else self.moteur.cible_el):
+                el = None               # deja a cette elevation, ou en route
+        if cap is not None:
+            self.aller(cap, el)
+        elif el is not None:
+            self.elever(el)
 
     def memoire(self, n):
         """Toujours l'azimut ecrit sur le bouton, meme si 'long' est choisi."""
         self.aller(self.appli.config_["memoires"][n][1])
 
     def parquer(self):
-        self.aller(self.reglages["parking"])
+        el = self.reglages["el_parking"] if self.reglages["elevation"] else None
+        if el is not None and (self.moteur is None or self.moteur.el is None):
+            el = None                   # elevation inconnue : au moins l'azimut
+        self.aller(self.reglages["parking"], el)
 
     def stop(self):
         self.cap_vise = None
@@ -2368,6 +2598,40 @@ def trace_aiguille(style, couleur, d, c, az, rayon, u):
     return []
 
 
+def dessiner_cadran_elevation(rayon, reglages, el, vise, couleur, theme):
+    """Quart de cercle (0 a 90 degres) ou demi-cercle (0 a 180), 0 a droite, comme l'antenne
+    vue de cote. -> (image, abscisse du pivot) ; le pivot est a 'marge' du bas."""
+    k, demi = 3, reglages["el_max"] > 90
+    marge = max(3, rayon // 12)
+    l, h = (2 if demi else 1) * rayon + 2 * marge, rayon + 2 * marge
+    im = Image.new("RGBA", (l * k, h * k), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    px, py, R = (marge + (rayon if demi else 0)) * k, (marge + rayon) * k, rayon * k
+    boite, fin = (px - R, py - R, px + R, py + R), 180 if demi else 90
+
+    def point(angle, r_):
+        return px + r_ * math.cos(math.radians(angle)), py - r_ * math.sin(math.radians(angle))
+
+    trait = max(k, round(rayon * k / 45))
+    d.pieslice(boite, -fin, 0, fill=rvb(theme["carte"], 235))
+    for a, b in ((0, reglages["el_min"]), (reglages["el_max"], fin)):       # hors limites
+        if b > a:
+            d.pieslice(boite, -b, -a, fill=rvb(theme["stop"], 70))
+    for a in range(0, fin + 1, 10):
+        gros = a % 30 == 0
+        d.line((*point(a, R * (0.86 if gros else 0.92)), *point(a, R)),
+               fill=rvb(theme["grad" if gros else "petit_grad"], 255), width=trait)
+    d.arc(boite, -fin, 0, fill=rvb(theme["cercle"], 255), width=trait)
+    d.line((*point(fin, R), px, py, *point(0, R)), fill=rvb(theme["bord"], 255), width=trait)
+    if vise is not None:
+        d.line((px, py, *point(vise, R * 0.84)), fill=rvb(theme["discret"], 255), width=trait)
+    if el is not None:
+        d.line((px, py, *point(el, R * 0.9)), fill=rvb(couleur, 255), width=trait * 2)
+    q = trait * 2.2
+    d.ellipse((px - q, py - q, px + q, py + q), fill=rvb(couleur, 255))
+    return im.resize((l, h), Image.LANCZOS), px // k
+
+
 def epingle(d, x, y, h, couleur):
     """Une epingle de carte : sa pointe est exactement sur (x, y)."""
     q = h * 0.36
@@ -2517,7 +2781,7 @@ class Appli(tk.Tk):
         self.replacer_fenetre()
         self.calculer_carte()
         self.dx, self.simulation = None, self.config_["simulation"]
-        self.ordres, self.etat_udp, self.ecoutes = queue.Queue(), [(None, None)] * 2, []
+        self.ordres, self.etat_udp, self.ecoutes = queue.Queue(), [(None, None, None)] * 2, []
         self.journal, self.lignes = queue.Queue(), deque(maxlen=500)
         self.fen_journal = self.fen_reglages = None
         self.attributes("-topmost", self.config_["dessus"])
@@ -2525,6 +2789,7 @@ class Appli(tk.Tk):
         self.long, self.texte_dx, self.udp_bloque = False, "", False
         self.visibles, self.actif = [0], self.config_["actif"]
         self.images, self.attente, self.vue, self.gris, self.minute = {}, None, None, None, 0
+        self.cadran = None                      # cadran d'elevation, si le rotor en a une
         self.fiches, self.info_dx, self.cherche_om, self.t_om = {}, "", "", None
         self.version_logo, self.digital, self.titre_colore = 0, None, False
         self.bind_class("Toplevel", "<Map>", lambda ev: colorer_titre(ev.widget, ev.widget["bg"], TEXTE), add="+")
@@ -2717,7 +2982,7 @@ class Appli(tk.Tk):
 
     def antenne_tourne(self):
         """Rotation en cours, ou STOP encore surveille."""
-        return any(p.moteur is not None and (p.moteur.cible is not None or getattr(p.moteur, "t_stop", None) is not None)
+        return any(p.moteur is not None and (p.moteur.tourne or getattr(p.moteur, "t_stop", None) is not None)
                    for p in self.rotors)
 
     def suivre_maj(self):
@@ -3090,7 +3355,60 @@ class Appli(tk.Tk):
             self.afficher_dx()
         else:
             self.dessiner_mini()
+        self.cadran = None
+        if self.rotors[self.actif].reglages["elevation"]:
+            self.dessiner_elevation()
         self.rafraichir_ecran()
+
+    def dessiner_elevation(self):
+        """Dans les deux coins libres sous la carte : le cadran, puis la valeur, monter et descendre."""
+        t, p, e = self.toile, self.plan, self.e
+        # ecart au centre de la carte, rayon du cadran, taille du nombre, boutons (l, h)
+        if p.a:
+            dx, dy, rayon, taille, bl, bh = 364, 336, 108, 40, 52, 36
+        elif p is COLONNE:
+            dx, dy, rayon, taille, bl, bh = 208, 208, 58, 22, 36, 25
+        elif p.compact:
+            u = p.h / 300
+            dx, dy, rayon, taille, bl, bh = p.h / 2 - 4, p.h / 2 - 4, 37 * u, 15 * u, 25 * u, 20 * u
+        else:
+            dx, dy, rayon, taille, bl, bh = 340, 340, 78, 32, 50, 40
+        rayon = rayon * (0.62 if self.rotors[self.actif].reglages["el_max"] > 90 else 1)
+        gauche, droite, bas = p.cx - dx, p.cx + dx, p.cy + dy
+        self.cadran = {"rayon": max(12, round(rayon * e)), "vue": None}
+        t.create_image(round(self.ox + gauche * e), round(self.oy + bas * e), anchor="sw", tags="cadran_el")
+        t.tag_bind("cadran_el", "<Button-1>", lambda ev: self.clic_elevation(ev, False))
+        t.tag_bind("cadran_el", "<Double-Button-1>", lambda ev: self.clic_elevation(ev, True))
+        for x, texte, sens in ((droite - 2 * bl - 4, "▼", -1), (droite - bl, "▲", 1)):
+            self.bouton_rond(x, bas - bh, bl, bh, texte,
+                             lambda s=sens: self.rotors[self.actif].pas_elevation(s), taille=min(14, bh * 0.45))
+        self.texte(droite, bas - bh - 4 - taille * 0.6, "", taille, self.T["accent"], True, "e", "elevation")
+        if p.a:
+            self.texte(droite, bas - bh - 14 - taille * 1.2, tr("Élévation"), 13, self.T["discret"], ancre="e")
+
+    def clic_elevation(self, ev, double):
+        """Clic sur le cadran d'elevation, comme sur la carte."""
+        if self.config_["double_clic"] and not double:
+            return
+        x0, y0, _, y1 = self.toile.bbox("cadran_el")
+        x, y = ev.x - x0 - self.cadran["pivot"], y1 - self.cadran["marge"] - ev.y
+        if math.hypot(x, y) > self.cadran["rayon"] * 0.2:
+            fin = 180 if self.rotors[self.actif].reglages["el_max"] > 90 else 90
+            self.focus_set()
+            self.rotors[self.actif].elever(min(fin, max(0, math.degrees(math.atan2(max(0, y), x)))))
+
+    def rafraichir_elevation(self, p, couleur):
+        el = None if p.el is None else round(p.el)
+        vue = el, p.el_vise, couleur
+        if self.cadran["vue"] == vue:
+            return
+        self.cadran["vue"] = vue
+        im, self.cadran["pivot"] = dessiner_cadran_elevation(self.cadran["rayon"], p.reglages, el, p.el_vise,
+                                                             couleur, self.T)
+        self.cadran["marge"] = max(3, self.cadran["rayon"] // 12)
+        self.images["elevation"] = ImageTk.PhotoImage(im)
+        self.toile.itemconfig("cadran_el", image=self.images["elevation"])
+        self.toile.itemconfig("elevation", text="--°" if el is None else "%d°" % el, fill=couleur)
 
     def dessiner_entete(self):
         fin = self.plan.l - 28 if self.plan is LARGE else self.plan.l - 20
@@ -3408,6 +3726,8 @@ class Appli(tk.Tk):
             t.itemconfig("autre", fill=teintes[2 - p.antenne], text=tr("Ant. %d : %s") % (
                 3 - p.antenne, "---" if p.az_autre is None else "%03d°" % (round(p.az_autre) % 360)))
         self.ecrire_degres(p.texte_az, self.config_["couleur_degres"] or couleur)
+        if self.cadran:
+            self.rafraichir_elevation(p, self.config_["couleur_degres"] or couleur)
         lie = self.simulation or bool(p.moteur) and p.moteur.connecte
         t.itemconfig("liaison", text=tr("●  Simulation") if self.simulation else tr("●  Connecté") if lie
                      else tr("●  Non connecté"), fill=self.T["ok"] if lie else self.T["alerte"])
@@ -3464,7 +3784,10 @@ class Appli(tk.Tk):
     def tourner_saisie(self):
         self.calculer_dx()                      # aussi apres un collage a la souris
         texte, p = self.champ_dx.get().strip().upper(), self.rotors[self.actif]
-        if re.fullmatch(r"\d{1,3}", texte) and int(texte) <= 360:
+        azel = lire_azel(texte) if p.reglages["elevation"] else None
+        if azel:
+            p.elever(azel[1]) if azel[0] is None else p.aller(*azel)
+        elif re.fullmatch(r"\d{1,3}", texte) and int(texte) <= 360:
             p.aller(int(texte))
         elif self.dx:
             p.aller(self.dx["court"] + (180 if self.long else 0))
@@ -3658,7 +3981,10 @@ class Appli(tk.Tk):
         try:
             lat, lon = locator_vers_latlon(texte)
         except ValueError:
-            if re.fullmatch(r"\d{1,3}", texte) and int(texte) <= 360:
+            azel = lire_azel(texte) if self.rotors[self.actif].reglages["elevation"] else None
+            if azel:
+                self.texte_dx = (tr("Élévation %d°") % azel[1] if azel[0] is None else "%d° / %d°" % azel)
+            elif re.fullmatch(r"\d{1,3}", texte) and int(texte) <= 360:
                 self.texte_dx = tr("Azimut %d°") % int(texte)
             elif annuaire.est_indicatif(texte):
                 fiche = self.fiches.get(texte)
@@ -3693,7 +4019,9 @@ class Appli(tk.Tk):
             taille = self.tenir(texte, 12, 124)
         else:
             taille = self.tenir(texte, 16, 150)
-            t.itemconfig("aide", text=self.info_dx or tr("Clique sur la carte, ou tape puis Tourner"),
+            aide = tr("290/45 : azimut et élévation.  /45 : élévation") if self.rotors[self.actif].reglages[
+                "elevation"] else tr("Clique sur la carte, ou tape puis Tourner")
+            t.itemconfig("aide", text=self.info_dx or aide, font=self.police(self.tenir(aide, 11.5, DL - 36, False)),
                          fill=self.T["texte"] if self.info_dx else self.T["discret"])
         t.itemconfig("dx", font=self.police(taille, True))
         t.itemconfig("court", fill=self.T["discret"] if self.long else self.T["accent"])
@@ -3790,7 +4118,9 @@ class Appli(tk.Tk):
             if f.occupe:
                 return
             essai = dict(self.config_, indicatif=moi[0].get().strip().upper(),
-                         locator=moi[1].get().strip().upper())
+                         locator=moi[1].get().strip().upper(), rotors=[dict(r) for r in self.config_["rotors"]])
+            for r, k in zip(essai["rotors"], f.cartes):
+                regler_elevation(r, k["elevation"].get())
             try:
                 verifier_config(essai)
                 ecarts = [lire_decalage(k["antenne2"].get(), tr("Rotor %d, 2e antenne") % (i + 1))
@@ -3799,6 +4129,10 @@ class Appli(tk.Tk):
                 f.erreur["text"] = str(e)
                 f.erreur.grid(row=1, column=0, columnspan=5, sticky="w", pady=(6, 0))
                 return
+            relancer = essai["rotors"] != self.config_["rotors"]
+            for r, neuf in zip(self.config_["rotors"], essai["rotors"]):
+                r.update(neuf)
+            essai["rotors"] = self.config_["rotors"]        # les memes objets que dans self.rotors
             nouveau_lieu = essai["locator"] != self.config_["locator"]
             essai["memoires"] = memoires_du_lieu(essai["memoires"], self.config_["locator"], essai["locator"])
             self.config_ = essai
@@ -3813,6 +4147,8 @@ class Appli(tk.Tk):
             self.enregistrer(f)
             f.destroy()
             self.redimensionner()
+            if relancer:
+                self.demarrer_mode()
 
         def avance():
             fermer()
@@ -3849,6 +4185,10 @@ class Appli(tk.Tk):
                                state="readonly", font=(POLICE_TEXTE, 10), width=30, height=15)
         boitier.set(r["boitier"] if r["boitier"] == AUTO else r["boitier"] + " (non testé)")
         boitier.grid(row=7, column=1, sticky="ew", ipady=2)
+        etiquette(tr("Élévation"), 9)
+        elevation = Choix(c, values=ELEVATIONS, state="readonly", font=(POLICE_TEXTE, 10), width=30)
+        elevation.set(choix_elevation(r))
+        elevation.grid(row=9, column=1, sticky="ew", ipady=2)
         cadre = tk.Frame(c, bg=PANNEAU)
         cadre.grid(row=8, column=1, sticky="w", pady=2)
         etiquette(tr("2e antenne"), 8)
@@ -3873,7 +4213,9 @@ class Appli(tk.Tk):
         port.grid(row=5, column=1, sticky="ew", ipady=3)
         etat = tk.Label(c, bg=PANNEAU, fg=DISCRET, font=(POLICE_TEXTE, 10), wraplength=360,
                         justify="left", text=tr("Connecté") if self.rotors[i].connecte() else "")
-        etat.grid(row=9, column=0, columnspan=2, sticky="w", pady=(8, 4))
+        etat.grid(row=10, column=0, columnspan=2, sticky="w", pady=(8, 4))
+        if not etat["text"]:                    # pas de ligne vide : petits ecrans
+            etat.grid_remove()
 
         def montrer():
             for w in (l_com, com):
@@ -3896,9 +4238,13 @@ class Appli(tk.Tk):
         def connecter():
             if f.occupe:
                 return
+            etat.grid()
             n = dict(self.config_["rotors"][i], nom=nom.get().strip() or r["nom"],
                      liaison=liaison.get(), com=nom_du_port(com.get()))
             n["boitier"] = boitier.get().replace(" (non testé)", "")
+            regler_elevation(n, elevation.get())
+            if n["boitier"] == AUTO and n["protocole"] == PROSISTEL and n["elevation"]:
+                n["protocole"] = "GS-232A"      # le vrai protocole va etre cherche
             if n["boitier"] != self.config_["rotors"][i]["boitier"]:
                 n["vitesse"] = 9600 if n["boitier"] == AUTO else BOITIERS[n["boitier"]][1]
             if n["liaison"] == "reseau":
@@ -3956,10 +4302,10 @@ class Appli(tk.Tk):
             attendre()
 
         b = self.bouton(c, tr("Connecter"), connecter, fond=SELECTION, taille=11, gras=True)
-        b.grid(row=10, column=0, columnspan=2, sticky="ew")
+        b.grid(row=11, column=0, columnspan=2, sticky="ew", pady=(6, 0))
         return {"nom": nom, "liaison": liaison, "com": com, "ip": ip, "port": port, "etat": etat,
                 "montrer": montrer, "choisir": choisir, "connecter": connecter, "boitier": boitier,
-                "antenne2": antenne2}
+                "antenne2": antenne2, "elevation": elevation}
 
     def ouvrir_avance(self, onglet=0):
         if self.fen_reglages and self.fen_reglages.winfo_exists():
@@ -4077,6 +4423,18 @@ class Appli(tk.Tk):
             comptes[site], n = (a, b), n + 3
         tk.Label(p, text=tr("Les mots de passe restent sur ce PC, et ne vont qu'à leur site."), bg=PANNEAU, fg=DISCRET,
                  font=(POLICE_TEXTE, 9)).grid(row=n, column=0, columnspan=3, sticky="w", pady=(10, 0))
+        p, n = page(tr("Élévation")), 0
+        for i, r in enumerate(c["rotors"]):
+            tk.Label(p, text=tr("Rotor %d") % (i + 1), bg=PANNEAU, fg=AIGUILLE, font=(POLICE_TEXTE, 11, "bold")).grid(
+                row=n, column=0, sticky="w", pady=(8, 2))
+            rotors[i].update({
+                "elevation": liste(p, n + 1, "Rotor azimut + élévation", "Oui" if r["elevation"] else "Non", ("Non", "Oui"),
+                                   "Yaesu G-5500 (GS-232, ERC)..."),
+                "el_min": saisie(p, n + 2, "Élévation mini (°)", r["el_min"], "de 0 à 180"),
+                "el_max": saisie(p, n + 3, "Élévation maxi (°)", r["el_max"], "de 0 à 180"),
+                "el_parking": saisie(p, n + 4, "Parking en élévation (°)", r["el_parking"], "vide = ne pas y toucher"),
+            })
+            n += 5
         livre.select(onglet)
 
         def entier(texte, quoi, vide=False):
@@ -4111,12 +4469,14 @@ class Appli(tk.Tk):
                 meme = all(r[k] == avant[k] for k in ("liaison", "ip", "port", "com"))
                 r["derniere"] = avant["derniere"] if meme else None
                 r["boitier"], r["antenne"] = avant["boitier"], avant["antenne"]
-                for k, quoi in (("vitesse", "vitesse"), ("course", "course"),
+                r["elevation"] = r["elevation"] == "Oui"
+                for k, quoi in (("el_min", tr("élévation mini")), ("el_max", tr("élévation maxi")),
+                                ("vitesse", "vitesse"), ("course", "course"),
                                 ("decalage1", tr("décalage antenne 1")), ("parking", "parking"),
                                 ("ouverture", "ouverture")):
                     r[k] = entier(r[k], tr("Rotor %d, %s") % (i, quoi))
                 for k, quoi in (("decalage2", tr("décalage antenne 2")), ("lim_min", tr("limite mini")),
-                                ("lim_max", tr("limite maxi"))):
+                                ("lim_max", tr("limite maxi")), ("el_parking", tr("parking en élévation"))):
                     r[k] = entier(r[k], tr("Rotor %d, %s") % (i, quoi), True)
                 try:
                     r["lecture"] = float(r["lecture"].replace(",", "."))
@@ -4298,7 +4658,7 @@ def autotest(rapport):
             a.ouvrir_reglages()
             a.update()
             a.fen_reglages.fermer()
-            for onglet in range(5):
+            for onglet in range(6):
                 a.ouvrir_avance(onglet)
                 a.update()
                 a.fen_reglages.valider()
@@ -4338,6 +4698,17 @@ def autotest(rapport):
         a.rotors[0].stop()
         laisser(0.3)
         dire("STOP (simulation)", a.rotors[0].moteur.cible is None)
+        a.config_["rotors"][0].update(elevation=True, el_max=180)
+        a.demarrer_mode()
+        for taille in ("1180x780", "760x1160", "805x250", "440x848", "240x260"):
+            a.geometry(taille)
+            laisser(0.3)
+        a.rotors[0].aller(320, 60)
+        laisser(1.5)
+        dire("rotation azimut et elevation (simulation)", a.rotors[0].moteur.cible_el == 60 and a.rotors[0].el > 5)
+        a.rotors[0].stop()
+        laisser(0.3)
+        dire("STOP azimut et elevation (simulation)", not a.rotors[0].moteur.tourne)
         a.quitter()
         dire("fermeture", True)
         dire("reglages gardes", os.path.getsize(FICHIER_CONFIG) > 500)

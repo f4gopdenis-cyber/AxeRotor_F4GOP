@@ -598,6 +598,76 @@ _T = {
     "un logiciel lit la position (%s)": ("a program is reading the position (%s)",),
     "ordre reçu : %s": ("command received: %s",), "message ignoré : %s": ("message ignored: %s",),
     "%s  UDP %-6d port occupé : PstRotator est-il ouvert ?": ("%s  UDP %-6d port in use: is PstRotator open?",),
+    # --- elevation
+    "Élévation": ("Elevation", "Elevation", "Elevación", "Elevazione", "Угол места", "仰角"),
+    "Élévation %d°": ("Elevation %d°", "Elevation %d°", "Elevación %d°", "Elevazione %d°", "Угол места %d°", "仰角 %d°"),
+    "0 à 90°": ("0 to 90°", "0 bis 90°", "0 a 90°", "da 0 a 90°", "от 0 до 90°", "0 至 90°"),
+    "0 à 180°": ("0 to 180°", "0 bis 180°", "0 a 180°", "da 0 a 180°", "от 0 до 180°", "0 至 180°"),
+    "290/45 : azimut et élévation.  /45 : élévation": (
+        "290/45: azimuth and elevation.  /45: elevation", "290/45: Azimut und Elevation.  /45: Elevation",
+        "290/45: azimut y elevación.  /45: elevación", "290/45: azimut ed elevazione.  /45: elevazione",
+        "290/45: азимут и угол места.  /45: угол места", "290/45：方位角和仰角。/45：仰角"),
+    "Élévation vers %d°": ("Elevation to %d°", "Elevation nach %d°", "Elevación hacia %d°", "Elevazione verso %d°",
+                           "Угол места к %d°", "仰角转向 %d°"),
+    "Vers azimut %d°, élévation %d°": (
+        "To azimuth %d°, elevation %d°", "Nach Azimut %d°, Elevation %d°", "Hacia azimut %d°, elevación %d°",
+        "Verso azimut %d°, elevazione %d°", "К азимуту %d°, углу места %d°", "转向方位角 %d°，仰角 %d°"),
+    "Azimut reçu, mais pas d'élévation": (
+        "Azimuth received, but no elevation", "Azimut empfangen, aber keine Elevation",
+        "Azimut recibido, pero no la elevación", "Azimut ricevuto, ma non l'elevazione",
+        "Азимут получен, но нет угла места", "已收到方位角，但没有仰角"),
+    "Rotation refusée : élévation inconnue": (
+        "Rotation refused: elevation unknown", "Drehung abgelehnt: Elevation unbekannt",
+        "Giro rechazado: elevación desconocida", "Rotazione rifiutata: elevazione sconosciuta",
+        "Поворот отклонён: угол места неизвестен", "拒绝转动：仰角未知"),
+    "Élévation %d° refusée : hors limites": (
+        "Elevation %d° refused: outside the limits", "Elevation %d° abgelehnt: außerhalb der Grenzen",
+        "Elevación %d° rechazada: fuera de los límites", "Elevazione %d° rifiutata: fuori dai limiti",
+        "Угол места %d° отклонён: вне пределов", "仰角 %d° 被拒绝：超出限位"),
+    "ÉLÉVATION BLOQUÉE à %d° (demandé %d°)": (
+        "ELEVATION STUCK at %d° (asked for %d°)", "ELEVATION BLOCKIERT bei %d° (Ziel %d°)",
+        "ELEVACIÓN BLOQUEADA en %d° (pedido %d°)", "ELEVAZIONE BLOCCATA a %d° (richiesto %d°)",
+        "УГОЛ МЕСТА НЕ МЕНЯЕТСЯ: %d° (задано %d°)", "仰角卡在 %d°（目标 %d°）"),
+    "ÉLÉVATION PERDUE EN ROTATION": (
+        "ELEVATION LOST WHILE ROTATING", "ELEVATION BEIM DREHEN VERLOREN", "ELEVACIÓN PERDIDA DURANTE EL GIRO",
+        "ELEVAZIONE PERSA DURANTE LA ROTAZIONE", "УГОЛ МЕСТА ПОТЕРЯН ПРИ ВРАЩЕНИИ", "转动中丢失仰角"),
+    "Rotor azimut + élévation": ("Azimuth + elevation rotator", "Azimut- und Elevationsrotor", "Rotor azimut + elevación",
+                                 "Rotore azimut + elevazione", "Ротор азимут + угол места", "方位角 + 仰角旋转器"),
+    "Élévation mini (°)": ("Minimum elevation (°)", "Kleinste Elevation (°)", "Elevación mínima (°)",
+                           "Elevazione minima (°)", "Мин. угол места (°)", "最小仰角（°）"),
+    "Élévation maxi (°)": ("Maximum elevation (°)", "Größte Elevation (°)", "Elevación máxima (°)",
+                           "Elevazione massima (°)", "Макс. угол места (°)", "最大仰角（°）"),
+    "Parking en élévation (°)": ("Park elevation (°)", "Park-Elevation (°)", "Elevación de aparcamiento (°)",
+                                 "Elevazione di parcheggio (°)", "Угол места парковки (°)", "停放仰角（°）"),
+    "de 0 à 180": ("from 0 to 180", "von 0 bis 180", "de 0 a 180", "da 0 a 180", "от 0 до 180", "0 至 180"),
+    "vide = ne pas y toucher": ("empty = leave it alone", "leer = nicht verändern", "vacío = no tocarla",
+                                "vuoto = non toccarla", "пусто = не менять", "留空 = 不改变"),
+    "Le boîtier répond, mais ne donne que l'azimut. Vérifie qu'il est réglé en azimut + élévation, ou mets Élévation sur « Non ».": (
+        "The controller answers, but only gives the azimuth. Check that it is set to azimuth + elevation, or set Elevation to \"No\".",
+        "Das Steuergerät antwortet, liefert aber nur den Azimut. Prüfe, ob es auf Azimut + Elevation steht, oder stelle Elevation auf „Nein“.",
+        "El controlador responde, pero solo da el azimut. Comprueba que esté en azimut + elevación, o pon Elevación en «No».",
+        "Il controller risponde, ma dà solo l'azimut. Controlla che sia impostato su azimut + elevazione, o metti Elevazione su «No».",
+        "Контроллер отвечает, но сообщает только азимут. Проверьте режим азимут + угол места или выберите «Нет».",
+        "控制器有响应，但只提供方位角。请检查它是否设为方位角 + 仰角，或将仰角设为“否”。"),
+    "Boîtier Prosistel trouvé : AxeRotor ne sait piloter que son azimut. Mets Élévation sur « Non ».": (
+        "Prosistel controller found: AxeRotor can only control its azimuth. Set Elevation to \"No\".",
+        "Prosistel-Steuergerät gefunden: AxeRotor kann nur seinen Azimut steuern. Stelle Elevation auf „Nein“.",
+        "Controlador Prosistel encontrado: AxeRotor solo puede mover su azimut. Pon Elevación en «No».",
+        "Controller Prosistel trovato: AxeRotor può comandare solo l'azimut. Metti Elevazione su «No».",
+        "Найден контроллер Prosistel: AxeRotor управляет только его азимутом. Выберите «Нет» для угла места.",
+        "找到 Prosistel 控制器：AxeRotor 只能控制其方位角。请将仰角设为“否”。"),
+    "pas d'élévation possible avec ce boîtier. Pour un G-5500 avec GS-232 ou ERC : choisis « Automatique ».": (
+        "no elevation with this controller. For a G-5500 with GS-232 or ERC: choose \"Automatic\".",
+        "keine Elevation mit diesem Steuergerät. Für einen G-5500 mit GS-232 oder ERC: „Automatisch“ wählen.",
+        "sin elevación con este controlador. Para un G-5500 con GS-232 o ERC: elige «Automático».",
+        "nessuna elevazione con questo controller. Per un G-5500 con GS-232 o ERC: scegli «Automatico».",
+        "угол места с этим контроллером невозможен. Для G-5500 с GS-232 или ERC выберите «Автоматически».",
+        "此控制器不支持仰角。G-5500 配 GS-232 或 ERC 时请选择“自动”。"),
+    "élévation": ("elevation",), "élévation mini": ("minimum elevation",), "élévation maxi": ("maximum elevation",),
+    "parking en élévation": ("park elevation",),
+    "envoyé : %s (azimut %d°, élévation %d°)": ("sent: %s (azimuth %d°, elevation %d°)",),
+    "élévation arrivée à %d° (demandé %d°)": ("elevation arrived at %d° (asked for %d°)",),
+    "le boîtier ne donne plus l'élévation": ("the controller no longer reports the elevation",),
 }
 
 _ORDRE = ("en", "de", "es", "it", "ru", "zh")

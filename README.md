@@ -37,10 +37,13 @@ Ensuite, le programme se met à jour par un bandeau, en un clic. Vos réglages e
 | D Prosistel (Visual Rotor), port COM | Essayé en vrai avec un Yaesu G-1000DXC |
 | Yaesu GS-232A, par le réseau | Essayé en vrai avec un Yaesu G-450 et un boîtier fait maison par F4GOP |
 | Yaesu GS-232A par port COM, GS-232B | Essayé seulement avec un boîtier simulé |
+| **Azimut + élévation** : Yaesu G-5500 / G-5500DC avec GS-232A, GS-232B ou ERC (réglée en GS-232) | Essayé seulement avec un boîtier simulé |
 | Hamlib NET rotctl, par le réseau (port 4533 d'habitude) | Essayé seulement avec le rotor fictif de Hamlib |
 | HyGain DCU-1, DCU-2 / DCU-3, Green Heron RT-21, Rotor-EZ, ERC DF9GR, SPID RAK / RAU, SPID RAS / BIG-RAS, M2 RC2800, Easycom 1 et 2, Radant AZ-1, SARtek (par Hamlib) | **Non testé** : vos retours sont les bienvenus |
 
 **Boîtier sur le réseau** (Wi-Fi ou Ethernet) : dans Réglages, choisissez **Réseau**, donnez l'adresse IP et le port, puis **Connecter**. AxeRotor trouve seul le protocole (GS-232, Prosistel ou Hamlib).
+
+**Rotor azimut + élévation** : dans Réglages, laissez le boîtier sur **Automatique**, choisissez **Élévation : 0 à 90°** ou **0 à 180°**, puis **Connecter**. Élévation possible aussi, non testée, par Hamlib : SPID RAS / BIG-RAS, M2 RC2800, Easycom 2, Radant, NET rotctl.
 
 ## Autres logiciels
 
@@ -118,10 +121,13 @@ After that, a banner offers each update: one click installs it. Your settings an
 | D Prosistel (Visual Rotor), COM port | Tested on real hardware with a Yaesu G-1000DXC |
 | Yaesu GS-232A, over the network | Tested on real hardware with a Yaesu G-450 and a controller built by F4GOP |
 | Yaesu GS-232A by COM port, GS-232B | Tested with a simulated controller only |
+| **Azimuth + elevation**: Yaesu G-5500 / G-5500DC with GS-232A, GS-232B or ERC (set to GS-232) | Tested with a simulated controller only |
 | Hamlib NET rotctl, over the network (usually port 4533) | Tested with Hamlib's dummy rotator only |
 | HyGain DCU-1, DCU-2 / DCU-3, Green Heron RT-21, Rotor-EZ, ERC DF9GR, SPID RAK / RAU, SPID RAS / BIG-RAS, M2 RC2800, Easycom 1 and 2, Radant AZ-1, SARtek (through Hamlib) | **Untested**: reports are welcome |
 
 **Controller on the network** (Wi-Fi or Ethernet): in Settings, choose **Network**, enter the IP address and port, then **Connect**. AxeRotor finds the protocol by itself (GS-232, Prosistel or Hamlib).
+
+**Azimuth + elevation rotator**: in Settings, leave the controller on **Automatic**, choose **Elevation: 0 to 90°** or **0 to 180°**, then **Connect**. Elevation is also possible, untested, through Hamlib: SPID RAS / BIG-RAS, M2 RC2800, Easycom 2, Radant, NET rotctl.
 
 ### Other software
 
