@@ -1,9 +1,14 @@
 """Alerte de vent fort : ce qui est envoye, et quand prevenir."""
 import os
+import queue
 import sys
+import time
+import types
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+import AxeRotor_F4GOP as axe  # noqa: E402
 import axerotor_vent as vent  # noqa: E402
 
 T = 1798113600      # debut d'une heure
@@ -41,6 +46,123 @@ class Vent(unittest.TestCase):
         for r in ({}, {"current": {"wind_gusts_10m": None}, "hourly": {}}, [],
                   {"current": {"wind_gusts_10m": "nan"}, "hourly": {"time": [], "wind_gusts_10m": []}}):
             self.assertRaises(ValueError, vent.Prevision, r)
+
+
+class FauxRotor:
+    numero, cap_vise = 0, None
+
+    def __init__(self, az):
+        self.az, self.reglages, self.ordres = az, dict(axe.ROTOR_DEFAUT), 0
+        self.moteur = types.SimpleNamespace(cible=None)
+
+    au_parking = axe.Rotor.au_parking
+
+    def parquer(self):
+        self.ordres += 1
+        self.moteur.cible = 0
+
+
+class Appli:
+    """Juste ce dont l'alerte a besoin, sans fenetre."""
+    centre, maj = (48.8541, 2.2916), None
+
+    def __init__(self, az=120):
+        self.rotors, self.visibles, self.barre, self.journal = [FauxRotor(az)], [0], None, queue.Queue()
+        self.config_ = dict(axe.CONFIG_DEFAUT, vent_alerte=True)
+        self.vent = axe.AlerteVent(self)
+
+    def en_arriere_plan(self, travail):
+        travail()()
+
+    def antenne_tourne(self):
+        return self.rotors[0].moteur.cible is not None
+
+    def winfo_width(self):
+        return 1180
+
+    def montrer_barre(self, texte, boutons=(), duree=0):
+        self.barre = mock.MagicMock(vent=None)
+        self.barre.message, self.barre.boutons = texte, boutons
+
+    def fermer_barre(self):
+        self.barre = None
+
+    def tour(self):
+        self.vent.t_tour = 0
+        self.vent.veiller()
+
+
+def meteo(rafale):
+    h = int(time.time() // 3600) * 3600
+    return vent.Prevision({"current": {"wind_gusts_10m": 20},
+                           "hourly": {"time": [h + 3600 * k for k in range(1, 6)], "wind_gusts_10m": [20, rafale, 20, 20, 20]}})
+
+
+class Alerte(unittest.TestCase):
+    def setUp(self):
+        self.telecharger = mock.patch.object(vent, "telecharger", return_value=meteo(75)).start()
+        self.biper = mock.patch.object(axe.son, "biper").start()
+        mock.patch.dict(os.environ).start()
+        os.environ.pop("AXEROTOR_SANS_MAJ", None)
+        self.addCleanup(mock.patch.stopall)
+        self.a = Appli()
+
+    def test_eteinte(self):
+        self.a.config_["vent_alerte"] = False
+        self.a.tour()
+        self.telecharger.assert_not_called()        # aucune position envoyee
+        self.assertIsNone(self.a.barre)
+        self.assertFalse(axe.CONFIG_DEFAUT["vent_alerte"])
+
+    def test_previent_sans_bouger(self):
+        for _ in range(5):
+            self.a.tour()
+        self.telecharger.assert_called_once_with(48.9, 2.3)
+        self.assertIn("75", self.a.barre.message)
+        self.biper.assert_called_once()
+        self.assertEqual(self.a.rotors[0].ordres, 0)
+
+    def test_sans_bip(self):
+        self.a.config_["vent_bip"] = False
+        self.a.tour()
+        self.assertIsNotNone(self.a.barre)
+        self.biper.assert_not_called()
+
+    def test_deja_au_parking(self):
+        self.a.rotors[0].az = 356
+        self.a.tour()
+        self.assertIsNone(self.a.barre)
+
+    def test_parking(self):
+        self.a.tour()
+        self.a.barre.boutons[0][1]()
+        p = self.a.rotors[0]
+        self.assertEqual(p.ordres, 1)
+        self.a.tour()
+        self.assertIsNone(self.a.barre)             # en route
+        p.moteur.cible, p.az = None, 60
+        self.a.tour()
+        self.assertIsNotNone(self.a.barre)          # arretee en chemin
+        p.az = 1
+        self.a.tour()
+        self.assertIsNone(self.a.barre)             # arrivee
+
+    def test_plus_tard(self):
+        self.a.tour()
+        self.a.barre.boutons[1][1]()
+        self.a.tour()
+        self.assertIsNone(self.a.barre)
+        self.a.vent.silence = time.monotonic() - 1
+        self.a.tour()
+        self.assertIsNotNone(self.a.barre)
+        self.assertEqual(self.biper.call_count, 2)
+
+    def test_sans_internet(self):
+        self.telecharger.side_effect = OSError()
+        self.a.tour()
+        self.a.tour()
+        self.assertEqual(self.telecharger.call_count, 1)
+        self.assertEqual(self.a.vent.texte(), ("Vent : météo injoignable", True))
 
 
 if __name__ == "__main__":

@@ -48,6 +48,8 @@ from tkinter import colorchooser, filedialog, messagebox, ttk
 import axerotor_annuaire as annuaire
 import axerotor_maj as maj
 import axerotor_satellites as satellites
+import axerotor_son as son
+import axerotor_vent as vent
 from axerotor_langues import CARDINAUX, LANGUES, TRADUCTIONS
 
 try:                                # utile seulement pour les ports COM
@@ -125,12 +127,14 @@ CONFIG_DEFAUT = {
     "vue_satellites": False, "sat_choisi": 25544,       # numeros de catalogue
     "satellites": [[numero, nom, coche] for numero, nom, coche in satellites.CONNUS],
     "sat_mini": 10, "sat_avance": 2, "sat_fin": "Parking",
+    "vent_alerte": False, "vent_seuil": 60, "vent_avance": 3, "vent_rappel": 1, "vent_bip": True,   # km/h, heures
     "rotors": [dict(ROTOR_DEFAUT, nom="G-1000DXC"), dict(ROTOR_DEFAUT, nom="G-450")],
     "memoires": [["USA Est", 290], ["USA Ouest", 312], ["Caraïbes", 259], ["Brésil", 222],
                  ["Afr. du Sud", 154], ["Inde", 78], ["Japon", 31], ["Australie", 65],
                  ["", None], ["", None], ["", None], ["", None]],
 }
 SAT_MINI, SAT_AVANCE, SAT_FIN = (0, 5, 10, 15, 20, 30), (1, 2, 5, 10), ("Parking", "Rester")
+VENT_AVANCE, VENT_RAPPEL = (0, 1, 3, 6), (1, 2, 4, 12)
 DON = "https://www.paypal.com/paypalme/F4GOP"
 
 # Endroits des memoires d'origine : leur azimut est calcule depuis le locator de l'OM.
@@ -1171,6 +1175,10 @@ def verifier_config(c):
     a, b = c["rotors"]
     if a["liaison"] == b["liaison"] == "com" and a["com"] and a["com"] == b["com"]:
         raise ValueError(tr("Les deux rotors ne peuvent pas utiliser le même port COM."))
+    entier(c["vent_seuil"], 20, 200, tr("Vent fort, rafales"))
+    if c["vent_avance"] not in VENT_AVANCE or c["vent_rappel"] not in VENT_RAPPEL \
+            or not isinstance(c["vent_alerte"], bool) or not isinstance(c["vent_bip"], bool):
+        raise ValueError(tr("Vent fort : réglage inconnu."))
     if len(c["memoires"]) != 12:
         raise ValueError(tr("Il faut 12 mémoires."))
     for n, (nom, az) in enumerate(c["memoires"], 1):
@@ -2180,6 +2188,12 @@ class Rotor:
             el = None                   # elevation inconnue : au moins l'azimut
         self.aller(self.reglages["parking"], el, suivi)
 
+    def au_parking(self):
+        """Vrai si l'antenne est deja au parking, a 10 degres pres."""
+        r = self.reglages
+        return self.az is not None and ecart_angle(self.az, r["parking"]) <= 10 and (
+            not r["elevation"] or r["el_parking"] is None or self.el is not None and abs(self.el - r["el_parking"]) <= 10)
+
     def stop(self):
         self.cap_vise = self.suivi = None
         if self.moteur is None:
@@ -2278,6 +2292,122 @@ def heure_utc(t):
 
 # --------------------------------------------------- Dessin du look Satellite
 DL = 356                                # largeur d'une colonne de commandes
+
+
+class AlerteVent:
+    """Previent quand de fortes rafales sont prevues, et propose le parking. L'antenne ne
+    part jamais toute seule : il faut cliquer."""
+    TOUTES = 30 * 60        # secondes entre deux demandes de meteo
+
+    def __init__(self, appli):
+        self.appli, self.prevision, self.lieu, self.panne = appli, None, None, False
+        self.t_essai, self.t_tour, self.cherche = None, 0, False
+        self.silence, self.sonnee, self.va_au_parking, self.trouvee = 0, False, False, None
+
+    def veiller(self):
+        """Appele par boucle(), agit une fois par seconde."""
+        t = time.monotonic()
+        if t - self.t_tour < 1:
+            return
+        self.t_tour, c = t, self.appli.config_
+        if not c["vent_alerte"]:
+            self.prevision = self.t_essai = self.lieu = self.trouvee = None
+            self.silence, self.sonnee, self.panne = 0, False, False
+            self.cacher()
+            return
+        lieu = tuple(round(v, 1) for v in self.appli.centre)
+        if lieu != self.lieu:
+            self.lieu, self.prevision, self.t_essai, self.silence = lieu, None, None, 0
+        if not self.cherche and (self.t_essai is None or t - self.t_essai > self.TOUTES) \
+                and not os.environ.get("AXEROTOR_SANS_MAJ"):
+            self.demander(lieu)
+        self.trouvee = self.prevision and self.prevision.alerte(c["vent_seuil"], c["vent_avance"])
+        exposes = [p for p in self.appli.rotors if p.numero in self.appli.visibles and p.moteur and not p.au_parking()]
+        if self.va_au_parking and not self.appli.antenne_tourne():
+            self.va_au_parking = False              # arrivee, ou arretee en route : on regarde a nouveau
+        if not self.trouvee:
+            self.sonnee = False
+        if not self.trouvee or not exposes or self.va_au_parking or t < self.silence:
+            self.cacher()
+        else:
+            self.montrer(exposes)
+
+    def demander(self, lieu):
+        self.cherche, self.t_essai = True, time.monotonic()
+
+        def travail():
+            try:
+                trouvee = vent.telecharger(*lieu)
+            except Exception as e:      # pas d'Internet : la derniere prevision sert encore 3 heures
+                trouvee = None
+                self.appli.journal.put(tr("%s  vent : pas de réponse (%s)") % (time.strftime("%H:%M:%S"), annuaire.raison(e)))
+            return lambda: self.recevoir(lieu, trouvee)
+        self.appli.en_arriere_plan(travail)
+
+    def recevoir(self, lieu, trouvee):
+        self.cherche, self.panne = False, trouvee is None
+        if lieu != self.lieu:                       # locator change entre-temps
+            self.t_essai = None
+        elif trouvee:
+            self.prevision = trouvee
+
+    def valable(self):
+        return self.prevision is not None and time.time() - self.prevision.recue < vent.PERIMEE
+
+    def texte(self):
+        """Petite ligne sous l'heure -> (texte, vrai pour attirer l'oeil)."""
+        if not self.appli.config_["vent_alerte"]:
+            return "", False
+        if not self.valable():
+            return (tr("Vent : météo injoignable"), True) if self.panne else ("", False)
+        if self.trouvee and self.trouvee[1]:
+            return tr("Rafales %d km/h  ·  %d à %s") % (round(self.prevision.actuelle), self.trouvee[0],
+                                                       heure_utc(self.trouvee[1])), True
+        return tr("Rafales %d km/h") % round(self.trouvee[0] if self.trouvee else self.prevision.actuelle), bool(self.trouvee)
+
+    def montrer(self, exposes):
+        a, (rafale, debut) = self.appli, self.trouvee
+        if a.maj in ("telecharge", "installe"):     # ne pas cacher l'avance de la mise a jour
+            return
+        large = a.winfo_width()
+        if large < 420:
+            texte = "⚠  %d km/h" % rafale
+        elif debut is None:
+            texte = "⚠  " + tr("Vent fort : rafales de %d km/h maintenant") % rafale
+        else:
+            texte = "⚠  " + tr("Vent fort : rafales de %d km/h prévues vers %s UTC") % (rafale, heure_utc(debut))
+        parking = tr("Park") if large < 700 else tr("Mettre au parking") + (
+            " (%d°)" % exposes[0].reglages["parking"] if len(exposes) == 1 else "")
+        cle = texte, parking
+        if getattr(a.barre, "vent", None) != cle:
+            a.montrer_barre(texte, ((parking, self.parquer, "#2fa860"), (tr("Plus tard"), self.plus_tard, "#5a2a10")))
+            a.barre.vent = cle
+            a.barre["bg"] = a.barre.texte["bg"] = "#b8500f"
+        if not self.sonnee:
+            self.sonnee = True
+            a.journal.put("%s  %s" % (time.strftime("%H:%M:%S"), texte))
+            if a.config_["vent_bip"]:
+                son.biper("vent")
+
+    def cacher(self):
+        if getattr(self.appli.barre, "vent", None):
+            self.appli.fermer_barre()
+
+    def parquer(self):
+        for p in self.appli.rotors:
+            if p.numero in self.appli.visibles and p.moteur and not p.au_parking():
+                aveugle = p.az is None
+                p.parquer()
+                if p.moteur.cible is not None:
+                    self.va_au_parking = True
+                    if aveugle:                     # sans position, impossible de verifier l'arrivee
+                        self.silence = time.monotonic() + 3600 * self.appli.config_["vent_rappel"]
+        if self.va_au_parking:
+            self.cacher()
+
+    def plus_tard(self):
+        self.silence, self.sonnee = time.monotonic() + 3600 * self.appli.config_["vent_rappel"], False
+        self.cacher()
 
 
 class Plan:
@@ -3226,6 +3356,7 @@ class Appli(tk.Tk, Dessin):
                                  relief="flat", bd=0, justify="center", highlightthickness=0)
         self.champ_el.bind("<Return>", lambda ev: self.elever_saisie())
         self.rotors = [Rotor(self, i) for i in range(2)]
+        self.vent = AlerteVent(self)
         self.logo_axerotor = self.lire_logo()
         self.icone = self.dessiner_icones()
         self.iconphoto(True, *self.icone)
@@ -3900,6 +4031,7 @@ class Appli(tk.Tk, Dessin):
             self.texte(28, 62, tr("SIMULATION : aucune antenne ne bouge"), 12, self.T["accent"], True)
         if self.plan.nom == "large":
             self.texte(fin, 37, "", 14, self.T["discret"], ancre="e", marque="heure")
+            self.texte(fin, 62, "", 12, self.T["discret"], True, ancre="e", marque="vent")
             fin -= 116
         bord = self.toile.bbox(self.lien(fin, 37, tr("Journal"), self.ouvrir_journal))[0]
         self.lien((bord - self.ox) / self.e - 20, 37, tr("Réglages"), self.ouvrir_reglages)
@@ -4125,6 +4257,8 @@ class Appli(tk.Tk, Dessin):
         """Ce qui change en route : azimut, etat, aiguille."""
         t, p = self.toile, self.rotors[self.actif]
         t.itemconfig("heure", text=time.strftime("%H:%M:%S UTC", time.gmtime()))
+        texte, fort = self.vent.texte()
+        t.itemconfig("vent", text=texte, fill=self.T["attente" if fort else "discret"])
         for i in self.visibles:
             t.itemconfig("onglet%d" % i, text="%s   %s" % (self.rotors[i].reglages["nom"][:12],
                                                            self.rotors[i].texte_az))
@@ -4317,6 +4451,7 @@ class Appli(tk.Tk, Dessin):
                         "fond", "taille_logo", "actif", "style", "boutons", "couleurs_boutons", "forme_boutons", "taille_boutons",
                         "police_degres", "couleur_degres", "degres_cadran", "marque",
                         "vue_satellites", "sat_choisi", "satellites", "sat_mini", "sat_avance", "sat_fin",
+                        "vent_alerte", "vent_seuil", "vent_avance", "vent_rappel", "vent_bip",
                         "memoires"):
                 cfg[cle] = lu.get(cle, cfg[cle])
             for a, b in zip(cfg["rotors"], lu["rotors"]):
@@ -5256,6 +5391,22 @@ class Appli(tk.Tk, Dessin):
                 "el_parking": saisie(p, n + 4, "Parking en élévation (°)", r["el_parking"], "vide = ne pas y toucher"),
             })
             n += 5
+        p = page(tr("Vent"))
+        vents = {
+            "vent_alerte": liste(p, 0, "Prévenir en cas de vent fort", "Oui" if c["vent_alerte"] else "Non", ("Non", "Oui")),
+            "vent_seuil": saisie(p, 1, "Rafales à partir de (km/h)", c["vent_seuil"], "de 20 à 200"),
+            "vent_avance": liste(p, 2, "Prévenir à l'avance (heures)", c["vent_avance"], VENT_AVANCE, "0 = le vent actuel seulement"),
+            "vent_rappel": liste(p, 3, "Rappel après « Plus tard » (heures)", c["vent_rappel"], VENT_RAPPEL),
+            "vent_bip": liste(p, 4, "Bip", "Oui" if c["vent_bip"] else "Non", ("Oui", "Non")),
+        }
+        for k, (texte, teinte) in enumerate((
+                (tr("L'antenne ne bouge jamais toute seule : c'est toi qui cliques sur « Mettre au parking ».\n"
+                    "L'azimut de parking se règle dans l'onglet du rotor."), TEXTE),
+                (tr("Météo : Open-Meteo.com, toutes les 30 minutes. AxeRotor lui envoie seulement une position\n"
+                    "arrondie à 10 km environ, sans ton indicatif ni ton locator.\n"
+                    "C'est une prévision à 10 m du sol, pas une mesure sur ton pylône : garde une marge."), DISCRET))):
+            tk.Label(p, text=texte, bg=PANNEAU, fg=teinte, justify="left", font=(POLICE_TEXTE, 9)).grid(
+                row=5 + k, column=0, columnspan=3, sticky="w", pady=(12, 0))
         livre.select(onglet)
 
         def entier(texte, quoi, vide=False):
@@ -5282,6 +5433,9 @@ class Appli(tk.Tk, Dessin):
                  "aiguille": aiguille.get(), "couleur": couleur.get(),
                  "couleur2": couleur2.get(), "style": style.get(),
                  **{k: c[k] for k in ("vue_satellites", "sat_choisi", "satellites", "sat_mini", "sat_avance", "sat_fin")},
+                 "vent_alerte": vents["vent_alerte"].get() == "Oui", "vent_bip": vents["vent_bip"].get() == "Oui",
+                 "vent_seuil": entier(vents["vent_seuil"].get(), tr("Vent fort, rafales")),
+                 "vent_avance": int(vents["vent_avance"].get()), "vent_rappel": int(vents["vent_rappel"].get()),
                  "boutons": boutons.get(), "forme_boutons": forme.get(), "taille_boutons": taille.get(),
                  "ligne_grise": gris.get() == "Oui", "rotors": [], "memoires": []}
             for i, ch in enumerate(rotors, 1):
@@ -5334,7 +5488,7 @@ class Appli(tk.Tk, Dessin):
             self.demarrer_udp()
             self.calculer_dx()
 
-        f.valider, f.champs, f.memoires, f.comptes = valider, rotors, memoires, comptes
+        f.valider, f.champs, f.memoires, f.comptes, f.vents = valider, rotors, memoires, comptes, vents
         bas = tk.Frame(f, bg=PANNEAU)
         bas.pack(fill="x", pady=(12, 0))
         self.bouton(bas, tr("Enregistrer"), valider, fond=SELECTION, gras=True).pack(side="right")
@@ -5374,6 +5528,7 @@ class Appli(tk.Tk, Dessin):
         if "disque" in self.images and not self.attente:
             self.rafraichir_ecran()
         self.veiller_satellites()
+        self.vent.veiller()
         self.minuterie = self.after(80, self.boucle)
         self.suivre_maj()
 
@@ -5699,7 +5854,7 @@ def autotest(rapport):
             a.ouvrir_reglages()
             a.update()
             a.fen_reglages.fermer()
-            for onglet in range(6):
+            for onglet in range(7):
                 a.ouvrir_avance(onglet)
                 a.update()
                 a.fen_reglages.valider()
@@ -5839,6 +5994,38 @@ def autotest(rapport):
         a.stop_tout()
         laisser(1)
         dire("STOP coupe le suivi", p.suivi is None and not p.moteur.tourne)
+        a.config_["vent_alerte"], a.vent.lieu = True, tuple(round(v, 1) for v in a.centre)
+        heure = int(time.time() // 3600) * 3600
+        a.vent.prevision = vent.Prevision({"current": {"wind_gusts_10m": 48}, "hourly": {
+            "time": [heure + 3600 * k for k in range(1, 5)], "wind_gusts_10m": [50, 60, 75, 70]}})
+        laisser(1.5)
+        dire("vent fort : l'antenne attend l'accord", bool(getattr(a.barre, "vent", None)) and not p.moteur.tourne)
+        for code in LANGUES:
+            a.choisir_la_langue(code)
+            for taille in ("1180x780", "805x250", "240x260"):
+                a.geometry(taille)
+                laisser(1.2 if taille == "240x260" else 0.2)
+        if os.environ.get("AXEROTOR_CAPTURE"):
+            from PIL import ImageGrab
+            a.choisir_la_langue("fr")
+            a.fen_satellites.destroy()
+            for k, taille in enumerate(("1180x780", "805x250", "240x260")):
+                a.geometry(taille + "+0+0")
+                laisser(1.8)
+                x, y = a.winfo_rootx(), a.winfo_rooty()
+                ImageGrab.grab((x, y, x + a.winfo_width(), y + a.winfo_height())).save(
+                    os.path.join(os.environ["AXEROTOR_CAPTURE"], "vent%d.png" % k))
+            a.ouvrir_avance(6)
+            laisser(0.8)
+            f = a.fen_reglages
+            x, y = f.winfo_rootx(), f.winfo_rooty()
+            ImageGrab.grab((x, y, x + f.winfo_width(), y + f.winfo_height())).save(
+                os.path.join(os.environ["AXEROTOR_CAPTURE"], "vent_reglage.png"))
+            f.destroy()
+        a.vent.parquer()
+        laisser(0.3)
+        dire("vent fort : parking sur un clic", p.moteur.tourne and p.cap_vise == p.reglages["parking"] % 360)
+        a.stop_tout()
         a.quitter()
         dire("fermeture", True)
         dire("reglages gardes", os.path.getsize(FICHIER_CONFIG) > 500)

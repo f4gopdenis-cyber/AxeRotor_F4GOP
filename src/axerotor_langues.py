@@ -791,6 +791,60 @@ _T = {
     "suivi arrêté par une alarme": ("tracking ended by an alarm",),
     "passage terminé": ("pass finished",),
     "%s  orbites : pas de réponse (%s)": ("%s  orbits: no answer (%s)",),
+    # --- vent fort
+    "Vent": ("Wind", "Wind", "Viento", "Vento", "Ветер", "风"),
+    "Bip": ("Beep", "Signalton", "Pitido", "Segnale acustico", "Сигнал", "提示音"),
+    "Mettre au parking": ("Park the antenna", "Antenne parken", "Aparcar la antena", "Parcheggia l'antenna", "Парковать антенну", "停放天线"),
+    "Vent fort : rafales de %d km/h maintenant": (
+        "Strong wind: %d km/h gusts now", "Starker Wind: Böen mit %d km/h jetzt", "Viento fuerte: rachas de %d km/h ahora",
+        "Vento forte: raffiche di %d km/h adesso", "Сильный ветер: порывы %d км/ч сейчас", "大风：当前阵风 %d km/h"),
+    "Vent fort : rafales de %d km/h prévues vers %s UTC": (
+        "Strong wind: %d km/h gusts expected around %s UTC", "Starker Wind: Böen mit %d km/h gegen %s UTC erwartet",
+        "Viento fuerte: rachas de %d km/h previstas hacia las %s UTC", "Vento forte: raffiche di %d km/h previste verso le %s UTC",
+        "Сильный ветер: порывы %d км/ч около %s UTC", "大风：预计阵风 %d km/h，约 %s UTC"),
+    "Rafales %d km/h": ("Gusts %d km/h", "Böen %d km/h", "Rachas %d km/h", "Raffiche %d km/h", "Порывы %d км/ч", "阵风 %d km/h"),
+    "Rafales %d km/h  ·  %d à %s": ("Gusts %d km/h  ·  %d at %s", "Böen %d km/h  ·  %d um %s", "Rachas %d km/h  ·  %d a las %s",
+                                    "Raffiche %d km/h  ·  %d alle %s", "Порывы %d км/ч  ·  %d в %s", "阵风 %d km/h  ·  %d，%s"),
+    "Vent : météo injoignable": ("Wind: weather service unreachable", "Wind: Wetterdienst nicht erreichbar",
+                                 "Viento: meteorología inaccesible", "Vento: meteo non raggiungibile",
+                                 "Ветер: нет связи с погодой", "风：无法获取天气"),
+    "Prévenir en cas de vent fort": ("Warn me of strong wind", "Bei starkem Wind warnen", "Avisar si hay viento fuerte",
+                                     "Avvisa in caso di vento forte", "Предупреждать о сильном ветре", "大风时提醒"),
+    "Rafales à partir de (km/h)": ("Gusts from (km/h)", "Böen ab (km/h)", "Rachas desde (km/h)", "Raffiche da (km/h)",
+                                   "Порывы от (км/ч)", "阵风达到 (km/h)"),
+    "de 20 à 200": ("20 to 200", "20 bis 200", "de 20 a 200", "da 20 a 200", "от 20 до 200", "20 至 200"),
+    "Prévenir à l'avance (heures)": ("Warn ahead (hours)", "Vorwarnzeit (Stunden)", "Avisar con antelación (horas)",
+                                     "Avvisa in anticipo (ore)", "Предупреждать заранее (часы)", "提前提醒（小时）"),
+    "0 = le vent actuel seulement": ("0 = current wind only", "0 = nur aktueller Wind", "0 = solo el viento actual",
+                                     "0 = solo il vento attuale", "0 = только текущий ветер", "0 = 仅当前风力"),
+    "Rappel après « Plus tard » (heures)": ("Remind after “Later” (hours)", "Erinnern nach „Später“ (Stunden)",
+                                            "Recordar tras «Más tarde» (horas)", "Ricorda dopo «Più tardi» (ore)",
+                                            "Напомнить после «Позже» (часы)", "“稍后”之后再提醒（小时）"),
+    "L'antenne ne bouge jamais toute seule : c'est toi qui cliques sur « Mettre au parking ».\n"
+    "L'azimut de parking se règle dans l'onglet du rotor.": (
+        "The antenna never moves on its own: you click “Park the antenna”.\nThe park azimuth is set in the rotator tab.",
+        "Die Antenne bewegt sich nie von selbst: Sie klicken auf „Antenne parken“.\nDer Parkazimut wird im Rotor-Tab eingestellt.",
+        "La antena nunca se mueve sola: tú haces clic en «Aparcar la antena».\nEl azimut de aparcamiento se ajusta en la pestaña del rotor.",
+        "L'antenna non si muove mai da sola: sei tu a cliccare su «Parcheggia l'antenna».\nL'azimut di park si imposta nella scheda del rotore.",
+        "Антенна никогда не движется сама: вы нажимаете «Парковать антенну».\nАзимут парковки задаётся на вкладке ротора.",
+        "天线不会自行转动：需由您点击“停放天线”。\n停放方位角在旋转器选项卡中设置。"),
+    "Météo : Open-Meteo.com, toutes les 30 minutes. AxeRotor lui envoie seulement une position\n"
+    "arrondie à 10 km environ, sans ton indicatif ni ton locator.\n"
+    "C'est une prévision à 10 m du sol, pas une mesure sur ton pylône : garde une marge.": (
+        "Weather: Open-Meteo.com, every 30 minutes. AxeRotor only sends it a position\nrounded to about 10 km, without your callsign or locator.\n"
+        "This is a forecast at 10 m above ground, not a measurement on your tower: keep a margin.",
+        "Wetter: Open-Meteo.com, alle 30 Minuten. AxeRotor sendet nur eine auf etwa 10 km\ngerundete Position, ohne Rufzeichen und Locator.\n"
+        "Das ist eine Vorhersage für 10 m Höhe, keine Messung an Ihrem Mast: Reserve einplanen.",
+        "Meteorología: Open-Meteo.com, cada 30 minutos. AxeRotor solo envía una posición\nredondeada a unos 10 km, sin tu indicativo ni tu locator.\n"
+        "Es una previsión a 10 m del suelo, no una medida en tu torre: deja un margen.",
+        "Meteo: Open-Meteo.com, ogni 30 minuti. AxeRotor invia solo una posizione\narrotondata a circa 10 km, senza nominativo né locator.\n"
+        "È una previsione a 10 m dal suolo, non una misura sul tuo traliccio: tieni un margine.",
+        "Погода: Open-Meteo.com, каждые 30 минут. AxeRotor отправляет только положение,\nокруглённое примерно до 10 км, без позывного и локатора.\n"
+        "Это прогноз на высоте 10 м, а не измерение на вашей мачте: оставляйте запас.",
+        "天气：Open-Meteo.com，每 30 分钟一次。AxeRotor 只发送约 10 公里精度的\n大致位置，不含呼号和网格定位。\n这是离地 10 米的预报，并非您塔上的实测：请留有余量。"),
+    "Vent fort, rafales": ("Strong wind, gusts",),
+    "Vent fort : réglage inconnu.": ("Strong wind: unknown setting.",),
+    "%s  vent : pas de réponse (%s)": ("%s  wind: no answer (%s)",),
 }
 
 _ORDRE = ("en", "de", "es", "it", "ru", "zh")
