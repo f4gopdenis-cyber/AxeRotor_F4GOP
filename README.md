@@ -55,7 +55,7 @@ AxeRotor écoute sur les mêmes ports UDP que PstRotator : 12000 et 12040 pour l
 
 - Clic sur la carte, indicatif, locator, azimut ou mémoire pour tourner ; chemin court ou long.
 - Recherche d'un OM par son **indicatif** : position du pays sans compte, position de l'OM avec un compte HamQTH (gratuit) ou un abonnement XML QRZ.com. Les mots de passe restent sur votre PC (chiffrés sous Windows) et ne vont qu'à leur site.
-- Ligne grise en temps réel, ou votre logo à la place de la carte.
+- Carte dessinée ou **photo satellite** de la Terre (clic droit → Fond), avec la ligne grise en temps réel, ou votre logo à la place.
 - Deuxième antenne décalée sur le même mât.
 - Fenêtre réductible jusqu'à un bandeau avec toutes les commandes.
 - 14 styles (dont 8 néon), 7 aiguilles, boutons et polices au choix.
@@ -64,6 +64,7 @@ AxeRotor écoute sur les mêmes ports UDP que PstRotator : 12000 et 12040 pour l
 ![Bandeau](docs/bandeau.png)
 ![Styles](docs/styles.jpg)
 ![Styles néon](docs/neon.jpg)
+![Photo satellite](docs/photo.jpg)
 
 ## Sécurité
 
