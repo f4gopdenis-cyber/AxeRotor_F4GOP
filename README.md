@@ -4,7 +4,7 @@
 
 **Programme Windows et Linux pour piloter un ou deux rotors d'antenne.** — [English below](#english)
 
-📘 **[Notice d'utilisation (PDF, 11 pages)](docs/AxeRotor_F4GOP_Notice.pdf)** · [Nouveautés](CHANGELOG.md)
+📘 **[Notice d'utilisation (PDF, 16 pages)](docs/AxeRotor_F4GOP_Notice.pdf)** · [Nouveautés](CHANGELOG.md)
 
 ![Fenêtre principale](docs/fenetre.png)
 
@@ -86,9 +86,13 @@ AxeRotor écoute sur les mêmes ports UDP que PstRotator : 12000 et 12040 pour l
 
 **Lune (EME) :** cliquez sur **Lune**, puis **SUIVRE**. Même suivi que pour un satellite, degré par degré, du lever au coucher. La carte entoure les pays qui voient la Lune en même temps que vous.
 
+![Suivi de la Lune](docs/lune.png)
+
 Les satellites très hauts (plus de 225 minutes par tour) ne sont pas suivis.
 
 ## Radio et Doppler
+
+![Radio et Doppler](docs/radio.png)
 
 | Radio | État |
 |---|---|
@@ -105,11 +109,13 @@ AxeRotor ne passe jamais la radio en émission. Vérifiez toujours la fréquence
 
 ## Sur le téléphone
 
+<img src="docs/telephone.png" width="260" alt="AxeRotor sur le téléphone">
+
 1. **Réglages → Téléphone**, choisissez **Oui** : un QR code s'affiche. La première fois, Windows demande d'autoriser AxeRotor sur le réseau : acceptez.
 2. Scannez-le avec le téléphone, en Wi-Fi sur la même box que le PC (qui peut rester en Ethernet). Rien à installer.
 3. La page montre l'azimut en direct, **STOP**, 10° à gauche ou à droite et **Tourner**. AxeRotor doit rester ouvert sur le PC.
 
-Coupé par défaut, protégé par un code. Vérifiez que personne n'est sur le pylône avant de tourner ; l'arrêt du boîtier reste la vraie sécurité.
+Coupé par défaut, protégé par un code. Essayé seulement en simulation. Vérifiez que personne n'est sur le pylône avant de tourner ; l'arrêt du boîtier reste la vraie sécurité.
 
 ## Sécurité
 
@@ -196,18 +202,35 @@ Type a **callsign** in the box: AxeRotor shows azimuth and distance, then turns 
 
 ### Satellites
 
-Click **Satellites**, choose one, then **TRACK**: the antenna moves into place 2 minutes before the satellite rises, follows it, then parks. **See all** lists the passes of the next 24 hours, your satellites (click to tick, right-click to remove) and the tracking options. Works with azimuth + elevation or azimuth-only rotators; tested in simulation only. Your PC clock and locator must be right. Orbits come from [CelesTrak](https://celestrak.org/) once a day. AxeRotor does not correct the radio frequency (Doppler).
+Click **Satellites**, choose one, then **TRACK**: the antenna moves into place 2 minutes before the satellite rises, follows it, then parks. **See all** lists the passes of the next 24 hours, your satellites (click to tick, right-click to remove) and the tracking options. Works with azimuth + elevation or azimuth-only rotators; tested in simulation only. Your PC clock and locator must be right. Orbits come from [CelesTrak](https://celestrak.org/) once a day.
 
 **Moon (EME):** click **Moon**, then **TRACK**. The antenna follows the Moon in 1° steps from rise to set. No Internet needed; tested in simulation only.
 
+### Radio and Doppler
+
+| Radio | Status |
+|---|---|
+| Icom IC-9700, USB | Commands tested on a real radio, not yet on a real pass |
+| Kenwood TS-2000, COM port | Tested with a simulated radio only |
+
+1. Right-click in the window → **Radio and Doppler**. Choose the radio and its port, then **Test the radio**: the test does not transmit and puts the radio back as it was.
+2. During a pass, click **DOPPLER OFF**: it turns **ON** and the radio goes into satellite mode, MAIN receiving, SUB transmitting.
+3. Turn the receive dial: the transmit frequency follows. **−** and **+** shift it by 100 Hz.
+
+IC-9700: CI-V address **A2** (factory setting). TS-2000: full cable, with RTS and CTS; speed in menu 56. Frequencies come from the [AMSAT](https://www.amsat.org/linear-satellite-frequency-summary/) lists; click a line to change them.
+
+AxeRotor never keys the transmitter. Start with receive only, and always check the frequency on the radio before transmitting.
+
 ### On your phone
 
-**Settings → Phone**, choose **Yes**, then scan the QR code: a page shows the live azimuth, **STOP**, 10° left or right and **Rotate**. Nothing to install. Accept the network permission Windows asks for the first time. The phone must be on the Wi-Fi of the same router as the PC (which can stay on Ethernet), and AxeRotor must stay open. Off by default, protected by a code. Check that nobody is on the tower before rotating; the controller's own stop remains the real safety.
+**Settings → Phone**, choose **Yes**, then scan the QR code: a page shows the live azimuth, **STOP**, 10° left or right and **Rotate**. Nothing to install. Accept the network permission Windows asks for the first time. The phone must be on the Wi-Fi of the same router as the PC (which can stay on Ethernet), and AxeRotor must stay open. Off by default, protected by a code. Tested in simulation only. Check that nobody is on the tower before rotating; the controller's own stop remains the real safety.
 
 ### Safety
 
 - STOP is sent to the controller as soon as you click it, or with the Esc key.
 - Automatic stop if the antenna has not moved for 8 seconds, or if its position is lost while turning.
+- Alarm if the antenna gets stuck or the link is lost: beeps and a red window in front of everything.
+- Settings are kept with a backup copy, and the log for 7 days. To start afresh, delete both `axerotor_f4gop.json` **and** `axerotor_f4gop.secours.json`.
 - Satellite tracking ends with STOP, any other command, or the first alarm. It can start the antenna by itself at the planned time.
 - **Always watch your antenna** and stay within reach of the controller. This program comes without any warranty.
 
