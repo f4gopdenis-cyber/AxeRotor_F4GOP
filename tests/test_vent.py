@@ -1,4 +1,6 @@
 """Alerte de vent fort : ce qui est envoye, et quand prevenir."""
+import io
+import json
 import os
 import queue
 import sys
@@ -72,6 +74,31 @@ class Meteo(unittest.TestCase):
                          ["N", "NE", "E", "SE", "S", "SO", "O", "NO", "N"])
 
 
+class Villes(unittest.TestCase):
+    def chercher(self, reponse):
+        with mock.patch.object(vent, "ouvrir", return_value=io.BytesIO(json.dumps(reponse).encode())) as ouvrir:
+            return vent.chercher_ville("São Paulo", "fr"), ouvrir.call_args.args[0]
+
+    def test_trouvees(self):
+        villes, adresse = self.chercher({"results": [
+            {"name": "São Paulo", "latitude": -23.5475, "longitude": -46.63611, "country": "Brésil", "admin1": "São Paulo"},
+            {"name": "sans position"}]})
+        self.assertEqual(villes, [("São Paulo", "São Paulo, Brésil", -23.5475, -46.6361)])
+        self.assertIn("name=S%C3%A3o+Paulo&language=fr", adresse)
+
+    def test_aucune(self):
+        self.assertEqual(self.chercher({"generationtime_ms": 0.5})[0], [])
+
+
+class Reglages(unittest.TestCase):
+    def test_reglages_abimes(self):
+        axe.verifier_config(dict(axe.CONFIG_DEFAUT, meteo_lieu=["Oslo", 59.9, 10.7], meteo_coins={"large": [0, 1]}))
+        for mauvais in ({"meteo": 1}, {"meteo_lieu": ["Oslo", 99, 10]}, {"meteo_lieu": ["Oslo"]}, {"meteo_place": "?"},
+                        {"meteo_couleur": "rouge"}, {"meteo_voir": ["?"]}, {"meteo_fond": 101}, {"meteo_coins": {"large": [0, 2]}}):
+            with self.assertRaises(ValueError, msg=mauvais):
+                axe.verifier_config(dict(axe.CONFIG_DEFAUT, **mauvais))
+
+
 class FauxRotor:
     numero, cap_vise = 0, None
 
@@ -93,13 +120,23 @@ class Appli:
     def __init__(self, az=120):
         self.rotors, self.visibles, self.barre, self.journal = [FauxRotor(az)], [0], None, queue.Queue()
         self.config_ = dict(axe.CONFIG_DEFAUT, vent_alerte=True)
-        self.vent = axe.AlerteVent(self)
+        self.toile, self.e = mock.MagicMock(), 1
+        self.vent, self.meteo = axe.AlerteVent(self), axe.Meteo(self)
 
     def en_arriere_plan(self, travail):
         travail()()
 
     def antenne_tourne(self):
         return self.rotors[0].moteur.cible is not None
+
+    def ligne_meteo(self, morceaux, souci):
+        self.resume = morceaux, souci
+
+    def plan_sans_ligne(self):
+        return axe.MINI_LARGE
+
+    def taille_sans_ligne(self):
+        return 240, 260
 
     def winfo_width(self):
         return 1180
@@ -112,8 +149,9 @@ class Appli:
         self.barre = None
 
     def tour(self):
-        self.vent.t_tour = 0
+        self.vent.t_tour = self.meteo.t_tour = 0
         self.vent.veiller()
+        self.meteo.veiller()
 
 
 def meteo(rafale):
@@ -146,8 +184,42 @@ class Alerte(unittest.TestCase):
         self.telecharger.assert_called_once()
         self.assertIsNone(self.a.barre)             # la meteo affichee n'alerte pas
         self.assertEqual(self.a.vent.texte(), ("", False))
-        self.assertIn(self.a.config_["locator"], self.a.vent.meteo()[0][0])
+        self.assertIn((5, self.a.config_["locator"]), self.a.resume[0])
         self.assertFalse(axe.CONFIG_DEFAUT["meteo"])
+
+    def test_resume_petites_fenetres(self):
+        self.a.tour()
+        self.a.tour()
+        self.assertEqual(self.a.resume, ([], False))        # meteo eteinte : pas de ligne
+        self.a.config_["meteo"] = True
+        self.a.tour()
+        self.telecharger.assert_called_once()       # meme lieu : une seule demande pour les deux
+        p = self.a.vent.prevision
+        p.temperature, p.vent, p.direction = 6.2, 15, 230
+        p.codes = [(int(time.time()) + 600, 95)]
+        self.a.tour()
+        morceaux, souci = self.a.resume
+        self.assertTrue(souci)
+        self.assertIn("Orage", min(morceaux)[1])            # l'orage est le dernier enleve
+        self.assertIn((1, "6 °C"), morceaux)
+
+    def test_meteo_d_une_autre_ville(self):
+        """L'alerte de vent reste celle de la station."""
+        self.a.config_.update(meteo=True, meteo_lieu=["Oslo", 59.9127, 10.7461])
+        self.a.tour()
+        self.assertEqual([c.args for c in self.telecharger.call_args_list], [(48.9, 2.3), (59.9, 10.7)])
+        self.assertIn((5, "Oslo"), self.a.resume[0])
+        self.a.config_["meteo"] = False
+        self.a.tour()
+        self.assertIsNone(self.a.meteo.lieu)
+
+    def test_choix_de_ce_qui_s_affiche(self):
+        self.a.config_.update(meteo=True, meteo_voir=["temperature"])
+        self.a.tour()
+        p = self.a.vent.prevision
+        p.temperature, p.humidite, p.pression = 6.2, 80, 1013
+        self.a.tour()
+        self.assertEqual([t for _, t in self.a.resume[0]], [self.a.config_["locator"], "6 °C"])
 
     def test_previent_sans_bouger(self):
         for _ in range(5):

@@ -10,13 +10,21 @@ Aucun affichage ici, et aucun ordre au rotor.
 import json
 import math
 import time
+import urllib.parse
 
 from axerotor_maj import ouvrir
 
 ADRESSE = ("https://api.open-meteo.com/v1/forecast?latitude=%.1f&longitude=%.1f"
-           "&current=wind_gusts_10m,wind_speed_10m,wind_direction_10m,temperature_2m"
+           "&current=wind_gusts_10m,wind_speed_10m,wind_direction_10m,temperature_2m,"
+           "relative_humidity_2m,pressure_msl,weather_code,is_day"
            "&hourly=wind_gusts_10m,precipitation,weather_code&forecast_hours=8&timeformat=unixtime&wind_speed_unit=kmh")
+VILLES = "https://geocoding-api.open-meteo.com/v1/search?count=10&format=json&%s"
 ORAGES = (95, 96, 99)       # codes de l'OMM
+# Premier code, texte, dessin
+TEMPS = ((0, "Ciel clair", "soleil"), (1, "Peu nuageux", "eclaircies"), (2, "Nuageux", "eclaircies"), (3, "Couvert", "nuage"),
+         (45, "Brouillard", "brouillard"), (51, "Bruine", "pluie"), (61, "Pluie", "pluie"), (71, "Neige", "neige"),
+         (80, "Averses", "pluie"), (85, "Averses de neige", "neige"), (95, "Orage", "orage"))
+NUIT = {"soleil": "lune", "eclaircies": "nuit nuageuse"}
 PERIMEE = 3 * 3600      # sans nouvelles depuis ce temps, une prevision ne sert plus
 
 
@@ -35,8 +43,11 @@ class Prevision:
             # Chaque valeur est la plus forte rafale de l'heure qui finit a l'instant donne.
             self.heures = [(int(t) - 3600, nombre(v)) for t, v in zip(h["time"], h["wind_gusts_10m"])
                            if v is not None]
-            self.temperature, self.vent, self.direction = (mesure(reponse["current"].get(k)) for k in (
-                "temperature_2m", "wind_speed_10m", "wind_direction_10m"))
+            self.temperature, self.vent, self.direction, self.humidite, self.pression, self.code, jour = (
+                mesure(reponse["current"].get(k)) for k in (
+                    "temperature_2m", "wind_speed_10m", "wind_direction_10m", "relative_humidity_2m", "pressure_msl",
+                    "weather_code", "is_day"))
+            self.jour = jour != 0
             self.pluies = [(int(t) - 3600, mesure(v)) for t, v in zip(h["time"], h.get("precipitation") or [])]
             self.codes = [(int(t), v) for t, v in zip(h["time"], h.get("weather_code") or []) if v is not None]
         except (KeyError, TypeError, AttributeError):
@@ -84,3 +95,28 @@ def nombre(v):
 def telecharger(lat, lon):
     with ouvrir(adresse(lat, lon), 15) as r:
         return Prevision(json.loads(r.read(100000).decode("utf-8")))
+
+
+def temps(code):
+    """Le temps en un mot."""
+    return [nom for premier, nom, _ in TEMPS if premier <= code or premier == 0][-1]
+
+
+def dessin(code, jour):
+    """Le nom de son icone, de jour ou de nuit."""
+    genre = [d for premier, _, d in TEMPS if premier <= code or premier == 0][-1]
+    return genre if jour else NUIT.get(genre, genre)
+
+
+def chercher_ville(nom, langue):
+    """-> [(ville, region et pays, latitude, longitude)]. Seul le nom tape est envoye."""
+    with ouvrir(VILLES % urllib.parse.urlencode({"name": nom, "language": langue}), 15) as r:
+        reponse = json.loads(r.read(200000).decode("utf-8"))
+    villes = []
+    for v in reponse.get("results") or []:
+        try:
+            region = ", ".join(q for q in (v.get("admin2") or v.get("admin1"), v.get("country")) if q)
+            villes.append((str(v["name"]), region, round(float(v["latitude"]), 4), round(float(v["longitude"]), 4)))
+        except (KeyError, TypeError, ValueError):
+            pass
+    return villes

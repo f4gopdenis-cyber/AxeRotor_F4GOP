@@ -1061,13 +1061,8 @@ _T = {
     "%s : rotor %d, descente du mât (%d°)": ("%s: rotator %d, lower the mast (%d°)",),
     "%s : rotor %d, descente du mât enregistrée à %d°": ("%s: rotator %d, lowering position saved at %d°",),
     # --- vent fort
-    "Vent et météo": ("Wind and weather", "Wind und Wetter", "Viento y tiempo", "Vento e meteo", "Ветер и погода", "风与天气"),
     "Afficher la météo locale": ("Show local weather", "Lokales Wetter anzeigen", "Mostrar el tiempo local",
                                  "Mostra il meteo locale", "Показывать местную погоду", "显示本地天气"),
-    "sous la carte, en grande fenêtre": ("below the map, in a large window", "unter der Karte, im großen Fenster",
-                                         "bajo el mapa, en ventana grande", "sotto la mappa, nella finestra grande",
-                                         "под картой, в большом окне", "大窗口中显示在地图下方"),
-    "MÉTÉO LOCALE": ("LOCAL WEATHER", "LOKALES WETTER", "TIEMPO LOCAL", "METEO LOCALE", "МЕСТНАЯ ПОГОДА", "本地天气"),
     "Météo injoignable": ("Weather unreachable", "Wetter nicht erreichbar", "Tiempo inaccesible", "Meteo non raggiungibile",
                           "Нет связи с погодой", "无法获取天气"),
     "Vent %s %d, rafales %d km/h": ("Wind %s %d, gusts %d km/h", "Wind %s %d, Böen %d km/h", "Viento %s %d, rachas %d km/h",
@@ -1118,23 +1113,96 @@ _T = {
         "L'antenna non si muove mai da sola: sei tu a cliccare su «Parcheggia l'antenna».\nL'azimut di park si imposta nella scheda del rotore.",
         "Антенна никогда не движется сама: вы нажимаете «Парковать антенну».\nАзимут парковки задаётся на вкладке ротора.",
         "天线不会自行转动：需由您点击“停放天线”。\n停放方位角在旋转器选项卡中设置。"),
-    "Météo : Open-Meteo.com, toutes les 30 minutes. AxeRotor lui envoie seulement une position\n"
-    "arrondie à 10 km environ, sans ton indicatif ni ton locator.\n"
-    "Ce sont des prévisions pour ton secteur, pas des mesures sur ton pylône : garde une marge.": (
-        "Weather: Open-Meteo.com, every 30 minutes. AxeRotor only sends it a position\nrounded to about 10 km, without your callsign or locator.\n"
-        "These are forecasts for your area, not measurements on your tower: keep a margin.",
-        "Wetter: Open-Meteo.com, alle 30 Minuten. AxeRotor sendet nur eine auf etwa 10 km\ngerundete Position, ohne Rufzeichen und Locator.\n"
-        "Das sind Vorhersagen für Ihre Gegend, keine Messungen an Ihrem Mast: Reserve einplanen.",
-        "Meteorología: Open-Meteo.com, cada 30 minutos. AxeRotor solo envía una posición\nredondeada a unos 10 km, sin tu indicativo ni tu locator.\n"
-        "Son previsiones para tu zona, no medidas en tu torre: deja un margen.",
-        "Meteo: Open-Meteo.com, ogni 30 minuti. AxeRotor invia solo una posizione\narrotondata a circa 10 km, senza nominativo né locator.\n"
-        "Sono previsioni per la tua zona, non misure sul tuo traliccio: tieni un margine.",
-        "Погода: Open-Meteo.com, каждые 30 минут. AxeRotor отправляет только положение,\nокруглённое примерно до 10 км, без позывного и локатора.\n"
-        "Это прогноз для вашего района, а не измерения на вашей мачте: оставляйте запас.",
-        "天气：Open-Meteo.com，每 30 分钟一次。AxeRotor 只发送约 10 公里精度的\n大致位置，不含呼号和网格定位。\n这是您所在地区的预报，并非您塔上的实测：请留有余量。"),
     "Vent fort, rafales": ("Strong wind, gusts",),
     "Vent fort : réglage inconnu.": ("Strong wind: unknown setting.",),
     "%s  vent : pas de réponse (%s)": ("%s  wind: no answer (%s)",),
+    # --- meteo
+    "Vent": ("Wind", "Wind", "Viento", "Vento", "Ветер", "风"),
+    "Météo": ("Weather", "Wetter", "Tiempo", "Meteo", "Погода", "天气"),
+    "Ville": ("City", "Ort", "Ciudad", "Città", "Город", "城市"),
+    "Rechercher": ("Search", "Suchen", "Buscar", "Cerca", "Найти", "搜索"),
+    "Position": ("Position", "Position", "Posición", "Posizione", "Координаты", "位置"),
+    "lat.": ("lat.", "Breite", "lat.", "lat.", "шир.", "纬度"),
+    "lon.": ("lon.", "Länge", "lon.", "lon.", "долг.", "经度"),
+    "Utiliser mon locator": ("Use my locator", "Mein Locator", "Usar mi locator", "Usa il mio locator", "Мой локатор", "使用我的网格"),
+    "Emplacement": ("Placement", "Anzeigeort", "Ubicación", "Collocazione", "Расположение", "显示位置"),
+    "Libre (à la souris)": (
+        "Free (with the mouse)", "Frei (mit der Maus)",
+        "Libre (con el ratón)", "Libera (col mouse)",
+        "Свободно (мышью)", "自由（用鼠标）"),
+    "Ligne en bas": ("Line at the bottom", "Zeile unten", "Línea abajo", "Riga in basso", "Строка внизу", "底部一行"),
+    "Opacité du fond (%)": (
+        "Background opacity (%)", "Deckkraft des Hintergrunds (%)",
+        "Opacidad del fondo (%)", "Opacità dello sfondo (%)",
+        "Непрозрачность фона (%)", "背景不透明度 (%)"),
+    "Couleur de l'écriture": ("Text colour", "Schriftfarbe", "Color del texto", "Colore del testo", "Цвет текста", "文字颜色"),
+    "D'origine": ("Default", "Standard", "Original", "Originale", "Исходный", "默认"),
+    "Afficher": ("Show", "Anzeigen", "Mostrar", "Mostra", "Показывать", "显示"),
+    "Temps (icône)": ("Conditions (icon)", "Wetterlage (Symbol)", "Estado (icono)", "Condizioni (icona)", "Погода (значок)", "天气（图标）"),
+    "Température": ("Temperature", "Temperatur", "Temperatura", "Temperatura", "Температура", "温度"),
+    "Pression": ("Pressure", "Luftdruck", "Presión", "Pressione", "Давление", "气压"),
+    "Humidité": ("Humidity", "Feuchte", "Humedad", "Umidità", "Влажность", "湿度"),
+    "Humidité %d %%": ("Humidity %d %%", "Feuchte %d %%", "Humedad %d %%", "Umidità %d %%", "Влажность %d %%", "湿度 %d %%"),
+    "Ciel clair": ("Clear sky", "Klar", "Despejado", "Sereno", "Ясно", "晴"),
+    "Peu nuageux": ("Mostly clear", "Leicht bewölkt", "Poco nuboso", "Poco nuvoloso", "Малооблачно", "少云"),
+    "Nuageux": ("Partly cloudy", "Wolkig", "Nuboso", "Nuvoloso", "Облачно", "多云"),
+    "Couvert": ("Overcast", "Bedeckt", "Cubierto", "Coperto", "Пасмурно", "阴"),
+    "Brouillard": ("Fog", "Nebel", "Niebla", "Nebbia", "Туман", "雾"),
+    "Bruine": ("Drizzle", "Nieselregen", "Llovizna", "Pioviggine", "Морось", "毛毛雨"),
+    "Pluie": ("Rain", "Regen", "Lluvia", "Pioggia", "Дождь", "雨"),
+    "Neige": ("Snow", "Schnee", "Nieve", "Neve", "Снег", "雪"),
+    "Averses": ("Showers", "Schauer", "Chubascos", "Rovesci", "Ливни", "阵雨"),
+    "Averses de neige": ("Snow showers", "Schneeschauer", "Chubascos de nieve", "Rovesci di neve", "Снегопады", "阵雪"),
+    "Orage": ("Thunderstorm", "Gewitter", "Tormenta", "Temporale", "Гроза", "雷暴"),
+    "Aucune ville trouvée": (
+        "No city found", "Kein Ort gefunden",
+        "Ninguna ciudad encontrada", "Nessuna città trovata",
+        "Город не найден", "未找到城市"),
+    "Recherche impossible : pas de réponse": (
+        "Search failed: no answer", "Suche nicht möglich: keine Antwort",
+        "Búsqueda imposible: sin respuesta", "Ricerca impossibile: nessuna risposta",
+        "Поиск не удался: нет ответа", "搜索失败：无响应"),
+    "clic droit sur la météo pour changer": (
+        "right-click the weather to change", "Rechtsklick auf das Wetter zum Ändern",
+        "clic derecho en el tiempo para cambiar", "clic destro sulla meteo per cambiare",
+        "правый щелчок по погоде — изменить", "右键点击天气可更改"),
+    "Case à déplacer à la souris": (
+        "Box to move with the mouse", "Feld, mit der Maus verschiebbar",
+        "Recuadro para mover con el ratón", "Riquadro da spostare col mouse",
+        "Блок, перемещаемый мышью", "可用鼠标移动的方框"),
+    "Remettre à sa place": (
+        "Put back in its place", "An den Ausgangsplatz zurück",
+        "Volver a su sitio", "Rimetti al suo posto",
+        "Вернуть на место", "恢复原位"),
+    "Réglages de la météo...": (
+        "Weather settings...", "Wettereinstellungen...",
+        "Ajustes del tiempo...", "Impostazioni meteo...",
+        "Настройки погоды...", "天气设置..."),
+    "Cacher la météo": ("Hide the weather", "Wetter ausblenden", "Ocultar el tiempo", "Nascondi la meteo", "Скрыть погоду", "隐藏天气"),
+    "Météo : clique sur Rechercher, puis choisis la ville dans la liste.": (
+        "Weather: click Search, then choose the city in the list.", "Wetter: auf „Suchen“ klicken, dann den Ort in der Liste wählen.",
+        "Tiempo: haz clic en Buscar y elige la ciudad en la lista.", "Meteo: clicca su Cerca, poi scegli la città nell'elenco.",
+        "Погода: нажмите «Найти» и выберите город в списке.", "天气：请点击“搜索”，然后在列表中选择城市。"),
+    "Météo : position non valable.": (
+        "Weather: invalid position.", "Wetter: ungültige Position.",
+        "Tiempo: posición no válida.", "Meteo: posizione non valida.",
+        "Погода: неверные координаты.", "天气：位置无效。"),
+    "Toujours pour ton locator, même si la météo affichée est celle d'une autre ville.": (
+        "Always for your locator, even if the weather shown is for another city.",
+        "Immer für Ihren Locator, auch wenn das Wetter eines anderen Ortes angezeigt wird.",
+        "Siempre para tu locator, aunque el tiempo mostrado sea el de otra ciudad.",
+        "Sempre per il tuo locator, anche se la meteo mostrata è di un'altra città.",
+        "Всегда для вашего локатора, даже если показана погода другого города.",
+        "始终针对您的网格定位，即使显示的是其他城市的天气。"),
+    "Prévisions d'Open-Meteo.com, toutes les 15 minutes, pour ton secteur : garde une marge.\nAxeRotor lui envoie seulement une position arrondie à 10 km environ, sans ton indicatif.": (
+        "Forecasts from Open-Meteo.com, every 15 minutes, for your area: keep a margin.\nAxeRotor only sends it a position rounded to about 10 km, without your callsign.",
+        "Vorhersagen von Open-Meteo.com, alle 15 Minuten, für Ihre Gegend: Reserve einplanen.\nAxeRotor sendet nur eine auf etwa 10 km gerundete Position, ohne Rufzeichen.",
+        "Previsiones de Open-Meteo.com, cada 15 minutos, para tu zona: deja un margen.\nAxeRotor solo le envía una posición redondeada a unos 10 km, sin tu indicativo.",
+        "Previsioni di Open-Meteo.com, ogni 15 minuti, per la tua zona: tieni un margine.\nAxeRotor gli invia solo una posizione arrotondata a circa 10 km, senza nominativo.",
+        "Прогноз Open-Meteo.com, каждые 15 минут, для вашего района: оставляйте запас.\nAxeRotor отправляет только положение, округлённое примерно до 10 км, без позывного.",
+        "预报来自 Open-Meteo.com，每 15 分钟一次，针对您所在地区：请留有余量。\nAxeRotor 只发送约 10 公里精度的大致位置，不含呼号。"),
+    "Météo : réglage inconnu.": ("Weather: unknown setting.",),
+    "%s  météo : pas de réponse (%s)": ("%s  weather: no answer (%s)",),
 }
 
 _ORDRE = ("en", "de", "es", "it", "ru", "zh")

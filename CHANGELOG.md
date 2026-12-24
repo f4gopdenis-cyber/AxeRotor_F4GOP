@@ -1,5 +1,14 @@
 # Nouveautés
 
+## Version 0.43
+- **La météo locale s'affiche dans toutes les tailles de fenêtre.** En 0.42, elle n'apparaissait qu'en grande fenêtre. Dans le bandeau et la colonne, elle se met sous les boutons de direction ; s'il n'y a pas la place, elle tient sur une ligne en bas.
+- **Déplacez-la à la souris** où vous voulez : sa place est gardée pour chaque disposition de la fenêtre, et elle ne cache jamais STOP. Un clic droit dessus permet de la mettre en ligne, de la remettre à sa place ou de la cacher.
+- **Nouvel onglet Météo** dans les **Options avancées** : recherche d'une ville ou **Utiliser mon locator**, opacité du fond, couleur de l'écriture, et choix de ce qui s'affiche : icône du temps, température, vent, pression, humidité, pluie, orage.
+- L'alerte de vent fort reste toujours celle de votre locator, même si la météo affichée est celle d'une autre ville.
+- La recherche de ville passe par Open-Meteo.com (données GeoNames) : le nom tapé lui est envoyé quand vous cliquez sur **Rechercher**. Pour la météo, seule une position arrondie à 10 km environ est envoyée, toutes les 15 minutes, et seulement si la météo ou l'alerte est activée.
+
+*Local weather now shows in every window size; in 0.42 it only appeared in the large window. In the wide and tall small layouts it sits below the direction buttons, or on one line at the bottom when there is no room. Drag it anywhere with the mouse: its place is kept for each window layout, and it never covers STOP. Right-click it to change or hide it. New Weather tab in Advanced options: search for a city or use your locator, background opacity, text colour, and what to show (weather icon, temperature, wind, pressure, humidity, rain, storm). The strong wind warning always uses your own locator. The city search uses Open-Meteo.com (GeoNames data): the name you type is sent when you click Search. For the weather, only a position rounded to about 10 km is sent, every 15 minutes, and only when the weather or the warning is on.*
+
 ## Version 0.42
 - **Alerte de vent fort** : AxeRotor lit les rafales prévues pour votre région et vous prévient par un bandeau et un bip. **Mettre au parking** en un clic ; l'antenne ne part jamais toute seule. À activer dans **Options avancées → Vent et météo** (seuil, heures d'avance, rappel, bip).
 - **Météo locale**, en option dans le même onglet : température, vent, rafales et direction, pluie des 3 heures et risque d'orage des 6 heures, sous la carte, en grande fenêtre. Le lieu est celui de votre locator (**Réglages → Mon locator**).

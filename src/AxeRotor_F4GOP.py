@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AxeRotor F4GOP - pilotage de deux rotors - version 0.42
+AxeRotor F4GOP - pilotage de deux rotors - version 0.43
 
 Lancement :  py AxeRotor_F4GOP.py
 Les modules Pillow (dessin) et pyserial (port COM) s'installent au premier lancement.
@@ -69,7 +69,7 @@ try:                                # dessin de la fenetre
 except ImportError:
     Image = None
 
-VERSION = "0.42"
+VERSION = "0.43"
 DOSSIER = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else sys.argv[0]))
 FICHIER_CONFIG = os.path.join(DOSSIER, "axerotor_f4gop.json")
 # Reglages des versions 0.1 a 0.16, quand le programme s'appelait Rotors F4GOP
@@ -138,7 +138,10 @@ CONFIG_DEFAUT = {
     "satellites": [[numero, nom, coche] for numero, nom, coche in satellites.CONNUS],
     "sat_mini": 10, "sat_avance": 2, "sat_fin": "Parking",
     "vent_alerte": False, "vent_seuil": 60, "vent_avance": 3, "vent_rappel": 1, "vent_bip": True,   # km/h, heures
-    "meteo": False,
+    "meteo": False, "meteo_lieu": None,                 # None = le locator ; sinon [nom, latitude, longitude]
+    "meteo_place": "Automatique", "meteo_coins": {},    # coins : place de la case dans chaque disposition, de 0 a 1
+    "meteo_fond": 30, "meteo_couleur": "",              # opacite en %, "" = celle du style
+    "meteo_voir": ["icone", "temperature", "vent", "pression", "humidite", "pluie", "orage"],
     # Doppler : port de la radio ("" = pas de radio), vitesse (0 = la trouver), ecart en Hz avant de corriger
     "radio": {"modele": "IC-9700", "com": "", "vitesse": 0, "SSB": 50, "FM": 500},
     "frequences": {}, "calages": {},                    # numero de catalogue (texte) : celles changees par l'OM, Hz
@@ -150,6 +153,10 @@ CONFIG_DEFAUT = {
 CALAGE_MAXI = 5000                      # Hz
 PAS_RADIO = {"SSB": (20, 50, 100, 200), "FM": (200, 500, 1000, 2000)}
 SAT_MINI, SAT_AVANCE, SAT_FIN = (0, 5, 10, 15, 20, 30), (1, 2, 5, 10), ("Parking", "Rester")
+METEO_VOIR = {"icone": "Temps (icône)", "temperature": "Température", "vent": "Vent", "pression": "Pression",
+              "humidite": "Humidité", "pluie": "Pluie", "orage": "Orage"}
+ONGLET_METEO = 7        # sa place dans les options avancees
+METEO_PLACES = ("Automatique", "Libre (à la souris)", "Ligne en bas")
 VENT_AVANCE, VENT_RAPPEL = (0, 1, 3, 6), (1, 2, 4, 12)
 DON = "https://www.paypal.com/paypalme/F4GOP"
 
@@ -1198,6 +1205,18 @@ def verifier_config(c):
             or not isinstance(c["vent_alerte"], bool) or not isinstance(c["vent_bip"], bool) \
             or not isinstance(c["meteo"], bool):
         raise ValueError(tr("Vent fort : réglage inconnu."))
+    lieu, nombres = c["meteo_lieu"], (int, float)
+    if lieu is not None and not (isinstance(lieu, list) and len(lieu) == 3 and isinstance(lieu[0], str)
+                                 and all(isinstance(v, nombres) for v in lieu[1:])
+                                 and abs(lieu[1]) <= 90 and abs(lieu[2]) <= 180):
+        raise ValueError(tr("Météo : position non valable."))
+    entier(c["meteo_fond"], 0, 100, tr("Opacité du fond (%)"))
+    if c["meteo_place"] not in METEO_PLACES or not re.fullmatch(r"(#[0-9a-fA-F]{6})?", c["meteo_couleur"]) \
+            or not isinstance(c["meteo_voir"], list) or not isinstance(c["meteo_coins"], dict) \
+            or any(k not in METEO_VOIR for k in c["meteo_voir"]) \
+            or not all(isinstance(v, list) and len(v) == 2 and all(isinstance(q, nombres) and 0 <= q <= 1 for q in v)
+                       for v in c["meteo_coins"].values()):
+        raise ValueError(tr("Météo : réglage inconnu."))
     if len(c["memoires"]) != 12:
         raise ValueError(tr("Il faut 12 mémoires."))
     for n, (nom, az) in enumerate(c["memoires"], 1):
@@ -2392,47 +2411,29 @@ def direction_vent(degres):
     return tr(VENTS[2 * k]) if LANGUE == "zh" else (n, n + e, e, s + e, s, s + o, o, n + o)[k]
 
 
-class AlerteVent:
-    """Meteo locale, et alerte quand de fortes rafales sont prevues : elle propose le parking.
-    L'antenne ne part jamais toute seule : il faut cliquer."""
-    TOUTES = 30 * 60        # secondes entre deux demandes de meteo
+class SourceMeteo:
+    """Demande la meteo d'un lieu, et la garde. Aucun lieu n'est envoye si la fonction est eteinte."""
+    TOUTES = 15 * 60        # secondes entre deux demandes
 
     def __init__(self, appli):
-        self.appli, self.prevision, self.lieu, self.panne = appli, None, None, False
-        self.t_essai, self.t_tour, self.cherche = None, 0, False
-        self.silence, self.sonnee, self.va_au_parking, self.trouvee = 0, False, False, None
+        self.appli, self.t_tour = appli, 0
+        self.cherche = False
+        self.oublier()
 
-    def veiller(self):
-        """Appele par boucle(), agit une fois par seconde."""
-        t = time.monotonic()
-        if t - self.t_tour < 1:
-            return
-        self.t_tour, c = t, self.appli.config_
-        if not c["vent_alerte"]:
-            self.trouvee, self.silence, self.sonnee, self.va_au_parking = None, 0, False, False
-            self.cacher()
-            if not c["meteo"]:              # rien n'est demande, aucune position envoyee
-                self.prevision = self.t_essai = self.lieu = None
-                self.panne = False
-                return
-        lieu = tuple(round(v, 1) for v in self.appli.centre)
+    def oublier(self):
+        self.prevision = self.t_essai = self.lieu = None
+        self.panne = False
+
+    def suivre(self, lieu):
+        """Redemande la meteo quand il le faut. Vrai si le lieu a change."""
+        lieu, change = tuple(round(v, 1) for v in lieu), False
         if lieu != self.lieu:
-            self.lieu, self.prevision, self.t_essai, self.silence = lieu, None, None, 0
-        if not self.cherche and (self.t_essai is None or t - self.t_essai > self.TOUTES) \
+            self.oublier()
+            self.lieu, change = lieu, True
+        if not self.cherche and (self.t_essai is None or time.monotonic() - self.t_essai > self.TOUTES) \
                 and not os.environ.get("AXEROTOR_SANS_MAJ"):
             self.demander(lieu)
-        if not c["vent_alerte"]:
-            return
-        self.trouvee = self.prevision and self.prevision.alerte(c["vent_seuil"], c["vent_avance"])
-        exposes = [p for p in self.appli.rotors if p.numero in self.appli.visibles and p.moteur and not p.au_parking()]
-        if self.va_au_parking and not self.appli.antenne_tourne():
-            self.va_au_parking = False              # arrivee, ou arretee en route : on regarde a nouveau
-        if not self.trouvee:
-            self.sonnee = False
-        if not self.trouvee or not exposes or self.va_au_parking or t < self.silence:
-            self.cacher()
-        else:
-            self.montrer(exposes)
+        return change
 
     def demander(self, lieu):
         self.cherche, self.t_essai = True, time.monotonic()
@@ -2456,6 +2457,39 @@ class AlerteVent:
     def valable(self):
         return self.prevision is not None and time.time() - self.prevision.recue < vent.PERIMEE
 
+
+class AlerteVent(SourceMeteo):
+    """Previent quand de fortes rafales sont prevues a la station, et propose le parking.
+    L'antenne ne part jamais toute seule : il faut cliquer."""
+
+    def __init__(self, appli):
+        super().__init__(appli)
+        self.silence, self.sonnee, self.va_au_parking, self.trouvee = 0, False, False, None
+
+    def veiller(self):
+        """Appele par boucle(), agit une fois par seconde."""
+        t = time.monotonic()
+        if t - self.t_tour < 1:
+            return
+        self.t_tour, c = t, self.appli.config_
+        if not c["vent_alerte"]:
+            self.trouvee, self.silence, self.sonnee, self.va_au_parking = None, 0, False, False
+            self.cacher()
+            self.oublier()                  # rien n'est demande, aucune position envoyee
+            return
+        if self.suivre(self.appli.centre):
+            self.silence = 0
+        self.trouvee = self.prevision and self.prevision.alerte(c["vent_seuil"], c["vent_avance"])
+        exposes = [p for p in self.appli.rotors if p.numero in self.appli.visibles and p.moteur and not p.au_parking()]
+        if self.va_au_parking and not self.appli.antenne_tourne():
+            self.va_au_parking = False              # arrivee, ou arretee en route : on regarde a nouveau
+        if not self.trouvee:
+            self.sonnee = False
+        if not self.trouvee or not exposes or self.va_au_parking or t < self.silence:
+            self.cacher()
+        else:
+            self.montrer(exposes)
+
     def texte(self):
         """Petite ligne sous l'heure -> (texte, vrai pour attirer l'oeil)."""
         if not self.appli.config_["vent_alerte"]:
@@ -2466,29 +2500,6 @@ class AlerteVent:
             return tr("Rafales %d km/h  ·  %d à %s") % (round(self.prevision.actuelle), self.trouvee[0],
                                                        heure_utc(self.trouvee[1])), True
         return tr("Rafales %d km/h") % round(self.trouvee[0] if self.trouvee else self.prevision.actuelle), bool(self.trouvee)
-
-    def meteo(self):
-        """Les lignes de la meteo locale : cinq (texte, vrai pour attirer l'oeil)."""
-        if not self.appli.config_["meteo"]:
-            return [("", False)] * 5
-        titre, vide = (tr("MÉTÉO LOCALE") + "  ·  " + self.appli.config_["locator"], False), ("", False)
-        if not self.valable():
-            return [titre, vide, (tr("Météo injoignable") if self.panne else "...", self.panne), vide, vide]
-        p, t = self.prevision, time.time()
-        lignes = [titre, ("" if p.temperature is None else "%d °C" % round(p.temperature), False), vide, vide, vide]
-        if p.vent is not None and p.direction is not None:
-            lignes[2] = tr("Vent %s %d, rafales %d km/h") % (
-                direction_vent(p.direction), round(p.vent), round(p.actuelle)), False
-        pluie = p.pluie_prevue(3, t)
-        if pluie is not None:
-            mm = "%.1f" % pluie
-            lignes[3] = (tr("Pas de pluie d'ici 3 h") if mm == "0.0" else tr("Pluie : %s mm d'ici 3 h") % (
-                mm if LANGUE in ("en", "zh") else mm.replace(".", ","))), False
-        orage = p.orage(6, t)
-        if orage is not None:
-            lignes[4] = (tr("Pas d'orage prévu d'ici 6 h"), False) if not orage else (
-                tr("⚡ Orage possible maintenant") if orage <= t else tr("⚡ Orage possible vers %s UTC") % heure_utc(orage), True)
-        return lignes
 
     def montrer(self, exposes):
         a, (rafale, debut) = self.appli, self.trouvee
@@ -2533,6 +2544,315 @@ class AlerteVent:
     def plus_tard(self):
         self.silence, self.sonnee = time.monotonic() + 3600 * self.appli.config_["vent_rappel"], False
         self.cacher()
+
+
+class Meteo(SourceMeteo):
+    """La meteo a l'ecran : une case a deplacer a la souris, ou une ligne sous la fenetre."""
+
+    def __init__(self, appli):
+        super().__init__(appli)
+        self.dessinee, self.images, self.boite, self.prise = None, {}, None, None
+
+    def veiller(self):
+        """Appele par boucle(), agit une fois par seconde."""
+        t, a = time.monotonic(), self.appli
+        if t - self.t_tour < 1:
+            return
+        self.t_tour, lieu = t, a.config_["meteo_lieu"]
+        lieu = lieu[1:] if lieu else a.centre
+        if not a.config_["meteo"]:
+            self.oublier()
+        elif a.vent.lieu == tuple(round(v, 1) for v in lieu):       # deja demandee pour l'alerte de vent
+            self.lieu, self.prevision, self.panne, self.t_essai = a.vent.lieu, a.vent.prevision, a.vent.panne, a.vent.t_essai
+        else:
+            self.suivre(lieu)
+        self.afficher()
+
+    def lieu_ecrit(self):
+        return (self.appli.config_["meteo_lieu"] or [self.appli.config_["locator"]])[0]
+
+    def morceaux(self):
+        """-> {ce que l'OM a coche: texte}, vrai si un orage est possible."""
+        p, t, voir, m = self.prevision, time.time(), self.appli.config_["meteo_voir"], {}
+        if p.code is not None:
+            m["icone"] = tr(vent.temps(p.code))
+        if p.temperature is not None:
+            m["temperature"] = "%d °C" % round(p.temperature)
+        if p.vent is not None and p.direction is not None:
+            m["vent"] = tr("Vent %s %d, rafales %d km/h") % (direction_vent(p.direction), round(p.vent), round(p.actuelle))
+        if p.pression is not None:
+            m["pression"] = "%d hPa" % round(p.pression)
+        if p.humidite is not None:
+            m["humidite"] = tr("Humidité %d %%") % round(p.humidite)
+        pluie, orage = p.pluie_prevue(3, t), p.orage(6, t)
+        if pluie is not None:
+            mm = "%.1f" % pluie
+            m["pluie"] = tr("Pas de pluie d'ici 3 h") if mm == "0.0" else tr("Pluie : %s mm d'ici 3 h") % (
+                mm if LANGUE in ("en", "zh") else mm.replace(".", ","))
+        if orage is not None:
+            m["orage"] = tr("Pas d'orage prévu d'ici 6 h") if not orage else tr("⚡ Orage possible maintenant") \
+                if orage <= t else tr("⚡ Orage possible vers %s UTC") % heure_utc(orage)
+        return {k: str(v) for k, v in m.items() if k in voir}, bool(orage) and "orage" in voir
+
+    def en_ligne(self):
+        """Vrai pour la ligne en bas : au choix de l'OM, sinon dans les petites fenetres sans place libre."""
+        place = self.appli.config_["meteo_place"]
+        return place == "Ligne en bas" or place == "Automatique" and not self.appli.plan_sans_ligne().a \
+            and not self.sous_boutons()
+
+    def sous_boutons(self):
+        """La place libre sous les directions du bandeau ou de la colonne -> (x, y, hauteur), ou None."""
+        a = self.appli
+        p, (l, h) = a.plan_sans_ligne(), a.taille_sans_ligne()
+        if not p.compact:
+            return None
+        e, (x, y) = p.echelle(l, h), p.compact[3]
+        haut = y + 60 + 3 * a.hauteur_direction(60) + 2 * 8 + 4
+        reste = (h / e + p.h) / 2 - 2 - haut
+        return (x, haut, reste) if reste * e >= 17 else None
+
+    def afficher(self):
+        """Redessine seulement si quelque chose a change."""
+        a, c = self.appli, self.appli.config_
+        if not hasattr(a, "e"):
+            return
+        ligne = c["meteo"] and self.en_ligne()
+        a.ligne_meteo(*(self.resume() if ligne else ([], False)))
+        m = self.morceaux() if c["meteo"] and self.valable() else None
+        cle = c["meteo"] and not ligne and (m, self.panne, self.lieu_ecrit(), LANGUE, self.prevision and self.prevision.jour)
+        if cle != self.dessinee and not self.prise:
+            self.dessiner(cle)
+
+    def resume(self):
+        """Les morceaux de la ligne -> [(rang, texte)], souci. Le plus grand rang part d'abord si la place manque."""
+        if not self.valable():
+            return [(1, self.lieu_ecrit()), (0, str(tr("Météo injoignable")) if self.panne else "...")], self.panne
+        m, orage = self.morceaux()
+        rangs = {"temperature": 1, "icone": 3, "vent": 2, "pluie": 4, "orage": 0 if orage else 6, "humidite": 7, "pression": 8}
+        return [(5, self.lieu_ecrit())] + [(rangs[k], m[k]) for k in ("temperature", "icone", "vent", "pression", "humidite",
+                                                                     "pluie", "orage") if k in m], orage
+
+    def empiler(self, dit, L_fen):
+        """La case des grandes fenetres -> cote de l'icone, marge, [(texte, police, couleur)]."""
+        a, c = self.appli, self.appli.config_
+        m, orage = dit or ({}, False)
+        k = a.e if a.plan.a else 0.7
+        clair = c["meteo_couleur"] or a.T["texte"]
+        doux = c["meteo_couleur"] or a.T["discret"]
+        petit, gros, gras = ((POLICE_TEXTE, -max(9, round(n * k)), style) for n, style in (
+            (12, "normal"), (27, "bold"), (13, "bold")))
+        icone = round(50 * k) if "icone" in m else 0
+        marge = round(10 * k)
+        maxi = max(40, min(round(225 * k), L_fen - 2 * marge - 8))
+        lignes = [(self.lieu_ecrit(), gras, clair)]
+        if dit is None:
+            lignes.append((str(tr("Météo injoignable")) if self.panne else "...", petit, a.T["attente"] if self.panne else doux))
+        if "temperature" in m:
+            lignes.append((m["temperature"], gros, clair))
+        mesure = tkfont.Font(a, font=petit).measure
+        for groupe in (("icone", "vent", "pression", "humidite"), ("pluie",) if orage else ("pluie", "orage")):
+            ligne = ""
+            for texte in (m[q] for q in groupe if q in m):
+                if ligne and mesure(ligne + "  ·  " + texte) > maxi:
+                    lignes.append((ligne, petit, doux))
+                    ligne = ""
+                ligne += ("  ·  " if ligne else "") + texte
+            if ligne:
+                lignes.append((ligne, petit, doux))
+        if orage:
+            lignes.append((m["orage"], petit, a.T["attente"]))
+        return icone, marge, lignes
+
+    def ranger(self, haut):
+        """La meme chose sous les boutons de direction : ce qui compte le plus, dans la hauteur libre."""
+        a, c = self.appli, self.appli.config_
+        police = POLICE_TEXTE, -max(10, round(13 * a.e)), "normal"
+        mesure, marge = tkfont.Font(a, font=police), round(4 * a.e)
+        rangees = max(1, min(3, int((haut - 2 * marge) // mesure.metrics("linespace"))))
+        if rangees == 1:
+            marge = max(0, min(marge, int(haut - mesure.metrics("linespace")) // 2))
+        morceaux, souci = self.resume()
+        icone = "icone" in c["meteo_voir"] and self.valable() and self.prevision.code is not None
+        icone = min(rangees, 2) * mesure.metrics("linespace") if icone else 0
+        large = 424 * a.e - 2 * marge - (icone + marge if icone else 0)
+        while True:
+            lignes = [""]
+            for _, texte in morceaux:
+                suite = lignes[-1] + ("  ·  " if lignes[-1] else "") + texte
+                if lignes[-1] and mesure.measure(suite) > large:
+                    lignes.append(texte)
+                else:
+                    lignes[-1] = suite
+            if len(lignes) <= rangees or len(morceaux) == 1:
+                break
+            morceaux.remove(max(morceaux))
+        alerte = min(morceaux)[1] if souci else None
+        return icone, marge, [(ligne, police, a.T["attente"] if alerte and alerte in ligne else
+                               c["meteo_couleur"] or a.T["texte"]) for ligne in lignes]
+
+    def dessiner(self, cle=None):
+        """La case : le lieu, le temps, la temperature en grand, puis le reste. Appelee aussi par Appli.dessiner()."""
+        a, t, c = self.appli, self.appli.toile, self.appli.config_
+        t.delete("meteo")
+        self.dessinee, self.boite = cle, None
+        if not cle:
+            return
+        L_fen, H_fen = t.winfo_width(), t.winfo_height()
+        libre = self.sous_boutons()
+        icone, marge, lignes = self.ranger(libre[2] * a.e) if libre else self.empiler(cle[0], L_fen)
+        gauche = marge + (icone + marge if icone else 0)
+        polices = [tkfont.Font(a, font=q) for _, q, _ in lignes]
+        hauts = [q.metrics("linespace") for q in polices]
+        # A cote de l'icone : tout dans les petites fenetres, le lieu et la temperature dans les grandes.
+        cote = len(lignes) if libre else 2
+        bords = [gauche if n < cote else marge for n in range(len(lignes))]
+        L = min(L_fen, marge + max(x + q.measure(texte) for x, q, (texte, _, _) in zip(bords, polices, lignes)))
+        H = min(H_fen, 2 * marge + max(icone, sum(hauts[:cote])) + sum(hauts[cote:]))
+        fond = L, H, a.T["carte"], c["meteo_fond"]
+        genre = vent.dessin(self.prevision.code, self.prevision.jour) if icone else None
+        if self.images.get("cle") != (fond, icone, genre):
+            self.images = {"cle": (fond, icone, genre), "fond": ImageTk.PhotoImage(
+                rectangle(L, H, round(8 * a.e), rvb(fond[2], round(2.55 * fond[3]))))}
+            if icone:
+                self.images["icone"] = ImageTk.PhotoImage(icone_temps(genre, icone))
+        t.create_image(0, 0, image=self.images["fond"], anchor="nw", tags="meteo")
+        if icone:
+            t.create_image(marge, marge + max(0, sum(hauts[:cote]) - icone) // 2, image=self.images["icone"], anchor="nw", tags="meteo")
+        y = marge
+        for n, (texte, q, couleur) in enumerate(lignes):
+            if n == cote:
+                y = max(y, marge + icone)
+            t.create_text(bords[n], y, text=texte, font=q, fill=couleur, anchor="nw", tags="meteo")
+            y += hauts[n]
+        self.boite = [0, 0, L, H]
+        coin = c["meteo_coins"].get(a.plan.nom)
+        if libre and not coin:
+            self.poser(a.ox + libre[0] * a.e, a.oy + libre[1] * a.e)
+        else:
+            fx, fy = coin or (0.012, 0.985)
+            self.poser(fx * (L_fen - L), fy * (H_fen - H))
+        t.tag_bind("meteo", "<Button-1>", self.prendre)
+        t.tag_bind("meteo", "<B1-Motion>", self.glisser)
+        t.tag_bind("meteo", "<ButtonRelease-1>", self.lacher)
+        t.tag_bind("meteo", "<Button-3>", self.menu)
+        t.tag_bind("meteo", "<Enter>", lambda ev: t.config(cursor="fleur"))
+        t.tag_bind("meteo", "<Leave>", lambda ev: t.config(cursor=""))
+
+    def poser(self, x, y):
+        """Place la case dans la fenetre, sans jamais couvrir STOP."""
+        t = self.appli.toile
+        L, H = self.boite[2:]
+        droite, bas = t.winfo_width() - L, t.winfo_height() - H
+        x, y = max(0, min(droite, round(x))), max(0, min(bas, round(y)))
+        stop = t.bbox("stop")
+        if stop:
+            g, h, d, b = stop[0] - 4, stop[1] - 4, stop[2] + 4, stop[3] + 4
+            if x < d and x + L > g and y < b and y + H > h:
+                places = [(q, v) for q, v in ((g - L, y), (d, y), (x, h - H), (x, b)) if 0 <= q <= droite and 0 <= v <= bas]
+                if places:
+                    x, y = min(places, key=lambda p: abs(p[0] - x) + abs(p[1] - y))
+                else:                           # pas la place a cote : STOP reste devant
+                    t.tag_lower("meteo", "stop")
+        t.move("meteo", x - self.boite[0], y - self.boite[1])
+        self.boite[:2] = x, y
+
+    def prendre(self, ev):
+        self.prise = ev.x - self.boite[0], ev.y - self.boite[1]
+
+    def glisser(self, ev):
+        if self.prise and self.boite:
+            self.poser(ev.x - self.prise[0], ev.y - self.prise[1])
+
+    def lacher(self, ev):
+        a, prise, self.prise = self.appli, self.prise, None
+        if not prise or not self.boite:
+            return
+        x, y, L, H = self.boite
+        coin = [round(x / max(1, a.toile.winfo_width() - L), 4), round(y / max(1, a.toile.winfo_height() - H), 4)]
+        if coin != a.config_["meteo_coins"].get(a.plan.nom):
+            a.config_["meteo_coins"] = dict(a.config_["meteo_coins"], **{a.plan.nom: coin})
+            a.enregistrer()
+
+    def regler(self, **valeurs):
+        self.appli.config_.update(valeurs)
+        self.appli.enregistrer()
+        self.t_tour = 0
+
+    def replacer(self):
+        a = self.appli
+        self.regler(meteo_coins={k: v for k, v in a.config_["meteo_coins"].items() if k != a.plan.nom})
+        self.dessinee = None
+
+    def menu(self, ev):
+        """Clic droit sur la meteo."""
+        a = self.appli
+        m = a.menu_ = a.nouveau_menu()
+        if self.en_ligne():
+            m.add_command(label=tr("Case à déplacer à la souris"), command=lambda: self.regler(meteo_place="Libre (à la souris)"))
+        else:
+            m.add_command(label=tr("Ligne en bas"), command=lambda: self.regler(meteo_place="Ligne en bas"))
+            if a.plan.nom in a.config_["meteo_coins"]:
+                m.add_command(label=tr("Remettre à sa place"), command=self.replacer)
+        m.add_command(label=tr("Réglages de la météo..."), command=lambda: a.ouvrir_avance(ONGLET_METEO))
+        m.add_command(label=tr("Cacher la météo"), command=lambda: self.regler(meteo=False))
+        m.tk_popup(ev.x_root, ev.y_root)
+
+
+def icone_temps(genre, cote):
+    """Le temps qu'il fait, dessine : soleil, lune, eclaircies, nuit nuageuse, nuage, brouillard, pluie, neige, orage."""
+    n = 4 * cote
+    im = Image.new("RGBA", (n, n), (255, 255, 255, 0))
+    d = ImageDraw.Draw(im)
+    jaune, blanc, gris, bleu = (255, 200, 60, 255), (236, 241, 250, 255), (176, 188, 208, 255), (90, 170, 255, 255)
+
+    def disque(x, y, q, couleur):
+        d.ellipse([n * v for v in (x - q, y - q, x + q, y + q)], fill=couleur)
+
+    def trait(x1, y1, x2, y2, large, couleur):
+        d.line([n * v for v in (x1, y1, x2, y2)], fill=couleur, width=round(n * large))
+        for x, y in ((x1, y1), (x2, y2)):
+            disque(x, y, large / 2, couleur)
+
+    def soleil(x, y, q):
+        disque(x, y, q, jaune)
+        for k in range(8):
+            c, s_ = math.cos(k * math.pi / 4), math.sin(k * math.pi / 4)
+            trait(x + c * q * 1.35, y + s_ * q * 1.35, x + c * q * 1.75, y + s_ * q * 1.75, q * 0.2, jaune)
+
+    def lune_(x, y, q):
+        disque(x, y, q, (250, 226, 150, 255))
+        disque(x + q * 0.5, y - q * 0.3, q * 0.85, (255, 255, 255, 0))
+
+    def nuage(y, couleur):
+        disque(0.28, y + 0.06, 0.16, couleur)
+        disque(0.48, y - 0.06, 0.22, couleur)
+        disque(0.72, y + 0.04, 0.18, couleur)
+        d.rounded_rectangle([n * v for v in (0.13, y + 0.02, 0.89, y + 0.22)], radius=n * 0.1, fill=couleur)
+
+    if genre == "soleil":
+        soleil(0.5, 0.5, 0.25)
+    elif genre == "lune":
+        lune_(0.5, 0.5, 0.34)
+    elif genre in ("eclaircies", "nuit nuageuse"):
+        if genre == "eclaircies":
+            soleil(0.66, 0.34, 0.17)
+        else:
+            lune_(0.68, 0.3, 0.2)
+        nuage(0.6, blanc)
+    elif genre == "brouillard":
+        for y, (g, r_) in zip((0.28, 0.43, 0.58, 0.73), ((0.2, 0.75), (0.1, 0.88), (0.18, 0.92), (0.25, 0.7))):
+            trait(g, y, r_, y, 0.07, gris)
+    else:
+        nuage(0.52 if genre == "nuage" else 0.38, blanc if genre == "nuage" else gris)
+        for x in (0.3, 0.5, 0.7):
+            if genre == "pluie":
+                trait(x + 0.03, 0.7, x - 0.04, 0.88, 0.05, bleu)
+            elif genre == "neige":
+                disque(x, 0.72, 0.045, blanc)
+                disque(x - 0.08, 0.88, 0.045, blanc)
+        if genre == "orage":
+            d.polygon([n * v for v in (0.54, 0.5, 0.36, 0.78, 0.49, 0.78, 0.42, 0.98, 0.66, 0.69, 0.52, 0.69, 0.62, 0.5)], fill=jaune)
+    return im.resize((cote, cote), Image.LANCZOS)
 
 
 class Plan:
@@ -3412,6 +3732,8 @@ class Dessin:
             action()
 
         for q in zones:
+            if cle == "stop":
+                t.addtag_withtag("stop", q)     # rien ne doit le couvrir
             t.tag_bind(q, "<Button-1>", appuyer)
             t.tag_bind(q, "<Enter>", lambda ev: (t.itemconfig(n, image=etats[1]), t.config(cursor="hand2")))
             t.tag_bind(q, "<Leave>", lambda ev: (t.itemconfig(n, image=etats[0]), t.config(cursor="")))
@@ -3537,6 +3859,9 @@ class Appli(tk.Tk, DessinRadio):
 
         self.toile = tk.Canvas(self, bg=FOND, highlightthickness=0)
         self.toile.pack(fill="both", expand=True)
+        self.bas_meteo = tk.Label(self, font=(POLICE_TEXTE, 9), pady=2, cursor="hand2")
+        self.bas_meteo.bind("<Button-1>", lambda ev: self.ouvrir_avance(ONGLET_METEO))
+        self.bas_meteo.bind("<Button-3>", lambda ev: self.meteo.menu(ev))
         self.champ_dx = tk.Entry(self.toile, bg="#060a18", fg=TEXTE, insertbackground=TEXTE,
                                  relief="flat", bd=0, justify="center", highlightthickness=0)
         self.champ_dx.bind("<KeyRelease>", lambda ev: self.calculer_dx())
@@ -3545,7 +3870,7 @@ class Appli(tk.Tk, DessinRadio):
                                  relief="flat", bd=0, justify="center", highlightthickness=0)
         self.champ_el.bind("<Return>", lambda ev: self.elever_saisie())
         self.rotors = [Rotor(self, i) for i in range(2)]
-        self.vent = AlerteVent(self)
+        self.vent, self.meteo = AlerteVent(self), Meteo(self)
         self.logo_axerotor = self.lire_logo()
         self.icone = self.dessiner_icones()
         self.iconphoto(True, *self.icone)
@@ -3660,6 +3985,29 @@ class Appli(tk.Tk, DessinRadio):
         b.texte.pack(side="left", fill="x", expand=True)
         if duree:
             self.t_barre = self.after(duree * 1000, self.fermer_barre)
+
+    def plan_sans_ligne(self):
+        """La disposition qu'aurait la fenetre sans la ligne de meteo : elle ne fait jamais perdre la grande."""
+        return choisir_plan(*self.taille_sans_ligne(), self.deux_ecrans())
+
+    def taille_sans_ligne(self):
+        plus = self.bas_meteo.winfo_height() if self.bas_meteo.winfo_ismapped() else 0
+        return max(100, self.toile.winfo_width()), max(100, self.toile.winfo_height() + plus)
+
+    def ligne_meteo(self, morceaux, souci):
+        """La meteo sur une ligne, sous la carte. morceaux : [(rang, texte)], vide pour l'enlever."""
+        ligne = self.bas_meteo
+        if not morceaux:
+            ligne.pack_forget()
+            return
+        mesure = tkfont.Font(self, font=(POLICE_TEXTE, 9)).measure
+        morceaux = list(morceaux)
+        while len(morceaux) > 1 and mesure("  ·  ".join(t for _, t in morceaux)) > self.toile.winfo_width() - 20:
+            morceaux.remove(max(morceaux))
+        ligne.config(text="  ·  ".join(t for _, t in morceaux), bg=self.T["ciel"][2],
+                     fg=self.T["attente"] if souci else self.config_["meteo_couleur"] or self.T["discret"])
+        if not ligne.winfo_ismapped():
+            ligne.pack(side="bottom", fill="x", before=self.toile)
 
     def fermer_barre(self):
         if self.t_barre:
@@ -3861,7 +4209,7 @@ class Appli(tk.Tk, DessinRadio):
         """Clic droit : les reglages et les fenetres. Les directions et Park n'y sont que dans
         la toute petite fenetre, qui n'a pas leurs boutons."""
         t = self.toile
-        if "bouton" in t.gettags("current"):
+        if {"bouton", "meteo"} & set(t.gettags("current")):
             return
         m = self.menu_ = self.nouveau_menu()
         sans_boutons, descente = not (self.plan.a or self.plan.compact), self.rotors[self.actif].cap_descente()
@@ -4116,10 +4464,6 @@ class Appli(tk.Tk, DessinRadio):
                            couleur, gras, "center", police=famille)
         if plan.a:
             self.dessiner_entete()
-            # Dans le coin sous la carte ; un clic ouvre le reglage
-            for k, (y, taille) in enumerate(((664, 11), (686, 20), (710, 12), (730, 12), (750, 12))):
-                self.texte(24, y, "", taille, self.T["texte"], k in (0, 1), marque=("meteo", "meteo%d" % k))
-            t.tag_bind("meteo", "<Button-1>", lambda ev: self.ouvrir_avance(6))
             self.dessiner_bloc_a(*plan.a)
             self.dessiner_bloc_b(*plan.b)
             self.afficher_dx()
@@ -4133,6 +4477,9 @@ class Appli(tk.Tk, DessinRadio):
             self.dessiner_ciel()
         elif self.rotors[self.actif].reglages["elevation"]:
             self.dessiner_elevation()
+        self.meteo.prise = None
+        self.meteo.dessinee = None              # tout vient d'etre efface
+        self.meteo.afficher()
         self.rafraichir_ecran()
 
     def dessiner_elevation(self):
@@ -4304,15 +4651,17 @@ class Appli(tk.Tk, DessinRadio):
         self.bouton_rond(x0, y0, DL, 62, "STOP", self.stop_tout, "stop", 24)
         self.dessiner_directions(x0, y0 + 76, 3, 121.5, 113, 48)
 
+    def hauteur_direction(self, h):
+        """Hauteur d'un bouton de direction dans la taille choisie. h : en taille Grand."""
+        k = TAILLES.index(self.config_["taille_boutons"])
+        if self.config_["forme_boutons"] == "Rond":             # le nom passe sous le bouton
+            return h - (h - 42) * k / 2
+        return (h, h * 0.75, max(32, h * 0.56))[k]
+
     def dessiner_directions(self, x0, y0, colonnes, pas, l, h):
         """Les 12 memoires. h : hauteur d'un bouton en taille Grand."""
-        k = TAILLES.index(self.config_["taille_boutons"])
-        rond = self.config_["forme_boutons"] == "Rond"
-        if rond:                                # le nom passe sous le bouton
-            d = h - 16 - (h - 42) * k / 2
-            h = d + 16
-        else:
-            h = (h, h * 0.75, max(32, h * 0.56))[k]
+        rond, h = self.config_["forme_boutons"] == "Rond", self.hauteur_direction(h)
+        d = h - 16
         for n, (nom, az) in enumerate(self.config_["memoires"]):
             x, y = x0 + (n % colonnes) * pas, y0 + (n // colonnes) * (h + 8)
             aller, editer = lambda i=n: self.rotors[self.actif].memoire(i), lambda i=n: self.editer_memoire(i)
@@ -4476,8 +4825,6 @@ class Appli(tk.Tk, DessinRadio):
         t, p = self.toile, self.rotors[self.actif]
         t.itemconfig("heure", text=time.strftime("%H:%M:%S UTC", time.gmtime()))
         texte, fort = self.vent.texte()
-        for k, (ligne, souci) in enumerate(self.vent.meteo()):
-            t.itemconfig("meteo%d" % k, text=ligne, fill=self.T["attente" if souci else "texte" if k == 1 else "discret"])
         t.itemconfig("vent", text=texte, fill=self.T["attente" if fort else "discret"])
         for i in self.visibles:
             t.itemconfig("onglet%d" % i, text="%s   %s" % (self.rotors[i].reglages["nom"][:12],
@@ -4526,6 +4873,8 @@ class Appli(tk.Tk, DessinRadio):
     def clic(self, ev, double):
         """Clic sur la carte."""
         if not hasattr(self, "e") or self.config_["double_clic"] and not double:
+            return
+        if "meteo" in self.toile.gettags("current"):        # deplacer la case ne fait pas tourner l'antenne
             return
         x, y = ev.x - self.ox - self.plan.cx * self.e, ev.y - self.oy - self.plan.cy * self.e
         if 12 * self.e < math.hypot(x, y) <= (self.plan.rayon + (10 if self.plan.compact else 22)) * self.e:
@@ -4678,7 +5027,8 @@ class Appli(tk.Tk, DessinRadio):
                         "police_degres", "couleur_degres", "degres_cadran", "marque",
                         "vue_satellites", "sat_choisi", "lune", "satellites", "sat_mini", "sat_avance", "sat_fin",
                         "radio", "frequences", "calages",
-                        "vent_alerte", "vent_seuil", "vent_avance", "vent_rappel", "vent_bip", "meteo", "memoires"):
+                        "vent_alerte", "vent_seuil", "vent_avance", "vent_rappel", "vent_bip", "meteo", "meteo_lieu", "meteo_place",
+                        "meteo_coins", "meteo_fond", "meteo_couleur", "meteo_voir", "memoires"):
                 cfg[cle] = lu.get(cle, cfg[cle])
             cfg["radio"] = dict(CONFIG_DEFAUT["radio"], **cfg["radio"])
             for a, b in zip(cfg["rotors"], lu["rotors"]):
@@ -5944,23 +6294,25 @@ class Appli(tk.Tk, DessinRadio):
                 "el_parking": saisie(p, n + 4, "Parking en élévation (°)", r["el_parking"], "vide = ne pas y toucher"),
             })
             n += 5
-        p = page(tr("Vent et météo"))
+        p = page(tr("Vent"))
         vents = {
             "vent_alerte": liste(p, 0, "Prévenir en cas de vent fort", "Oui" if c["vent_alerte"] else "Non", ("Non", "Oui")),
             "vent_seuil": saisie(p, 1, "Rafales à partir de (km/h)", c["vent_seuil"], "de 20 à 200"),
             "vent_avance": liste(p, 2, "Prévenir à l'avance (heures)", c["vent_avance"], VENT_AVANCE, "0 = le vent actuel seulement"),
             "vent_rappel": liste(p, 3, "Rappel après « Plus tard » (heures)", c["vent_rappel"], VENT_RAPPEL),
             "vent_bip": liste(p, 4, "Bip", "Oui" if c["vent_bip"] else "Non", ("Oui", "Non")),
-            "meteo": liste(p, 5, "Afficher la météo locale", "Oui" if c["meteo"] else "Non", ("Non", "Oui"), "sous la carte, en grande fenêtre"),
         }
-        for k, (texte, teinte) in enumerate((
-                (tr("L'antenne ne bouge jamais toute seule : c'est toi qui cliques sur « Mettre au parking ».\n"
-                    "L'azimut de parking se règle dans l'onglet du rotor."), TEXTE),
-                (tr("Météo : Open-Meteo.com, toutes les 30 minutes. AxeRotor lui envoie seulement une position\n"
-                    "arrondie à 10 km environ, sans ton indicatif ni ton locator.\n"
-                    "Ce sont des prévisions pour ton secteur, pas des mesures sur ton pylône : garde une marge."), DISCRET))):
+
+        def note(p, n, texte, teinte=DISCRET):
             tk.Label(p, text=texte, bg=PANNEAU, fg=teinte, justify="left", font=(POLICE_TEXTE, 9)).grid(
-                row=6 + k, column=0, columnspan=3, sticky="w", pady=(12, 0))
+                row=n, column=0, columnspan=3, sticky="w", pady=(10, 0))
+        source = tr("Prévisions d'Open-Meteo.com, toutes les 15 minutes, pour ton secteur : garde une marge.\n"
+                    "AxeRotor lui envoie seulement une position arrondie à 10 km environ, sans ton indicatif.")
+        note(p, 5, tr("L'antenne ne bouge jamais toute seule : c'est toi qui cliques sur « Mettre au parking ».\n"
+                      "L'azimut de parking se règle dans l'onglet du rotor."), TEXTE)
+        note(p, 6, tr("Toujours pour ton locator, même si la météo affichée est celle d'une autre ville."), TEXTE)
+        note(p, 7, source)
+        lire_meteo = self.page_meteo(f, page(tr("Météo")), etiquette, liste, note, source)
         livre.select(onglet)
 
         def entier(texte, quoi, vide=False):
@@ -5989,7 +6341,7 @@ class Appli(tk.Tk, DessinRadio):
                  **{k: c[k] for k in ("telephone", "tel_code", "vue_satellites", "sat_choisi", "lune", "satellites", "sat_mini", "sat_avance", "sat_fin",
                                       "radio", "frequences", "calages")},
                  "vent_alerte": vents["vent_alerte"].get() == "Oui", "vent_bip": vents["vent_bip"].get() == "Oui",
-                 "meteo": vents["meteo"].get() == "Oui",
+                 **lire_meteo(),
                  "vent_seuil": entier(vents["vent_seuil"].get(), tr("Vent fort, rafales")),
                  "vent_avance": int(vents["vent_avance"].get()), "vent_rappel": int(vents["vent_rappel"].get()),
                  "boutons": boutons.get(), "forme_boutons": forme.get(), "taille_boutons": taille.get(),
@@ -6049,6 +6401,120 @@ class Appli(tk.Tk, DessinRadio):
         bas.pack(fill="x", pady=(12, 0))
         self.bouton(bas, tr("Enregistrer"), valider, fond=SELECTION, gras=True).pack(side="right")
         self.bouton(bas, tr("Annuler"), f.destroy).pack(side="right", padx=8)
+
+    def page_meteo(self, f, p, etiquette, liste, note, source):
+        """L'onglet Meteo. Rend la fonction qui lit ses reglages."""
+        c = self.config_
+        m = f.meteo = {"lieu": c["meteo_lieu"], "couleur": c["meteo_couleur"]}
+        m["montrer"] = liste(p, 0, "Afficher la météo locale", "Oui" if c["meteo"] else "Non", ("Non", "Oui"))
+        etiquette(p, 1, "Ville")
+        m["ville"] = self.champ(p, 18)
+        m["ville"].grid(row=1, column=1, sticky="ew", ipady=2)
+        etiquette(p, 3, "Position")
+        ligne = tk.Frame(p, bg=PANNEAU)
+        ligne.grid(row=3, column=1, sticky="ew", pady=3)
+        for k, nom in enumerate(("lat.", "lon.")):
+            tk.Label(ligne, text=tr(nom), bg=PANNEAU, fg=DISCRET, font=(POLICE_TEXTE, 9)).pack(side="left", padx=(0 if k == 0 else 10, 4))
+            m[nom] = self.champ(ligne, 8)
+            m[nom].pack(side="left", ipady=2, expand=True, fill="x")
+        trouvees = tk.Listbox(p, bg=CHAMP, fg=TEXTE, font=(POLICE_TEXTE, 10), relief="flat", highlightthickness=1,
+                              highlightbackground=GRILLE, selectbackground=SELECTION, activestyle="none")
+        m["trouvees"], m["villes"] = trouvees, []
+
+        def ecrire(lieu):
+            """lieu None : le locator."""
+            m["lieu"], (lat, lon) = lieu, lieu[1:] if lieu else self.centre
+            m["ecrit"] = [lieu[0] if lieu else "", "%.4f" % lat, "%.4f" % lon]
+            for champ, texte in zip(("ville", "lat.", "lon."), m["ecrit"]):
+                m[champ].delete(0, "end")
+                m[champ].insert(0, texte)
+            trouvees.grid_forget()
+
+        def montrer(villes, texte=""):
+            """Reponse de la recherche : les villes a choisir, ou pourquoi il n'y en a pas."""
+            if not f.winfo_exists():
+                return
+            m["villes"] = villes
+            trouvees.delete(0, "end")
+            for nom, region, _, _ in villes:
+                trouvees.insert("end", " %s  (%s)" % (nom, region) if region else " " + nom)
+            if texte:
+                trouvees.insert("end", " " + texte)
+            trouvees.config(height=min(5, max(1, len(villes))))
+            trouvees.grid(row=2, column=1, columnspan=2, sticky="ew", pady=2)
+
+        def choisir(ev=None):
+            k = trouvees.curselection()
+            if k and k[0] < len(m["villes"]):
+                nom, _, lat, lon = m["villes"][k[0]]
+                ecrire([nom, lat, lon])
+
+        def chercher(ev=None):
+            nom, langue = m["ville"].get().strip(), LANGUE
+            if len(nom) < 2:
+                return "break"
+            montrer([], tr("Recherche..."))
+
+            def travail():
+                try:
+                    villes, texte = vent.chercher_ville(nom, langue), "Aucune ville trouvée"
+                except Exception as e:
+                    villes, texte = [], "Recherche impossible : pas de réponse"
+                    self.journal.put(tr("%s  météo : pas de réponse (%s)") % (time.strftime("%H:%M:%S"), annuaire.raison(e)))
+                return lambda: montrer(villes, "" if villes else tr(texte))
+            self.en_arriere_plan(travail)
+            return "break"
+
+        m["chercher"], m["choisir"], m["locator"] = chercher, choisir, lambda: ecrire(None)
+        trouvees.bind("<<ListboxSelect>>", choisir)
+        m["ville"].bind("<Return>", chercher)
+        self.bouton(p, tr("Rechercher"), chercher, taille=9).grid(row=1, column=2, sticky="w", padx=(10, 0))
+        self.bouton(p, tr("Utiliser mon locator"), m["locator"], taille=9).grid(row=3, column=2, sticky="w", padx=(10, 0))
+        ecrire(c["meteo_lieu"])
+        m["place"] = liste(p, 4, "Emplacement", c["meteo_place"], METEO_PLACES, "clic droit sur la météo pour changer")
+        m["fond"] = liste(p, 5, "Opacité du fond (%)", c["meteo_fond"], tuple(range(0, 101, 10)))
+        etiquette(p, 6, "Couleur de l'écriture")
+
+        def colorer(couleur):
+            m["couleur"] = couleur
+            montre = couleur or self.T["texte"]
+            temoin.config(text=couleur or tr("D'origine"), bg=montre, activebackground=montre,
+                          fg=lisible_sur(rvb(montre)), activeforeground=lisible_sur(rvb(montre)))
+
+        temoin = self.bouton(p, "", lambda: colorer(colorchooser.askcolor(
+            m["couleur"] or self.T["texte"], parent=f, title=tr("Couleur de l'écriture"))[1] or m["couleur"]), taille=9)
+        temoin.grid(row=6, column=1, sticky="ew", pady=2)
+        self.bouton(p, tr("D'origine"), lambda: colorer(""), taille=9).grid(row=6, column=2, sticky="w", padx=(10, 0))
+        colorer(c["meteo_couleur"])
+        etiquette(p, 7, "Afficher")
+        cases = tk.Frame(p, bg=PANNEAU)
+        cases.grid(row=7, column=1, columnspan=2, sticky="w", pady=(4, 0))
+        m["voir"] = {}
+        for k, (cle, nom) in enumerate(METEO_VOIR.items()):
+            m["voir"][cle] = tk.BooleanVar(f, cle in c["meteo_voir"])
+            tk.Checkbutton(cases, text=tr(nom), variable=m["voir"][cle], bg=PANNEAU, fg=TEXTE, selectcolor=CHAMP, bd=0,
+                           activebackground=PANNEAU, activeforeground=TEXTE, highlightthickness=0, font=(POLICE_TEXTE, 10)).grid(
+                row=k // 3, column=k % 3, sticky="w", padx=(0, 14))
+        note(p, 8, source)
+
+        def lire():
+            ecrit = [m[k].get().strip() for k in ("ville", "lat.", "lon.")]
+            if ecrit[0] != m["ecrit"][0] and ecrit[1:] == m["ecrit"][1:] and ecrit[0]:
+                raise ValueError(tr("Météo : clique sur Rechercher, puis choisis la ville dans la liste."))
+            lieu = m["lieu"]
+            if ecrit[1:] != m["ecrit"][1:]:             # position tapee a la main
+                try:
+                    lat, lon = (float(v.replace(",", ".")) for v in ecrit[1:])
+                except ValueError:
+                    raise ValueError(tr("Météo : position non valable.")) from None
+                lieu = [ecrit[0] if ecrit[0] != m["ecrit"][0] or not ecrit[0] else "", lat, lon]
+                lieu[0] = lieu[0] or "%.1f / %.1f" % (lat, lon)
+            elif not ecrit[0]:
+                lieu = None if m["lieu"] is None or m["ecrit"][0] else lieu
+            return {"meteo": m["montrer"].get() == "Oui", "meteo_lieu": lieu, "meteo_place": m["place"].get(),
+                    "meteo_coins": c["meteo_coins"], "meteo_fond": int(m["fond"].get()), "meteo_couleur": m["couleur"],
+                    "meteo_voir": [k for k, v in m["voir"].items() if v.get()]}
+        return lire
 
     def ouvrir_journal(self):
         if self.fen_journal and self.fen_journal.winfo_exists():
@@ -6140,6 +6606,7 @@ class Appli(tk.Tk, DessinRadio):
         self.veiller_satellites()
         self.veiller_radio()
         self.vent.veiller()
+        self.meteo.veiller()
         self.minuterie = self.after(80, self.boucle)
         self.suivre_maj()
 
@@ -6884,7 +7351,7 @@ def autotest(rapport):
             a.ouvrir_reglages()
             a.update()
             a.fen_reglages.fermer()
-            for onglet in range(7):
+            for onglet in range(8):
                 a.ouvrir_avance(onglet)
                 a.update()
                 a.fen_reglages.valider()
@@ -7166,13 +7633,24 @@ def autotest(rapport):
         a.vent.lieu = tuple(round(v, 1) for v in a.centre)
         heure = int(time.time() // 3600) * 3600
         a.vent.prevision = vent.Prevision({"current": {
-            "wind_gusts_10m": 48, "temperature_2m": 9.6, "wind_speed_10m": 27, "wind_direction_10m": 230}, "hourly": {
+            "relative_humidity_2m": 81, "pressure_msl": 1009.6, "weather_code": 61, "is_day": 1, "wind_gusts_10m": 48, "temperature_2m": 9.6, "wind_speed_10m": 27, "wind_direction_10m": 230}, "hourly": {
             "precipitation": [0, 0.4, 1.1, 2], "weather_code": [3, 61, 95, 61],
             "time": [heure + 3600 * k for k in range(1, 5)], "wind_gusts_10m": [50, 60, 75, 70]}})
         laisser(1.5)
         dire("vent fort : l'antenne attend l'accord", bool(getattr(a.barre, "vent", None)) and not p.moteur.tourne)
-        lignes_meteo = [l for l, _ in a.vent.meteo()]
-        dire("meteo locale : " + ", ".join(map(str, lignes_meteo)), all(lignes_meteo) and a.vent.meteo()[4][1])
+        for taille, place, boutons in (("1180x780", "case", "Grand"), ("805x250", "case", "Moyen"), ("805x250", "case", "Petit"),
+                                       ("440x848", "case", "Moyen"), ("440x848", "ligne", "Grand"), ("240x260", "ligne", "Grand")):
+            a.geometry(taille)
+            a.regler("taille_boutons", boutons)
+            laisser(1.5)
+            dit = " ".join(a.toile.itemcget(n, "text") for n in a.toile.find_withtag("meteo") if a.toile.type(n) == "text")
+            ligne = a.bas_meteo["text"] if a.bas_meteo.winfo_ismapped() else ""
+            boite, stop = a.toile.bbox("meteo"), a.toile.bbox("stop")
+            dire("meteo locale en %s, boutons %s : %s" % (taille, boutons, dit or ligne),
+                 ("⚡" if taille == "240x260" else "10 °C") in (dit if place == "case" else ligne) and not (ligne if place == "case" else dit))
+            dire("meteo locale : STOP libre", bool(stop) and (not boite or boite[0] >= stop[2] or boite[2] <= stop[0]
+                                                               or boite[1] >= stop[3] or boite[3] <= stop[1]))
+        a.regler("taille_boutons", "Grand")
         for code in LANGUES:
             a.choisir_la_langue(code)
             for taille in ("1180x780", "805x250", "240x260"):
@@ -7188,7 +7666,7 @@ def autotest(rapport):
                 x, y = a.winfo_rootx(), a.winfo_rooty()
                 ImageGrab.grab((x, y, x + a.winfo_width(), y + a.winfo_height())).save(
                     os.path.join(os.environ["AXEROTOR_CAPTURE"], "vent%d.png" % k))
-            a.ouvrir_avance(6)
+            a.ouvrir_avance(ONGLET_METEO)
             laisser(0.8)
             f = a.fen_reglages
             x, y = f.winfo_rootx(), f.winfo_rooty()
