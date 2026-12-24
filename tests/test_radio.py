@@ -124,14 +124,49 @@ class Liaison(unittest.TestCase):
         self.assertEqual(lien.recus, [b"\x1c\x00"])
 
 
+class Kenwood(unittest.TestCase):
+    def test_essai(self):
+        for satellite in (False, True):
+            lien = radio.LienFictifTS()
+            lien.freq, lien.mode, lien.satellite = [145500000, 433500000], ["4", "2"], satellite
+            etapes = radio.essayer(radio.TS2000(lien))
+            self.assertTrue(all(e[1] for e in etapes), etapes)
+            self.assertEqual((lien.freq, lien.mode, lien.satellite, lien.controle), ([145500000, 433500000], ["4", "2"], satellite, 0))
+
+    def test_modes(self):
+        r = radio.TS2000(radio.LienFictifTS())
+        r.mettre_satellite(True)
+        r.modes(SO50)
+        self.assertEqual((r.lien.mode, r.lien.ton, r.lien.ton_mis, r.lien.controle), (["4", "4"], "01", True, 0))
+        r.modes(RS44)
+        self.assertEqual((r.lien.mode, r.lien.ton_mis, r.lien.controle), (["2", "1"], False, 0))
+
+    def test_etats(self):
+        r = radio.TS2000(radio.LienFictifTS())
+        self.assertFalse(r.emet())
+        r.lien.emet = True
+        self.assertTrue(r.emet())
+        r.saluer()
+        r.lien.repondre = lambda c: "ID021;"        # un autre Kenwood
+        self.assertRaises(OSError, r.saluer)
+        r.lien.repondre = lambda c: "?;"
+        r.ATTENTE = 0.05
+        self.assertRaises(radio.Refus, r.regler, 0, 145000000)
+
+    def test_tonalites(self):
+        self.assertEqual((len(radio.TONS), radio.TONS[7], radio.TONS[21], radio.TONS[-1]), (38, 885, 1413, 2503))
+
+
 class Pilotage(unittest.TestCase):
+    GENRE, EMISSION, LECTURE = radio.IC9700, b"\x1c\x00", b"\x16\x5a"
+
     def setUp(self):
-        self.t, self.lien, self.dits = 700.0, radio.LienFictif(), []
+        self.t, self.lien, self.dits = 700.0, self.GENRE.fictif(), []
 
     def pilote(self, f=RS44, **options):
         p = radio.Pilote("X", 0, Passage(), f, (50, 500), dire=lambda e, d: self.dits.append(e), horloge=lambda: self.t,
-                         ouvrir=lambda *a: radio.IC9700(self.lien), **options)
-        return p, radio.IC9700(self.lien)
+                         ouvrir=lambda *a: self.GENRE(self.lien), **options)
+        return p, self.GENRE(self.lien)
 
     def test_passage_entier(self):
         p, r = self.pilote()
@@ -146,7 +181,8 @@ class Pilotage(unittest.TestCase):
         self.assertFalse(p.tour(r))
         self.assertEqual(self.dits, ["actif", "fini"])
         # Jamais d'ordre d'emission
-        self.assertFalse([c for c in self.lien.recus if c[:2] == b"\x1c\x00" and len(c) > 2])
+        self.assertFalse([c for c in self.lien.recus if c[:2] in (b"\x1c\x00", "TX") and len(c) > len(self.EMISSION)
+                          or c == "TX"])
 
     def test_bouton(self):
         """L'OM monte la reception de 5 kHz : l'emission descend d'autant (bande inversee)."""
@@ -191,7 +227,7 @@ class Pilotage(unittest.TestCase):
         self.lien.emet = True
         p, r = self.pilote()
         self.assertFalse(p.demarrer(r))
-        self.assertEqual(self.lien.recus, [b"\x1c\x00"])
+        self.assertEqual(self.lien.recus, [self.EMISSION])
 
     def attendre(self, condition):
         fin = time.monotonic() + 5
@@ -217,7 +253,7 @@ class Pilotage(unittest.TestCase):
         self.lien.satellite = False
         self.attendre(lambda: not p.is_alive())
         self.assertEqual(self.dits, ["actif", "coupe"])
-        self.assertEqual(self.lien.recus[-1], b"\x16\x5a")
+        self.assertEqual(self.lien.recus[-1], self.LECTURE)
 
     def test_cable_debranche(self):
         p, _ = self.pilote()
@@ -235,6 +271,10 @@ class Pilotage(unittest.TestCase):
         p.arreter()
         p.join(3)
         self.assertFalse(self.lien.satellite)
+
+
+class PilotageKenwood(Pilotage):
+    GENRE, EMISSION, LECTURE = radio.TS2000, "IF", "SA"
 
 
 @unittest.skipIf(os.name == "nt" or radio.serial is None, "port serie virtuel : Linux")

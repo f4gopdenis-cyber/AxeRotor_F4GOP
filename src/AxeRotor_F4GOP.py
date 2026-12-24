@@ -127,7 +127,7 @@ CONFIG_DEFAUT = {
     "satellites": [[numero, nom, coche] for numero, nom, coche in satellites.CONNUS],
     "sat_mini": 10, "sat_avance": 2, "sat_fin": "Parking",
     # Doppler : port de la radio ("" = pas de radio), vitesse (0 = la trouver), ecart en Hz avant de corriger
-    "radio": {"com": "", "vitesse": 0, "SSB": 50, "FM": 500},
+    "radio": {"modele": "IC-9700", "com": "", "vitesse": 0, "SSB": 50, "FM": 500},
     "frequences": {}, "calages": {},                    # numero de catalogue (texte) : celles changees par l'OM, Hz
     "rotors": [dict(ROTOR_DEFAUT, nom="G-1000DXC"), dict(ROTOR_DEFAUT, nom="G-450")],
     "memoires": [["USA Est", 290], ["USA Ouest", 312], ["Caraïbes", 259], ["Brésil", 222],
@@ -1211,7 +1211,7 @@ def verifier_config(c):
             or c["sat_mini"] not in SAT_MINI or c["sat_avance"] not in SAT_AVANCE or c["sat_fin"] not in SAT_FIN:
         raise ValueError("Satellites.")
     q = c["radio"]
-    if not isinstance(q, dict) or set(q) != {"com", "vitesse", "SSB", "FM"} or not isinstance(q["com"], str) \
+    if not isinstance(q, dict) or set(q) != {"modele", "com", "vitesse", "SSB", "FM"} or q["modele"] not in radio.MODELES or not isinstance(q["com"], str) \
             or q["vitesse"] not in (0,) + radio.VITESSES or any(q[k] not in v for k, v in PAS_RADIO.items()) \
             or not isinstance(c["frequences"], dict) or not isinstance(c["calages"], dict) \
             or not all(k.isdigit() and type(v) is int and abs(v) <= CALAGE_MAXI for k, v in c["calages"].items()):
@@ -4390,6 +4390,7 @@ class Appli(tk.Tk, DessinRadio):
                         "vue_satellites", "sat_choisi", "satellites", "sat_mini", "sat_avance", "sat_fin",
                         "radio", "frequences", "calages", "memoires"):
                 cfg[cle] = lu.get(cle, cfg[cle])
+            cfg["radio"] = dict(CONFIG_DEFAUT["radio"], **cfg["radio"])
             for a, b in zip(cfg["rotors"], lu["rotors"]):
                 a.update({k: b[k] for k in a if k in b})
             verifier_config(cfg)
@@ -4993,16 +4994,18 @@ class Appli(tk.Tk, DessinRadio):
         if self.pilote:
             self.pilote.calage = v
 
-    ETATS_RADIO = {"liaison": "Recherche de la radio...", "actif": "● IC-9700", "emission": "En émission : relâche le micro",
+    ETATS_RADIO = {"liaison": "Recherche de la radio...", "emission": "En émission : relâche le micro",
                    "refus": "Fréquence refusée", "panne": "La radio ne répond pas"}
 
     def etat_radio(self):
         """-> (texte court, couleur)."""
         if self.pilote:
             etat = self.pilote.etat
+            if etat == "actif":
+                return "● " + self.config_["radio"]["modele"], self.T["ok"]
             if etat in self.ETATS_RADIO:
-                return tr(self.ETATS_RADIO[etat]), self.T["ok" if etat == "actif" else "attente"]
-        return "IC-9700", self.T["discret"]
+                return tr(self.ETATS_RADIO[etat]), self.T["attente"]
+        return self.config_["radio"]["modele"], self.T["discret"]
 
     def basculer_doppler(self):
         if self.pilote:
@@ -5020,13 +5023,14 @@ class Appli(tk.Tk, DessinRadio):
             return
         q = self.config_["radio"]
         self.pilote = radio.Pilote(q["com"], q["vitesse"], passage, f, (q["SSB"], q["FM"]), self.calage(numero),
-                                   lambda etat, detail: self.lignes_radio.put((etat, detail)))
+                                   lambda etat, detail: self.lignes_radio.put((etat, detail)),
+                                   ouvrir=lambda port, v, modele=q["modele"]: radio.ouvrir(port, v, modele))
         self.noter_radio(tr("Doppler demandé pour %s") % self.nom_satellite(numero))
         self.pilote.start()
         self.redessiner_radio()
 
     def noter_radio(self, texte):
-        self.journal.put(Texte.de("%s  %-10s %s", "%s  %-10s %s") % (time.strftime("%H:%M:%S"), "IC-9700", texte))
+        self.journal.put(Texte.de("%s  %-10s %s", "%s  %-10s %s") % (time.strftime("%H:%M:%S"), self.config_["radio"]["modele"], texte))
 
     def arreter_doppler(self, attendre=0):
         """La radio retrouve son mode d'avant. attendre : secondes, a la fermeture du programme."""
@@ -5048,7 +5052,7 @@ class Appli(tk.Tk, DessinRadio):
         while not self.lignes_radio.empty():
             etat, detail = self.lignes_radio.get()
             texte = {"actif": tr("Doppler actif"), "fini": tr("passage terminé"),
-                     "coupe": tr("Mode satellite coupé sur la radio : Doppler arrêté")}.get(etat) or tr(self.ETATS_RADIO[etat])
+                     "coupe": tr("Mode satellite coupé sur la radio : Doppler arrêté")}.get(etat) or tr(self.ETATS_RADIO.get(etat, ""))
             self.noter_radio(texte)
             if detail:
                 self.noter_radio(detail)
@@ -5795,6 +5799,7 @@ class FenetreSatellites(tk.Toplevel, Dessin):
 class FenetreRadio(tk.Toplevel, DessinRadio):
     """La radio, les frequences des satellites et la correction Doppler."""
     L, H, LIGNES = 1084, 640, 9
+    MARQUES = {"IC-9700": "Icom IC-9700", "TS-2000": "Kenwood TS-2000"}
 
     def __init__(self, appli):
         super().__init__(appli, bg=appli.T["ciel"][1])
@@ -5854,20 +5859,22 @@ class FenetreRadio(tk.Toplevel, DessinRadio):
         self.texte(28, 34, tr("Radio et Doppler"), 22, T["texte"], True)
         # --- la radio
         self.cadre(24, 62, 384, 282, T["carte"], T["bord"], 16)
-        self.texte(44, 86, "Icom IC-9700", 16, T["texte"], True)
+        self.texte(44, 86, tr("Ma radio"), 16, T["texte"], True)
         for k, (titre, cle, valeur, action) in enumerate((
+                (tr("Modèle"), "modele_r", self.MARQUES[q["modele"]],
+                 lambda: self.menu_valeurs("modele", tuple(radio.MODELES), self.MARQUES.get)),
                 (tr("Port"), "port_r", tr("Radio fictive") if q["com"] == radio.FICTIVE else q["com"] or tr("Choisir..."), self.menu_port),
                 (tr("Vitesse"), "vitesse_r", self.vitesse(q["vitesse"]),
-                 lambda: self.menu_valeurs("vitesse", (0,) + radio.VITESSES, self.vitesse)))):
-            y = 106 + 46 * k
-            self.texte(44, y + 19, titre, 13.5, T["texte"])
-            self.cadre(180, y, 212, 38, T["champ"], T["champ_bord"], 10, cle)
-            self.texte(192, y + 19, valeur, self.tenir(valeur, 14, 170), T["accent"], True, marque=cle)
-            self.texte(382, y + 19, "▼", 9, T["discret"], ancre="e", marque=cle)
+                 lambda: self.menu_valeurs("vitesse", (0,) + radio.MODELES[q["modele"]].VITESSES, self.vitesse)))):
+            y = 102 + 40 * k
+            self.texte(44, y + 17, titre, 13.5, T["texte"])
+            self.cadre(180, y, 212, 34, T["champ"], T["champ_bord"], 10, cle)
+            self.texte(192, y + 17, valeur, self.tenir(valeur, 14, 170), T["accent"], True, marque=cle)
+            self.texte(382, y + 17, "▼", 9, T["discret"], ancre="e", marque=cle)
             self.au_clic(cle, action)
-        self.bouton_rond(44, 202, 348, 40, tr("Essai en cours...") if self.essai else tr("Essayer la radio"), self.essayer, "or", 14, cle="essai")
+        self.bouton_rond(44, 226, 348, 38, tr("Essai en cours...") if self.essai else tr("Essayer la radio"), self.essayer, "or", 14, cle="essai")
         texte, bon = self.message
-        self.texte(44, 292, texte or tr("L'essai vérifie que MAIN reçoit et que SUB émet, puis remet la radio comme avant. Il n'émet pas."),
+        self.texte(44, 304, texte or tr("L'essai vérifie que MAIN reçoit et que SUB émet, puis remet la radio comme avant. Il n'émet pas."),
                    12.5, T["discret"] if not texte else T["ok"] if bon else T["attente"], bool(texte), largeur=344)
         # --- la correction
         self.cadre(24, 356, 384, 96, T["carte"], T["bord"], 16)
@@ -5927,8 +5934,15 @@ class FenetreRadio(tk.Toplevel, DessinRadio):
         self.menu_ = m
         for v in valeurs:
             m.add_command(label=("✓  " if v == q[cle] else "     ") + ecrire(v),
-                          command=lambda x=v: (q.__setitem__(cle, x), self.garder()))
+                          command=lambda x=v: self.choisir(cle, x))
         m.tk_popup(self.winfo_pointerx(), self.winfo_pointery())
+
+    def choisir(self, cle, valeur):
+        q = self.config_["radio"]
+        if cle == "modele" and valeur != q["modele"]:
+            q["com"], q["vitesse"] = "", 0      # une autre radio, un autre port
+        q[cle] = valeur
+        self.garder()
 
     def menu_port(self):
         """Les ports de ce PC, sauf ceux des rotors."""
@@ -5961,7 +5975,7 @@ class FenetreRadio(tk.Toplevel, DessinRadio):
             try:
                 if ancien:                      # il rend d'abord le port
                     ancien.join(3)
-                r = radio.ouvrir(q["com"], q["vitesse"])
+                r = radio.ouvrir(q["com"], q["vitesse"], q["modele"])
                 etapes = radio.essayer(r)
             except radio.Refus as e:
                 etapes = [("sens", False, str(e))]
@@ -5980,7 +5994,8 @@ class FenetreRadio(tk.Toplevel, DessinRadio):
         note = self.appli.noter_radio
         if souci:
             bon, texte = False, tr("%s est occupé : ferme l'autre logiciel radio.") % port if "PermissionError" in souci or "Access" in souci \
-                else tr("Pas de réponse sur %s. Essaie l'autre port de la radio, et vérifie son adresse CI-V : A2.") % port
+                else tr("Pas de réponse sur %s. Vérifie le câble (RTS et CTS compris) et la vitesse, menu 56 de la radio.") % port \
+                if self.config_["radio"]["modele"] == "TS-2000" else tr("Pas de réponse sur %s. Essaie l'autre port de la radio, et vérifie son adresse CI-V : A2.") % port
             note(souci)
         elif etapes[0][0] == "emission":
             bon, texte = False, tr("En émission : relâche le micro")

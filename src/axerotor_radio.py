@@ -2,8 +2,8 @@
 """
 Correction Doppler : regle les frequences de la radio pendant un passage de satellite.
 
-Radio   : Icom IC-9700, directement par son protocole CI-V (sans Hamlib). En mode satellite, la bande
-  MAIN recoit et la bande SUB emet.
+Radio   : Icom IC-9700 (protocole CI-V) ou Kenwood TS-2000, directement (sans Hamlib). En mode satellite,
+  la bande MAIN recoit et la bande SUB emet, sur les deux.
 Calcul  : la vitesse d'approche vient de l'orbite (axerotor_satellites).
 Frequences : tables de l'AMSAT (octobre 2026), modifiables par l'OM.
 
@@ -46,7 +46,7 @@ class Refus(ValueError):
 
 # -------------------------------------------------------------- Calculs
 def bande(hz):
-    """Numero de la bande de l'IC-9700, ou None."""
+    """Numero de la bande, ou None."""
     return next((k for k, (a, b) in enumerate(BANDES) if a <= hz <= b), None)
 
 
@@ -92,16 +92,19 @@ def rond10(hz):
 
 
 # --------------------------------------------------------------- Liaison
-class LienCIV:
+class LienSerie:
     """Le port COM de la radio."""
 
-    def __init__(self, port, vitesse):
+    def __init__(self, port, vitesse, rts=False):
         if serial is None:
             raise OSError("pyserial absent")
         s = serial.Serial(timeout=0.05, write_timeout=1)
         s.port, s.baudrate = port, vitesse
-        # Le menu « USB SEND » de la radio peut faire emettre sur ces deux fils : les garder au repos.
-        s.dtr = s.rts = False
+        # Le menu « USB SEND » de l'IC-9700 peut faire emettre sur ces deux fils : les garder au repos.
+        # Le TS-2000, lui, ne repond que si RTS est actif.
+        s.dtr, s.rts = False, rts
+        if rts and vitesse == 4800:
+            s.stopbits = 2
         s.open()
         self.s = s
 
@@ -192,12 +195,73 @@ def decoder(octets):
     return int(octets[::-1].hex())
 
 
+class LienFictifTS:
+    """Un TS-2000 imaginaire. SUB reste sur 28 MHz si on l'y met : il ne sait pas emettre la en satellite."""
+
+    def __init__(self):
+        self.sortie, self.freq, self.mode = b"", [145000000, 435000000], ["4", "4"]
+        self.satellite, self.controle, self.emet, self.ton, self.ton_mis = False, 0, False, "08", False
+        self.recus = []
+
+    def envoyer(self, octets):
+        for c in octets.decode("ascii").split(";")[:-1]:
+            self.recus.append(c)
+            self.sortie += self.repondre(c).encode("ascii")
+
+    def repondre(self, c):
+        k = {"FA": 0, "FB": 1}.get(c[:2])
+        if k is not None:
+            if len(c) == 2:
+                return "%s%011d;" % (c, self.freq[k])
+            f = int(c[2:])
+            if self.satellite and bande(f) is not None and bande(f) == bande(self.freq[1 - k]):
+                return "?;"
+            self.freq[k] = f
+            return ""
+        if c == "ID":
+            return "ID019;"
+        if c == "IF":
+            return "IF" + "0" * 26 + "%d" % self.emet + "0" * 8 + ";"
+        if c == "SA":
+            return "SA%d01%d000;" % (self.satellite, self.controle)
+        if c[:2] == "SA" and len(c) == 9:
+            self.satellite, self.controle = c[2] == "1", int(c[5])
+            return ""
+        if c == "MD":
+            return "MD%s;" % self.mode[self.controle]
+        if c[:2] == "MD" and len(c) == 3:
+            self.mode[self.controle] = c[2]
+            return ""
+        if c[:2] == "TN" and len(c) == 4:
+            self.ton = c[2:]
+            return ""
+        if c in ("TO0", "TO1"):
+            self.ton_mis = c == "TO1"
+            return ""
+        return "" if c == "AI0" else "?;"
+
+    recevoir, fermer = LienFictif.recevoir, LienFictif.fermer
+
+
 class IC9700:
     """Une question, une reponse. OSError : pas de reponse. Refus : ordre refuse."""
     ATTENTE = 0.6
+    VITESSES = VITESSES
+    fictif = LienFictif
 
     def __init__(self, lien):
         self.lien, self.tampon = lien, b""
+
+    @staticmethod
+    def brancher(port, vitesse):
+        return LienSerie(port, vitesse)
+
+    def saluer(self, essais=1):
+        """Verifie que c'est bien cette radio. OSError sinon."""
+        try:
+            self.demander(b"\x1c\x00", essais)
+        except Refus:
+            pass
 
     def demander(self, commande, essais=2):
         """Donnees qui suivent la commande dans la reponse (vides pour un simple accord)."""
@@ -225,8 +289,18 @@ class IC9700:
     def choisir(self, sub):
         self.demander(b"\x07\xd2" + bytes((sub,)))
 
+    def lire(self, sub):
+        """(frequence, mode) d'une bande. Le mode se redonne tel quel a mettre_mode()."""
+        self.choisir(sub)
+        return self.frequence(), self.mode()
+
+    def mettre_mode(self, sub, mode):
+        if len(mode) == 2:
+            self.choisir(sub)
+            self.demander(b"\x06" + mode)
+
     def frequence(self):
-        """Celle de la bande choisie."""
+        """Celle de MAIN, la bande choisie d'habitude."""
         r = self.demander(b"\x03")
         try:
             return decoder(r) if len(r) == 5 else None
@@ -246,7 +320,8 @@ class IC9700:
         self.demander(b"\x16\x5a" + bytes((oui,)))
 
     def regler(self, sub, hz):
-        """Regle MAIN ou SUB, puis revient toujours a MAIN : le bouton de l'OM reste sur la reception."""
+        """Regle MAIN ou SUB, puis revient toujours a MAIN : le bouton de l'OM reste sur la reception.
+        -> la frequence reellement mise."""
         if bande(hz) is None:
             raise Refus("%d Hz" % hz)
         try:
@@ -255,16 +330,18 @@ class IC9700:
         finally:
             if sub:
                 self.choisir(0)
+        return hz
 
     def installer(self, recu, emis):
         """Les deux frequences. Echange MAIN et SUB si l'autre tient deja la bande voulue."""
         try:
-            self.regler(0, recu)
+            recu = self.regler(0, recu)
         except Refus:
             self.demander(b"\x07\xb0")
-            self.regler(0, recu)
-        if emis:
-            self.regler(1, emis)
+            recu = self.regler(0, recu)
+        return recu, self.regler(1, emis) if emis else 0
+
+    remettre = installer
 
     def modes(self, f):
         """Mode de chaque bande, et tonalite d'emission."""
@@ -282,22 +359,157 @@ class IC9700:
         finally:
             self.choisir(0)
 
+    def finir(self):
+        """Laisse MAIN au bouton de l'OM."""
+        self.choisir(0)
+
     def fermer(self):
         self.lien.fermer()
 
 
-def ouvrir(port, vitesse=0):
-    """Trouve la radio. vitesse 0 : les essayer toutes. OSError sinon."""
-    if port == FICTIVE:
-        return IC9700(LienFictif())
-    for v in (vitesse,) if vitesse else VITESSES:
-        radio = IC9700(LienCIV(port, v))
+# Tonalites du TS-2000, dans l'ordre de sa commande TN (0,1 Hz)
+TONS = (670, 719, 744, 770, 797, 825, 854, 885, 915, 948, 974, 1000, 1035, 1072, 1109, 1148, 1188, 1230, 1273,
+        1318, 1365, 1413, 1462, 1514, 1567, 1622, 1679, 1738, 1799, 1862, 1928, 2035, 2107, 2181, 2257, 2336, 2418, 2503)
+
+
+class TS2000:
+    """Kenwood TS-2000, par sa prise COM. FA : MAIN, FB : SUB. Memes fonctions que l'IC-9700.
+    Ses ordres ne donnent pas de reponse : on relit apres chaque reglage."""
+    ATTENTE = 0.6
+    VITESSES = (57600, 9600, 19200, 38400, 4800)        # menu 56
+    MODES = {"LSB": "1", "USB": "2", "FM": "4"}
+    ATTENDRE = 28000000             # SUB s'y met le temps que MAIN change de bande
+    fictif = LienFictifTS
+
+    def __init__(self, lien):
+        self.lien, self.tampon = lien, b""
+
+    @staticmethod
+    def brancher(port, vitesse):
+        return LienSerie(port, vitesse, True)
+
+    def saluer(self, essais=1):
+        if self.demander("ID", essais) != "019":
+            raise OSError("ce n'est pas un TS-2000")
+
+    def demander(self, question, essais=2, avant=""):
+        """avant : ordres envoyes juste avant la question. -> la reponse, sans les deux lettres."""
+        for _ in range(essais):
+            self.tampon = b""
+            self.lien.envoyer((avant + question + ";").encode("ascii"))
+            fin, refuse = time.monotonic() + self.ATTENTE, False
+            while time.monotonic() < fin:
+                self.tampon += self.lien.recevoir()
+                while b";" in self.tampon:
+                    mot, self.tampon = self.tampon.split(b";", 1)
+                    mot = mot.decode("ascii", "replace").strip()
+                    if mot == "?":
+                        refuse = True
+                    elif mot[:2] == question[:2]:
+                        if refuse:
+                            raise Refus(avant or question)
+                        return mot[2:]
+            if refuse:
+                raise Refus(avant or question)
+        raise OSError("pas de réponse")
+
+    def frequence(self, sub=0):
         try:
-            radio.demander(b"\x1c\x00", 1 if not vitesse else 2)
-            return radio
+            return int(self.demander("FB" if sub else "FA"))
         except Refus:
+            raise
+        except ValueError:                      # chiffres illisibles
+            return None
+
+    def lire(self, sub):
+        self.controler(sub)
+        try:
+            return self.frequence(sub), self.demander("MD")
+        finally:
+            self.controler(0)
+
+    def mettre_mode(self, sub, mode):
+        self.controler(sub)
+        try:
+            self.demander("MD", avant="MD%s;" % mode)
+        finally:
+            self.controler(0)
+
+    def emet(self):
+        return self.demander("IF")[26:27] == "1"
+
+    def satellite(self):
+        return self.demander("SA")[:1] == "1"
+
+    def mettre_satellite(self, oui):
+        self.demander("SA", avant="SA%d010000;" % oui)
+
+    def controler(self, sub):
+        """La bande que commandent les ordres de mode, en satellite."""
+        self.demander("SA", avant="SA101%d000;" % sub)
+
+    def regler(self, sub, hz):
+        if bande(hz) is None:
+            raise Refus("%d Hz" % hz)
+        return self.mettre(sub, hz)
+
+    def mettre(self, sub, hz):
+        nom = "FB" if sub else "FA"
+        lu = self.demander(nom, avant="%s%011d;" % (nom, hz))
+        if not lu.isdigit() or abs(int(lu) - hz) > 5000:       # arrondi au pas de la radio : accepte
+            raise Refus("%s %d Hz" % (nom, hz))
+        return int(lu)
+
+    def installer(self, recu, emis):
+        if emis and bande(self.frequence(1)) == bande(recu):
+            self.mettre(1, self.ATTENDRE)
+        recu = self.regler(0, recu)
+        return recu, self.regler(1, emis) if emis else 0
+
+    def remettre(self, recu, emis):
+        """Les frequences d'avant l'essai, meme en ondes courtes."""
+        self.mettre(1, self.ATTENDRE)
+        self.mettre(0, recu)
+        self.mettre(1, emis)
+
+    def modes(self, f):
+        e1, _, _, _, mode, inverse, ton = f
+        if not e1:                              # reception seule : le mode satellite n'est pas mis
+            self.demander("MD", avant="MD%s;" % self.MODES["FM" if mode == "FM" else "USB"])
+            return
+        self.mettre_mode(0, self.MODES["FM" if mode == "FM" else "USB"])
+        self.controler(1)
+        try:
+            self.demander("MD", avant="MD%s;" % self.MODES["FM" if mode == "FM" else "LSB" if inverse else "USB"])
+            avant = "TN%02d;TO1;" % (1 + min(range(len(TONS)), key=lambda k: abs(TONS[k] - ton))) if ton else "TO0;"
+            try:
+                self.demander("SA", avant=avant)
+            except Refus:                       # une tonalite refusee ne doit pas empecher d'ecouter
+                pass
+        finally:
+            self.controler(0)
+
+    def finir(self):
+        pass
+
+    def fermer(self):
+        self.lien.fermer()
+
+
+MODELES = {"IC-9700": IC9700, "TS-2000": TS2000}
+
+
+def ouvrir(port, vitesse=0, modele="IC-9700"):
+    """Trouve la radio. vitesse 0 : les essayer toutes. OSError sinon."""
+    genre = MODELES[modele]
+    if port == FICTIVE:
+        return genre(genre.fictif())
+    for v in (vitesse,) if vitesse else genre.VITESSES:
+        radio = genre(genre.brancher(port, v))
+        try:
+            radio.saluer(2 if vitesse else 1)
             return radio
-        except OSError:
+        except (OSError, Refus):
             radio.fermer()
         except BaseException:
             radio.fermer()
@@ -316,30 +528,22 @@ def essayer(radio):
         if not etait:
             radio.mettre_satellite(True)
         etapes.append(("satellite", radio.satellite(), ""))
-        avant = []
-        for sub in (0, 1):
-            radio.choisir(sub)
-            avant.append((radio.frequence(), radio.mode()))
+        avant = [radio.lire(sub) for sub in (0, 1)]
         try:
             for recu, emis in ((435640000, 145965000), (145865000, 435110000)):
                 radio.installer(recu, emis)
-                lus = []
-                for sub in (0, 1):
-                    radio.choisir(sub)
-                    lus.append(radio.frequence())
+                lus = [radio.lire(sub)[0] for sub in (0, 1)]
                 etapes.append(("sens", lus == [recu, emis], "MAIN %s, SUB %s" % tuple(map(ecrire_mhz, lus))))
         except Refus as e:
             etapes.append(("sens", False, str(e)))
         finally:
-            if None not in (avant[0][0], avant[1][0]):
-                radio.installer(avant[0][0], avant[1][0])
+            if avant[0][0] and avant[1][0]:
+                radio.remettre(avant[0][0], avant[1][0])
             for sub in (0, 1):
-                if len(avant[sub][1]) == 2:
-                    radio.choisir(sub)
-                    radio.demander(b"\x06" + avant[sub][1])
+                radio.mettre_mode(sub, avant[sub][1])
     finally:
         try:
-            radio.choisir(0)
+            radio.finir()
         finally:
             if not etait:
                 radio.mettre_satellite(False)
@@ -403,7 +607,7 @@ class Pilote(threading.Thread):
             if not deja:
                 radio.mettre_satellite(True)
         recu, emis = self.but()
-        radio.installer(recu, emis)
+        recu, emis = radio.installer(recu, emis)
         radio.modes(self.f)
         self.montrer(recu, emis)
         self.noter("actif")
@@ -425,11 +629,9 @@ class Pilote(threading.Thread):
             self.sol, self.mis_recu, self.tourne_a = lu / self.k, lu, t
         recu, emis = self.but()
         if abs(recu - self.mis_recu) >= self.seuil and t - self.tourne_a > 0.6:
-            radio.regler(0, recu)
-            self.mis_recu = recu
+            self.mis_recu = radio.regler(0, recu)
         if emis and abs(emis - self.mis_emis) >= self.seuil:
-            radio.regler(1, emis)
-            self.mis_emis = emis
+            self.mis_emis = radio.regler(1, emis)
         self.montrer(self.mis_recu, self.mis_emis)
         return True
 
@@ -446,9 +648,12 @@ class Pilote(threading.Thread):
                     attente = self.PAS if pret else 1
                 else:
                     suite = self.tour(radio)
+                    if suite:
+                        self.noter("actif")     # apres un refus passager
             except Refus as e:
-                self.noter("refus", str(e))
                 attente = 1
+                if not self.parle(radio, pret):     # l'OM parle : normal, on recommence
+                    self.noter("refus", str(e))
             except Exception as e:              # cable debranche, radio eteinte : reessayer
                 self.noter("panne", str(e))
                 if radio:
@@ -465,6 +670,13 @@ class Pilote(threading.Thread):
             except (OSError, ValueError):
                 pass
             self.lacher(radio)
+
+    @staticmethod
+    def parle(radio, pret):
+        try:
+            return bool(pret and radio and radio.emet())
+        except (OSError, ValueError):
+            return False
 
     @staticmethod
     def lacher(radio):
