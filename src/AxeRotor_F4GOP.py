@@ -6716,7 +6716,8 @@ def autotest(rapport):
         etat = telephoner()
         r = telephoner({"ordre": "tourner", "rotor": 0, "azimut": 200, "heure": etat.get("heure")})
         laisser(0.5)
-        dire("telephone : tourner (simulation) %s" % (r if not r.get("ok") else ""), p.cap_vise == 200)
+        dire("telephone : tourner (simulation) %s" % (r if not r.get("ok") else ""),
+             p.cap_vise == 200 or p.cap_vise is None and ecart_angle(p.az, 200) < 3)     # deja arrivee si elle etait tout pres
         r = telephoner({"ordre": "stop"})
         laisser(0.3)
         dire("telephone : STOP (simulation) %s" % (r if not r.get("ok") else ""), r.get("ok") and not p.moteur.tourne)
