@@ -87,6 +87,14 @@ AxeRotor écoute sur les mêmes ports UDP que PstRotator : 12000 et 12040 pour l
 
 AxeRotor tourne l'antenne mais ne corrige pas la fréquence de la radio (Doppler). Les satellites très hauts (plus de 225 minutes par tour) ne sont pas suivis.
 
+## Sur le téléphone
+
+1. **Réglages → Téléphone**, choisissez **Oui** : un QR code s'affiche. La première fois, Windows demande d'autoriser AxeRotor sur le réseau : acceptez.
+2. Scannez-le avec le téléphone, en Wi-Fi sur la même box que le PC (qui peut rester en Ethernet). Rien à installer.
+3. La page montre l'azimut en direct, **STOP**, 10° à gauche ou à droite et **Tourner**. AxeRotor doit rester ouvert sur le PC.
+
+Coupé par défaut, protégé par un code. Vérifiez que personne n'est sur le pylône avant de tourner ; l'arrêt du boîtier reste la vraie sécurité.
+
 ## Sécurité
 
 - Le STOP est envoyé au boîtier dès le clic, ou avec la touche Échap.
@@ -173,6 +181,10 @@ Type a **callsign** in the box: AxeRotor shows azimuth and distance, then turns 
 Click **Satellites**, choose one, then **TRACK**: the antenna moves into place 2 minutes before the satellite rises, follows it, then parks. **See all** lists the passes of the next 24 hours, your satellites (click to tick, right-click to remove) and the tracking options. Works with azimuth + elevation or azimuth-only rotators; tested in simulation only. Your PC clock and locator must be right. Orbits come from [CelesTrak](https://celestrak.org/) once a day. AxeRotor does not correct the radio frequency (Doppler).
 
 **Moon (EME):** click **Moon**, then **TRACK**. The antenna follows the Moon in 1° steps from rise to set. No Internet needed; tested in simulation only.
+
+### On your phone
+
+**Settings → Phone**, choose **Yes**, then scan the QR code: a page shows the live azimuth, **STOP**, 10° left or right and **Rotate**. Nothing to install. Accept the network permission Windows asks for the first time. The phone must be on the Wi-Fi of the same router as the PC (which can stay on Ethernet), and AxeRotor must stay open. Off by default, protected by a code. Check that nobody is on the tower before rotating; the controller's own stop remains the real safety.
 
 ### Safety
 
