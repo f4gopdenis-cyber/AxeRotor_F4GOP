@@ -1,5 +1,12 @@
 # Nouveautés
 
+## Prochaine version
+- **Suivi de la Lune** pour l'EME : bouton **Lune**, puis **SUIVRE**. L'antenne attend le lever, suit la Lune degré par degré jusqu'au coucher, puis va au parking. Le radar montre la Lune et sa phase ; la carte montre les pays qui la voient en même temps que vous.
+- Distance, perte due à la distance et lever suivant affichés. Pas besoin d'Internet.
+- Suivi essayé seulement en simulation : vos retours sont les bienvenus.
+
+*Moon tracking for EME: click Moon, then TRACK. The antenna waits for moonrise, follows the Moon in 1° steps until it sets, then parks. The map shows which countries see the Moon at the same time as you. Distance, loss due to distance and next rise are shown. No Internet needed. Tested in simulation only: reports are welcome.*
+
 ## Version 0.35
 - **Nouvelle vue du ciel en radar** pour les satellites : faisceau de l'antenne avec sa traînée, trajectoire en couleur, satellite dessiné. Heures du lever, du maximum et du coucher à droite, compte à rebours en grand. Elle prend les couleurs de votre style.
 - Rotor azimut + élévation : l'élévation de l'antenne a sa propre case. Azimut seul : l'élévation du satellite s'affiche pendant le passage, et plus d'élévation négative avant le lever.
