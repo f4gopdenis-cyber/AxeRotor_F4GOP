@@ -66,6 +66,7 @@ class Meteo(unittest.TestCase):
         self.assertIsNotNone(p.alerte(60, 0, T))
 
     def test_directions(self):
+        self.addCleanup(axe.choisir_langue, axe.LANGUE)
         axe.choisir_langue("fr")
         self.assertEqual([axe.direction_vent(d) for d in (0, 45, 90, 135, 180, 225, 270, 315, 359)],
                          ["N", "NE", "E", "SE", "S", "SO", "O", "NO", "N"])
@@ -128,6 +129,8 @@ class Alerte(unittest.TestCase):
         mock.patch.dict(os.environ).start()
         os.environ.pop("AXEROTOR_SANS_MAJ", None)
         self.addCleanup(mock.patch.stopall)
+        self.addCleanup(axe.choisir_langue, axe.LANGUE)     # un autre essai a pu la changer
+        axe.choisir_langue("fr")
         self.a = Appli()
 
     def test_eteinte(self):
