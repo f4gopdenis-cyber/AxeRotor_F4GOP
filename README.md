@@ -4,7 +4,7 @@
 
 **Programme Windows et Linux pour piloter un ou deux rotors d'antenne.** — [English below](#english)
 
-📘 **[Notice d'utilisation (PDF, 11 pages)](docs/AxeRotor_F4GOP_Notice.pdf)** · [Nouveautés](CHANGELOG.md)
+📘 **[Notice d'utilisation (PDF, 18 pages)](docs/AxeRotor_F4GOP_Notice.pdf)** · [Nouveautés](CHANGELOG.md)
 
 ![Fenêtre principale](docs/fenetre.png)
 
@@ -61,6 +61,8 @@ AxeRotor écoute sur les mêmes ports UDP que PstRotator : 12000 et 12040 pour l
 - Recherche d'un OM par son **indicatif** : position du pays sans compte, position de l'OM avec un compte HamQTH (gratuit) ou un abonnement XML QRZ.com. Les mots de passe restent sur votre PC (chiffrés sous Windows) et ne vont qu'à leur site.
 - Carte dessinée ou **photo satellite** de la Terre (clic droit → Fond), avec la ligne grise en temps réel, ou votre logo à la place.
 - **Poursuite de satellites** radioamateurs et de l'ISS : prochains passages, vue du ciel et suivi automatique, en azimut et élévation ou en azimut seul (essayé seulement en simulation).
+- **Correction Doppler** pendant un passage, avec 10 modèles Icom, Kenwood et Yaesu (pas encore essayé sur un vrai passage).
+- **Suivi de la Lune** pour l'EME, sans Internet (essayé seulement en simulation).
 - Deuxième antenne décalée sur le même mât.
 - Fenêtre réductible jusqu'à un bandeau avec toutes les commandes.
 - 14 styles (dont 8 néon), 7 aiguilles, 5 formes et 3 tailles de boutons, couleurs et polices au choix. Tout se règle par un clic droit dans la fenêtre.
@@ -82,12 +84,55 @@ AxeRotor écoute sur les mêmes ports UDP que PstRotator : 12000 et 12040 pour l
 
 ![Prochains passages](docs/passages.png)
 
-AxeRotor tourne l'antenne mais ne corrige pas la fréquence de la radio (Doppler). Les satellites très hauts (plus de 225 minutes par tour) ne sont pas suivis.
+**Lune (EME) :** cliquez sur **Lune**, puis **SUIVRE**. Même suivi que pour un satellite, degré par degré, du lever au coucher. La carte entoure les pays qui voient la Lune en même temps que vous.
+
+![Suivi de la Lune](docs/lune.png)
+
+Les satellites très hauts (plus de 225 minutes par tour) ne sont pas suivis.
+
+## Radio et Doppler
+
+![Radio et Doppler](docs/radio.png)
+
+| Radio | État |
+|---|---|
+| Icom IC-9700, en USB | Commandes essayées sur une vraie radio, pas encore sur un vrai passage |
+| Icom IC-9100 et IC-910H, Kenwood TS-2000 | Reçoivent pendant l'émission. Essayées seulement avec une radio fictive |
+| Icom IC-7000, IC-7100 et IC-7110, Yaesu FT-991A et FTX-1 | N'écoutent pas pendant l'émission. Essayées seulement avec une radio fictive |
+| Icom IC-905 | Réception seulement : son split reste dans une seule bande. Essayée seulement avec une radio fictive |
+
+1. Clic droit dans la fenêtre → **Radio et Doppler**. Choisissez la radio et son port, puis **Essayer la radio** : l'essai n'émet pas et remet la radio comme avant.
+2. Pendant un passage, cliquez sur **DOPPLER OFF** : il passe à **ON** et la radio se met en mode satellite, MAIN en réception, SUB en émission. Sans mode satellite, elle se met en split : VFO A en réception, VFO B en émission (MAIN et SUB sur le FTX-1).
+3. Tournez le bouton de réception : l'émission suit. **−** et **+** la décalent de 100 Hz.
+
+Adresses CI-V, celles d'usine : IC-9700 **A2**, IC-9100 **7C**, IC-910H **60**, IC-7110 **BA**, IC-7100 **88**, IC-7000 **70**, IC-905 **AC**. TS-2000 : câble complet, avec RTS et CTS ; vitesse au menu 56. Yaesu : choisissez le port **Enhanced**, jamais le port Standard, qui peut faire passer la radio en émission. IC-7000 et IC-7100 : le son peut se couper un court instant quand l'émission est réglée, toutes les 5 secondes au plus. Les fréquences viennent des listes de l'[AMSAT](https://www.amsat.org/linear-satellite-frequency-summary/) ; cliquez sur une ligne pour les changer.
+
+AxeRotor ne passe jamais la radio en émission. Vérifiez toujours la fréquence affichée par la radio avant d'émettre.
+
+## Sur le téléphone
+
+<img src="docs/telephone.png" width="260" alt="AxeRotor sur le téléphone">
+
+1. **Réglages → Téléphone**, choisissez **Oui** : un QR code s'affiche. La première fois, Windows demande d'autoriser AxeRotor sur le réseau : acceptez.
+2. Scannez-le avec le téléphone, en Wi-Fi sur la même box que le PC (qui peut rester en Ethernet). Rien à installer.
+3. La page montre l'azimut en direct, **STOP**, 10° à gauche ou à droite et **Tourner**. AxeRotor doit rester ouvert sur le PC.
+
+Coupé par défaut, protégé par un code. Essayé seulement en simulation. Vérifiez que personne n'est sur le pylône avant de tourner ; l'arrêt du boîtier reste la vraie sécurité.
+
+**Descente du mât** (essayé seulement en simulation) :
+
+1. Tournez l'antenne au bon endroit, attendez l'arrêt, puis touchez **Enregistrer cette position** et confirmez. Une position par rotor, séparée du parking.
+2. Ensuite, un appui sur **Descente du mât** y ramène l'antenne. Sur le PC : clic droit dans la fenêtre → **Descente du mât**.
+3. **Coupez le boîtier avant de toucher au mât.**
+
+![Descente du mât](docs/descente.jpg)
 
 ## Sécurité
 
 - Le STOP est envoyé au boîtier dès le clic, ou avec la touche Échap.
 - Arrêt automatique si l'antenne ne bouge plus pendant 8 secondes, ou si sa position est perdue pendant la rotation.
+- Alarme si l'antenne se bloque ou si la liaison tombe : bips et fenêtre rouge devant tout le reste.
+- Réglages gardés avec une copie de secours, et journal des 7 derniers jours. Pour repartir de zéro, effacez `axerotor_f4gop.json` **et** `axerotor_f4gop.secours.json`.
 - La poursuite d'un satellite s'arrête avec STOP, avec tout autre ordre et à la première alarme. Elle peut faire partir l'antenne toute seule à l'heure prévue.
 - **Surveillez toujours votre antenne** et gardez la main sur l'arrêt du boîtier. Ce programme est fourni sans garantie.
 
@@ -167,12 +212,39 @@ Type a **callsign** in the box: AxeRotor shows azimuth and distance, then turns 
 
 ### Satellites
 
-Click **Satellites**, choose one, then **TRACK**: the antenna moves into place 2 minutes before the satellite rises, follows it, then parks. **See all** lists the passes of the next 24 hours, your satellites (click to tick, right-click to remove) and the tracking options. Works with azimuth + elevation or azimuth-only rotators; tested in simulation only. Your PC clock and locator must be right. Orbits come from [CelesTrak](https://celestrak.org/) once a day. AxeRotor does not correct the radio frequency (Doppler).
+Click **Satellites**, choose one, then **TRACK**: the antenna moves into place 2 minutes before the satellite rises, follows it, then parks. **See all** lists the passes of the next 24 hours, your satellites (click to tick, right-click to remove) and the tracking options. Works with azimuth + elevation or azimuth-only rotators; tested in simulation only. Your PC clock and locator must be right. Orbits come from [CelesTrak](https://celestrak.org/) once a day.
+
+**Moon (EME):** click **Moon**, then **TRACK**. The antenna follows the Moon in 1° steps from rise to set. No Internet needed; tested in simulation only.
+
+### Radio and Doppler
+
+| Radio | Status |
+|---|---|
+| Icom IC-9700, USB | Commands tested on a real radio, not yet on a real pass |
+| Icom IC-9100 and IC-910H, Kenwood TS-2000 | Receive while transmitting. Tested with a simulated radio only |
+| Icom IC-7000, IC-7100 and IC-7110, Yaesu FT-991A and FTX-1 | Cannot listen while transmitting. Tested with a simulated radio only |
+| Icom IC-905 | Reception only: its split stays within one band. Tested with a simulated radio only |
+
+1. Right-click in the window → **Radio and Doppler**. Choose the radio and its port, then **Test the radio**: the test does not transmit and puts the radio back as it was.
+2. During a pass, click **DOPPLER OFF**: it turns **ON** and the radio goes into satellite mode, MAIN receiving, SUB transmitting. Radios without a satellite mode use split: VFO A receives, VFO B transmits (MAIN and SUB on the FTX-1).
+3. Turn the receive dial: the transmit frequency follows. **−** and **+** shift it by 100 Hz.
+
+Factory CI-V addresses: IC-9700 **A2**, IC-9100 **7C**, IC-910H **60**, IC-7110 **BA**, IC-7100 **88**, IC-7000 **70**, IC-905 **AC**. TS-2000: full cable, with RTS and CTS; speed in menu 56. Yaesu: choose the **Enhanced** port, never the Standard one, which can key the transmitter. IC-7000 and IC-7100: the audio may drop briefly when the transmit frequency is set, every 5 seconds at most. Frequencies come from the [AMSAT](https://www.amsat.org/linear-satellite-frequency-summary/) lists; click a line to change them.
+
+AxeRotor never keys the transmitter. Start with receive only, and always check the frequency on the radio before transmitting.
+
+### On your phone
+
+**Settings → Phone**, choose **Yes**, then scan the QR code: a page shows the live azimuth, **STOP**, 10° left or right and **Rotate**. Nothing to install. Accept the network permission Windows asks for the first time. The phone must be on the Wi-Fi of the same router as the PC (which can stay on Ethernet), and AxeRotor must stay open. Off by default, protected by a code. Tested in simulation only. Check that nobody is on the tower before rotating; the controller's own stop remains the real safety.
+
+**Lower the mast** (tested in simulation only): turn the antenna to the right place, wait until it stops, then tap **Save this position** and confirm. After that, one tap on **Lower the mast** brings the antenna back there; on the PC, right-click in the window → **Lower the mast**. One position per rotator, separate from parking. **Switch off the controller before touching the mast.**
 
 ### Safety
 
 - STOP is sent to the controller as soon as you click it, or with the Esc key.
 - Automatic stop if the antenna has not moved for 8 seconds, or if its position is lost while turning.
+- Alarm if the antenna gets stuck or the link is lost: beeps and a red window in front of everything.
+- Settings are kept with a backup copy, and the log for 7 days. To start afresh, delete both `axerotor_f4gop.json` **and** `axerotor_f4gop.secours.json`.
 - Satellite tracking ends with STOP, any other command, or the first alarm. It can start the antenna by itself at the planned time.
 - **Always watch your antenna** and stay within reach of the controller. This program comes without any warranty.
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AxeRotor F4GOP - pilotage de deux rotors - version 0.35
+AxeRotor F4GOP - pilotage de deux rotors - version 0.42
 
 Lancement :  py AxeRotor_F4GOP.py
 Les modules Pillow (dessin) et pyserial (port COM) s'installent au premier lancement.
@@ -24,6 +24,7 @@ Photos de la Terre (terre_jour.jpg, terre_villes.jpg) : NASA (domaine public), v
 import base64
 import datetime
 import functools
+import io
 import json
 import locale
 import math
@@ -33,12 +34,14 @@ import re
 import shutil
 import socket
 import random
+import secrets
 import struct
 import subprocess
 import sys
 import threading
 import time
 import tkinter as tk
+import traceback
 import webbrowser
 import zlib
 from collections import deque
@@ -46,9 +49,13 @@ from tkinter import font as tkfont
 from tkinter import colorchooser, filedialog, messagebox, ttk
 
 import axerotor_annuaire as annuaire
+import axerotor_lune as lune
 import axerotor_maj as maj
+import axerotor_radio as radio
 import axerotor_satellites as satellites
 import axerotor_son as son
+import axerotor_telephone as telephone
+import axerotor_veille as veille
 import axerotor_vent as vent
 from axerotor_langues import CARDINAUX, LANGUES, TRADUCTIONS
 
@@ -62,7 +69,7 @@ try:                                # dessin de la fenetre
 except ImportError:
     Image = None
 
-VERSION = "0.35"
+VERSION = "0.42"
 DOSSIER = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else sys.argv[0]))
 FICHIER_CONFIG = os.path.join(DOSSIER, "axerotor_f4gop.json")
 # Reglages des versions 0.1 a 0.16, quand le programme s'appelait Rotors F4GOP
@@ -112,27 +119,35 @@ ROTOR_DEFAUT = {
     "antenne": 1,       # antenne choisie : 1 ou 2
     "elevation": False, "el_min": 0, "el_max": 90,      # rotor azimut + elevation
     "el_parking": 0,    # None = le parking ne touche pas a l'elevation
+    "descente": None,   # azimut du rotor (0 a 359) pour descendre le mat, enregistre par l'OM
     "derniere": None,   # derniere position recue, reprise au lancement suivant
 }
 CONFIG_DEFAUT = {
-    "accueil": False, "chercher_maj": True,
+    "accueil": False, "chercher_maj": True, "alarme": True,     # alarme : le son
     "annuaires": {"HamQTH": ["", ""], "QRZ.com": ["", ""]},     # nom, mot de passe protege
     "langue": "", "indicatif": "", "fenetre": "", "locator": "IN98QR", "double_clic": False, "unite": "km", "dessus": False,
     "simulation": False, "reseau_local": False,
+    "telephone": False, "tel_code": "",                 # page web pour le telephone, et son code
     "ligne_grise": True, "aiguille": "Lumineuse", "couleur": "Or", "couleur2": "Bleu",
     "style": "Satellite", "boutons": "Relief 3D", "couleurs_boutons": {},
     "forme_boutons": "Arrondi", "taille_boutons": "Grand",
     "police_degres": "Fine", "couleur_degres": "", "degres_cadran": False, "marque": "Viseur",
     "fond": "Carte", "taille_logo": 100, "actif": 0,
-    "vue_satellites": False, "sat_choisi": 25544,       # numeros de catalogue
+    "vue_satellites": False, "sat_choisi": 25544,       # numeros de catalogue ; 0 : la Lune
+    "lune": True,
     "satellites": [[numero, nom, coche] for numero, nom, coche in satellites.CONNUS],
     "sat_mini": 10, "sat_avance": 2, "sat_fin": "Parking",
     "vent_alerte": False, "vent_seuil": 60, "vent_avance": 3, "vent_rappel": 1, "vent_bip": True,   # km/h, heures
+    # Doppler : port de la radio ("" = pas de radio), vitesse (0 = la trouver), ecart en Hz avant de corriger
+    "radio": {"modele": "IC-9700", "com": "", "vitesse": 0, "SSB": 50, "FM": 500},
+    "frequences": {}, "calages": {},                    # numero de catalogue (texte) : celles changees par l'OM, Hz
     "rotors": [dict(ROTOR_DEFAUT, nom="G-1000DXC"), dict(ROTOR_DEFAUT, nom="G-450")],
     "memoires": [["USA Est", 290], ["USA Ouest", 312], ["Caraïbes", 259], ["Brésil", 222],
                  ["Afr. du Sud", 154], ["Inde", 78], ["Japon", 31], ["Australie", 65],
                  ["", None], ["", None], ["", None], ["", None]],
 }
+CALAGE_MAXI = 5000                      # Hz
+PAS_RADIO = {"SSB": (20, 50, 100, 200), "FM": (200, 500, 1000, 2000)}
 SAT_MINI, SAT_AVANCE, SAT_FIN = (0, 5, 10, 15, 20, 30), (1, 2, 5, 10), ("Parking", "Rester")
 VENT_AVANCE, VENT_RAPPEL = (0, 1, 3, 6), (1, 2, 4, 12)
 DON = "https://www.paypal.com/paypalme/F4GOP"
@@ -1167,6 +1182,8 @@ def verifier_config(c):
                                or r["boitier"] == AUTO and r["protocole"] == PROSISTEL):
             raise ValueError(q + tr("pas d'élévation possible avec ce boîtier. Pour un G-5500 avec GS-232 ou ERC : "
                                     "choisis « Automatique »."))
+        if r["descente"] is not None:
+            entier(r["descente"], 0, 359, q + tr("Descente du mât"))
         if r["derniere"] is not None:
             entier(r["derniere"], 0, 719, q + tr("dernière position"))
         entier(r["ouverture"], 0, 180, q + "ouverture")
@@ -1210,8 +1227,23 @@ def verifier_config(c):
             isinstance(v, list) and len(v) == 3 and type(v[0]) is int and 0 < v[0] < 10 ** 9
             and isinstance(v[1], str) and v[1] and isinstance(v[2], bool) for v in c["satellites"]) \
             or type(c["sat_choisi"]) is not int or not isinstance(c["vue_satellites"], bool) \
+            or not isinstance(c["lune"], bool) \
             or c["sat_mini"] not in SAT_MINI or c["sat_avance"] not in SAT_AVANCE or c["sat_fin"] not in SAT_FIN:
         raise ValueError("Satellites.")
+    q = c["radio"]
+    if not isinstance(q, dict) or set(q) != {"modele", "com", "vitesse", "SSB", "FM"} or q["modele"] not in radio.MODELES or not isinstance(q["com"], str) \
+            or q["vitesse"] not in (0,) + radio.VITESSES or any(q[k] not in v for k, v in PAS_RADIO.items()) \
+            or not isinstance(c["frequences"], dict) or not isinstance(c["calages"], dict) \
+            or not all(k.isdigit() and type(v) is int and abs(v) <= CALAGE_MAXI for k, v in c["calages"].items()):
+        raise ValueError("Radio.")
+    for k, f in c["frequences"].items():
+        int(k)
+        radio.verifier(f)
+    if not isinstance(c["alarme"], bool):
+        raise ValueError(tr("Alarme sonore"))
+    if not isinstance(c["telephone"], bool) or not isinstance(c["tel_code"], str) \
+            or not re.fullmatch(r"([0-9]{6})?", c["tel_code"]) or c["telephone"] and not c["tel_code"]:
+        raise ValueError(tr("Téléphone"))
     if c["unite"] not in ("km", "miles"):
         raise ValueError(tr("Unité inconnue."))
 
@@ -2009,6 +2041,7 @@ class Rotor:
         self.az, self.texte_az, self.texte_info, self.couleur = None, "---°", "", DISCRET
         self.el = self.el_vise = None       # elevation, et celle demandee
         self.suivi = None                   # Poursuite d'un satellite
+        self.repos = (None, 0)              # derniere position, et depuis quand elle ne change plus
 
     def appliquer(self, reglages):
         self.reglages = reglages
@@ -2042,6 +2075,8 @@ class Rotor:
         else:
             az, texte, couleur = self.moteur.etat()
         self.az = None if az is None else (az + self.decalage()) % 360
+        if az is None or self.repos[0] is None or ecart_angle(az, self.repos[0]) >= 1:
+            self.repos = (az, time.monotonic())
         autre = self.reglages["decalage%d" % (3 - self.antenne)]
         self.az_autre = None if az is None or autre is None else (az + autre) % 360
         self.texte_az = "---°" if az is None else "%03d°" % (round(self.az) % 360)
@@ -2158,6 +2193,12 @@ class Rotor:
         """Ordre d'OpsLog, Log4OM, etc."""
         if self.moteur is None:
             return
+        if "pas" in ordre:              # bouton du telephone
+            self.pas(ordre["pas"])
+            return
+        if "descente" in ordre:         # bouton du telephone : y aller, ou garder la position actuelle
+            self.descendre() if ordre["descente"] is None else self.garder_descente(ordre["descente"])
+            return
         if "stop" in ordre:
             self.stop()
         if "park" in ordre:
@@ -2181,6 +2222,29 @@ class Rotor:
     def memoire(self, n):
         """Toujours l'azimut ecrit sur le bouton, meme si 'long' est choisi."""
         self.aller(self.appli.config_["memoires"][n][1])
+
+    def arretee(self):
+        """Vrai si l'antenne est a l'arret, meme quand on la tourne avec les boutons du boitier."""
+        return self.moteur is not None and self.az is not None and not self.moteur.tourne and not self.suivi \
+            and time.monotonic() - self.repos[1] > max(2, 2.5 * self.reglages["lecture"])
+
+    def cap_descente(self):
+        """Azimut de l'antenne choisie quand le mat est tourne pour la descente, ou None."""
+        d = self.reglages["descente"]
+        return None if d is None else (d + self.decalage()) % 360
+
+    def garder_descente(self, cap):
+        """L'OM valide la position actuelle. cap : l'azimut qu'il a vu et confirme."""
+        if not self.arretee() or ecart_angle(self.az, cap) > 2:
+            self.dire(tr("Position non enregistrée : l'antenne doit être arrêtée"), ROUGE)
+            return
+        self.reglages["descente"] = round(self.az - self.decalage()) % 360
+        self.appli.enregistrer()
+        self.dire(tr("Descente du mât : %d° enregistré") % self.cap_descente(), VERT)
+
+    def descendre(self):
+        if self.reglages["descente"] is not None:
+            self.aller(self.cap_descente())
 
     def parquer(self, suivi=False):
         el = self.reglages["el_parking"] if self.reglages["elevation"] else None
@@ -2213,6 +2277,9 @@ class Poursuite:
 
     def __init__(self, rotor, passage, nom, avance, fin):
         self.rotor, self.passage, self.nom, self.fin = rotor, passage, nom, fin
+        self.lune = passage.numero == lune.NUMERO
+        if self.lune:
+            self.PAS = 1                # elle avance lentement, et les antennes EME sont pointues
         self.debut = passage.lever - 60 * avance
         self.vise, self.t_pret, self.prochain, self.actif = None, None, 0, False
         r, dec = rotor.reglages, rotor.decalage()
@@ -2230,7 +2297,11 @@ class Poursuite:
                                      % (time.strftime("%H:%M:%S"), self.nom, texte))
 
     def texte(self):
-        if self.actif and time.time() >= self.passage.lever:
+        en_vue = self.actif and time.time() >= self.passage.lever
+        if self.lune:
+            return tr("Suit la Lune automatiquement") if en_vue else \
+                tr("Attend la Lune, lever à %s UTC") % heure_utc(self.passage.lever)
+        if en_vue:
             return tr("Suit %s automatiquement") % self.nom
         return tr("Attend %s, lever à %s UTC") % (self.nom, heure_utc(self.passage.lever))
 
@@ -2270,7 +2341,7 @@ class Poursuite:
         except ValueError:                      # orbite devenue impossible
             return False
         if cible_rotor(p.reglages, round(az) % 360, p.decalage(), 0) is None:
-            p.dire(tr("Satellite hors des limites du rotor"), ORANGE, 1)
+            p.dire(tr("Lune hors des limites du rotor") if self.lune else tr("Satellite hors des limites du rotor"), ORANGE, 1)
             return True
         # Pres du zenith, l'azimut change vite pour un tout petit ecart dans le ciel.
         if self.vise is None or ecart_angle(az, self.vise[0]) * abs(math.cos(math.radians(el or 0))) >= self.PAS \
@@ -2284,6 +2355,25 @@ def duree(secondes):
     """'6 min 24', '2 h 43' : pareil dans toutes les langues."""
     s = max(0, int(secondes))
     return "%d min %02d" % divmod(s, 60) if s < 3600 else "%d h %02d" % divmod(s // 60, 60)
+
+
+def en_dB(valeur):
+    return ("+%.1f dB" % valeur).replace(".", "." if LANGUE == "en" else ",")
+
+
+def dessiner_lune(d, x, y, r, heure, nord=True):
+    """La Lune et sa phase, vue de l'hemisphere nord ou sud."""
+    part, croit = lune.phase(heure)
+    clair, sombre = (246, 240, 214, 255), (74, 78, 100, 255)
+    boite = (x - r, y - r, x + r, y + r)
+    d.ellipse(boite, fill=sombre)
+    d.pieslice(boite, *((-90, 90) if croit == nord else (90, 270)), fill=clair)     # la moitie eclairee
+    k = abs(1 - 2 * part) * r
+    d.ellipse((x - k, y - r, x + k, y + r), fill=clair if part > 0.5 else sombre)
+    for a, b, c in ((-0.35, -0.3, 0.2), (0.3, 0.1, 0.26), (-0.15, 0.45, 0.16)):      # les mers
+        if part > 0.35:
+            d.ellipse((x + (a - c) * r, y + (b - c) * r, x + (a + c) * r, y + (b + c) * r), fill=(206, 199, 172, 255))
+    d.ellipse(boite, outline=(255, 255, 255, 255), width=max(1, round(r / 9)))
 
 
 def heure_utc(t):
@@ -3311,13 +3401,70 @@ class Dessin:
         t.tag_bind(marque, "<Leave>", lambda ev: t.config(cursor=""))
 
 
-class Appli(tk.Tk, Dessin):
+class DessinRadio(Dessin):
+    """Le bloc Radio, dans la fenetre principale et dans « Radio et Doppler ». maitre : l'Appli."""
+    vue_radio = None
+
+    def dessiner_radio(self, x, y):
+        """384 x 114, le cadre deja dessine."""
+        T, marche = self.T, self.maitre.pilote is not None
+        clair = "#%02x%02x%02x" % nuance(rvb(T["carte"]), -0.05 if sum(rvb(T["carte"])) > 600 else 0.09)
+        self.texte(x + 20, y + 19, "Radio", 14, T["texte"], True)
+        self.texte(x + 72, y + 19.5, "", 12, T["ok"], True, marque="radio_etat")
+        self.bouton_rond(x + 262, y + 6, 106, 26, "DOPPLER  ON" if marche else "DOPPLER  OFF", self.maitre.basculer_doppler,
+                         "or" if marche else "normal", 11.5, cle="doppler")
+        for k, (dx, titre) in enumerate(((14, tr("Réception")), (196, tr("Émission")))):
+            self.cadre(x + dx, y + 38, 174, 68, clair, None, 9)
+            titre = titre.upper()
+            self.texte(x + dx + 10, y + 49, titre, self.tenir(titre, 9.5, 110), T["discret"], True)
+            self.texte(x + dx + 164, y + 49, "", 9.5, T["texte"], True, "e", "radio_mode%d" % k)
+            self.texte(x + dx + 87, y + 71, "", 23, T["accent" if k else "grad"], True, "center", "radio_f%d" % k)
+            self.texte(x + dx + 10, y + 94, "", 10.5, T["texte"], True, marque="radio_d%d" % k)
+        for dx, signe, pas in ((328, "−", -100), (354, "+", 100)):
+            self.cadre(x + dx - 11, y + 84, 22, 19, T["champ"], T["champ_bord"], 5, "calage%s" % signe)
+            self.texte(x + dx, y + 93, signe, 14, T["accent"], True, "center", "calage%s" % signe)
+            self.au_clic("calage%s" % signe, lambda v=pas: self.maitre.caler(v))
+        self.vue_radio = None
+
+    def rafraichir_radio(self):
+        """Appele souvent : ne touche a l'ecran que si quelque chose a change."""
+        a, t, T = self.maitre, self.toile, self.T
+        if not t.find_withtag("radio_etat"):
+            return
+        p, numero = a.pilote, a.numero_radio()
+        f = a.frequences_de(numero)
+        vue = (numero, a.calage(numero), f, p and (p.etat, p.recu, p.emis, round(p.ecart_recu / 10), round(p.ecart_emis / 10)))
+        if vue == self.vue_radio:
+            return
+        self.vue_radio = vue
+        etat, couleur = a.etat_radio()
+        t.itemconfig("radio_etat", text=etat, fill=couleur, font=self.police(self.tenir(etat, 12, 184), True))
+        fm = bool(f) and f[4] == "FM"
+        modes = ("FM", "FM") if fm else ("USB", "LSB" if f and f[5] else "USB")
+        calage = " %+.1f" % (vue[1] / 1000) if vue[1] else ""
+        # Sans correction : les frequences au satellite, en gris
+        repos = (0, 0) if not f else ((f[2] + f[3]) // 2, radio.en_face(f, (f[2] + f[3]) / 2))
+        for k, (hz, ecart) in enumerate(((p.recu, p.ecart_recu), (p.emis, p.ecart_emis)) if p else ((None, 0), (None, 0))):
+            t.itemconfig("radio_mode%d" % k, text=modes[k] if repos[k] else "")
+            t.itemconfig("radio_f%d" % k, text=radio.ecrire_mhz(int(hz or repos[k]) or None),
+                         fill=T["accent" if k else "grad"] if hz else T["discret"])
+            v = "" if not repos[k] else "Doppler %+.2f" % (ecart / 1000) if hz else tr("au satellite")
+            v += calage if k and repos[k] else ""
+            large = 108 if k else 154
+            t.itemconfig("radio_d%d" % k, text=v + (" kHz" if hz else ""),
+                         font=self.police(self.tenir(v + (" kHz" if hz else ""), 10.5, large), True))
+
+
+class Appli(tk.Tk, DessinRadio):
+    derniere_erreur = ""
+
     def __init__(self):
         super().__init__()
         self.title("AxeRotor F4GOP %s" % VERSION)
         self.configure(bg=FOND)
         self.minsize(230, 250)
         choisir_langue("")
+        self.reprise = ""                       # pourquoi la copie de secours a servi
         self.config_ = self.charger()
         choisir_langue(self.config_["langue"])
         zoom = max(0.7, min(self.winfo_fpixels("1i") / 96, 0.92 * self.winfo_screenwidth() / LARGE.l,
@@ -3328,7 +3475,12 @@ class Appli(tk.Tk, Dessin):
         self.dx, self.simulation = None, self.config_["simulation"]
         self.ordres, self.etat_udp, self.ecoutes = queue.Queue(), [(None, None, None)] * 2, []
         self.journal, self.lignes = queue.Queue(), deque(maxlen=500)
-        self.fen_journal = self.fen_reglages = None
+        self.fichier_journal = veille.JournalFichier(os.path.join(os.path.dirname(FICHIER_CONFIG), "journaux"))
+        self.veilleurs, self.sonnerie = [veille.Veilleur(), veille.Veilleur()], son.Sonnerie()
+        self.fen_alarme = None
+        self.journal.put("%s  AxeRotor F4GOP %s" % (time.strftime("%H:%M:%S"), VERSION))
+        self.fen_journal = self.fen_reglages = self.fen_telephone = None
+        self.serveur_tel, self.panne_tel, self.etat_tel, self.carte_tel = None, "", None, (None, b"")
         self.attributes("-topmost", self.config_["dessus"])
         self.style_ttk()
         self.long, self.texte_dx, self.udp_bloque = False, "", False
@@ -3338,8 +3490,10 @@ class Appli(tk.Tk, Dessin):
         self.cadran, self.ecran_el = None, None      # cadran d'elevation, si le rotor en a une
         self.orbites, self.t_orbites = satellites.relire(FICHIER_ORBITES)
         self.cherche_orbites, self.t_essai, self.panne_orbites = False, 0, False
+        self.dernier_satellite = self.config_["sat_choisi"] or satellites.CONNUS[0][0]
         self.passages, self.cle_passages, self.calcule = [], None, False      # calcules dans un fil a part
         self.fen_satellites, self.decor_ciel, self.vue_ciel, self.t_satellites = None, None, None, 0
+        self.pilote, self.fen_radio, self.lignes_radio = None, None, queue.Queue()      # correction Doppler
         self.fiches, self.info_dx, self.cherche_om, self.t_om = {}, "", "", None
         self.version_logo, self.digital, self.titre_colore = 0, None, False
         self.bind_class("Toplevel", "<Map>", lambda ev: colorer_titre(ev.widget, ev.widget["bg"], TEXTE), add="+")
@@ -3372,6 +3526,7 @@ class Appli(tk.Tk, Dessin):
         self.protocol("WM_DELETE_WINDOW", self.quitter)
         self.demarrer_mode()
         self.demarrer_udp()
+        self.demarrer_telephone()
         self.boucle()
         if not self.config_["accueil"]:
             self.after(300, self.bienvenue)
@@ -3383,6 +3538,10 @@ class Appli(tk.Tk, Dessin):
                                tr("La mise à jour n'a pas réussi, la version %s est gardée") % VERSION,
                                (("♥  " + tr("Faire un don"), self.faire_un_don, "#b8325a"),) if fait == "ok" else (),
                                duree=12)
+        if self.reprise:
+            texte = tr("Réglages abîmés : la copie de secours a été reprise")
+            self.journal.put("%s  %s (%s)" % (time.strftime("%H:%M:%S"), fr(texte), self.reprise))
+            self.montrer_barre(texte, ((tr("Fermer"), self.fermer_barre, BOUTON),))
         if not os.environ.get("AXEROTOR_SANS_MAJ"):
             self.after(5000, self.veiller_maj)
 
@@ -3664,20 +3823,31 @@ class Appli(tk.Tk, Dessin):
         self.bouton(f, tr("Fermer"), f.destroy).pack(anchor="e", pady=(10, 0))
 
     def menu(self, ev):
-        """Clic droit : tout reste accessible meme quand la fenetre est petite."""
+        """Clic droit : les reglages et les fenetres. Les directions et Park n'y sont que dans
+        la toute petite fenetre, qui n'a pas leurs boutons."""
         t = self.toile
         if "bouton" in t.gettags("current"):
             return
         m = self.menu_ = self.nouveau_menu()
-        for n, (nom, az) in enumerate(self.config_["memoires"]):
-            if nom:
-                m.add_command(label="%s   %d°" % (tr(nom), az),
-                              command=lambda k=n: self.rotors[self.actif].memoire(k))
-        m.add_command(label=tr("Park"), command=lambda: self.rotors[self.actif].parquer())
-        m.add_separator()
-        m.add_command(label=("✓  " if self.config_["vue_satellites"] else "     ") + tr("Vue du ciel (satellites)"),
+        sans_boutons, descente = not (self.plan.a or self.plan.compact), self.rotors[self.actif].cap_descente()
+        if sans_boutons:
+            for n, (nom, az) in enumerate(self.config_["memoires"]):
+                if nom:
+                    m.add_command(label="%s   %d°" % (tr(nom), az),
+                                  command=lambda k=n: self.rotors[self.actif].memoire(k))
+            m.add_command(label=tr("Park"), command=lambda: self.rotors[self.actif].parquer())
+        if descente is not None:                # n'a pas de bouton dans la fenetre
+            m.add_command(label="%s   %d°" % (tr("Descente du mât"), descente),
+                          command=lambda: self.rotors[self.actif].descendre())
+        if sans_boutons or descente is not None:
+            m.add_separator()
+        m.add_command(label=("✓  " if self.config_["vue_satellites"] and self.config_["sat_choisi"] != lune.NUMERO
+                             else "     ") + tr("Vue du ciel (satellites)"),
                       command=self.basculer_satellites)
+        m.add_command(label=("✓  " if self.config_["vue_satellites"] and self.config_["sat_choisi"] == lune.NUMERO
+                             else "     ") + tr("Lune (EME)"), command=self.basculer_lune)
         m.add_command(label="     " + tr("Satellites et passages..."), command=self.ouvrir_satellites)
+        m.add_command(label="     " + tr("Radio et Doppler") + "...", command=self.ouvrir_radio)
         m.add_separator()
         if len(self.visibles) > 1:
             for i in self.visibles:
@@ -3731,6 +3901,7 @@ class Appli(tk.Tk, Dessin):
                              command=lambda k=code: self.choisir_la_langue(k))
         m.add_cascade(label=tr("Langue") + ("" if LANGUE == "en" else " / Language"), menu=sous)
         m.add_command(label=tr("Réglages"), command=self.ouvrir_reglages)
+        m.add_command(label=tr("Téléphone"), command=self.ouvrir_telephone)
         m.add_command(label=tr("Journal"), command=self.ouvrir_journal)
         m.add_command(label=tr("Rechercher une mise à jour"), command=lambda: self.chercher_maj(True))
         m.add_command(label="♥  " + tr("Faire un don"), command=self.faire_un_don)
@@ -4040,16 +4211,24 @@ class Appli(tk.Tk, Dessin):
             for k, i in enumerate(self.visibles):
                 self.bouton_rond(250 + k * (large + 8), 18, large, 38, "", lambda n=i: self.choisir(n),
                                  "choisi" if i == self.actif else "normal", 13, marque="onglet%d" % i)
-        choix = "choisi" if self.config_["vue_satellites"] else "normal"
+        vue, sur_lune = self.config_["vue_satellites"], self.config_["sat_choisi"] == lune.NUMERO
+        choix = "choisi" if vue and not sur_lune else "normal"
+        choix_lune = "choisi" if vue and sur_lune else "normal"
         x = 258 + len(self.visibles) * (large + 8) if len(self.visibles) > 1 else 250
         if self.plan.nom == "large":
-            self.bouton_rond(x, 18, 130, 38, tr("Satellites"), self.basculer_satellites, choix)
+            # Fenetre sans deuxieme ecran : moins de place, surtout avec deux rotors
+            l_sat, l_lune = (130, 86) if self.plan.el or len(self.visibles) < 2 else (92, 60)
+            self.bouton_rond(x, 18, l_sat, 38, tr("Satellites"), self.basculer_satellites, choix)
+            self.bouton_rond(x + l_sat + 8, 18, l_lune, 38, tr("Lune"), self.basculer_lune, choix_lune)
+            x += l_sat + l_lune + 16
         else:
+            self.bouton_rond(516, 66, 88, 32, tr("Lune"), self.basculer_lune, choix_lune, 12)
             self.bouton_rond(612, 66, 120, 32, tr("Satellites"), self.basculer_satellites, choix, 12)
         if self.udp_bloque:
             long_ = self.plan.nom == "large" and (self.plan.el or len(self.visibles) < 2)
-            x, y = (x + 138, 18) if self.plan.nom == "large" else (28, 66)
-            self.bouton_rond(x, y, 226 if long_ else 150, 38,
+            x, y = (x, 18) if self.plan.nom == "large" else (28, 66)
+            large = 150 if self.plan.nom != "large" else 226 if self.plan.el else 180 if long_ else 118
+            self.bouton_rond(x, y, large, 38,
                              tr("Ferme PstRotator, puis clique ici") if long_
                              else tr("Ferme PstRotator"), self.demarrer_udp, "attention", 12)
 
@@ -4406,6 +4585,9 @@ class Appli(tk.Tk, Dessin):
         choisir_langue(code)
         self.enregistrer()
         self.dessiner()
+        if self.fen_telephone and self.fen_telephone.winfo_exists():
+            self.fen_telephone.destroy()
+            self.ouvrir_telephone()
 
     def habiller(self):
         """Donne aux autres fenetres les couleurs du style neon, ou celles d'origine."""
@@ -4435,8 +4617,11 @@ class Appli(tk.Tk, Dessin):
     # --- configuration
     def charger(self):
         cfg = json.loads(json.dumps(CONFIG_DEFAUT))
+        secours = veille.fichier_secours(FICHIER_CONFIG)
         try:
             source = FICHIER_CONFIG
+            if self.reprise or not os.path.exists(source) and os.path.exists(secours):
+                source, self.reprise = secours, self.reprise or "axerotor_f4gop.json absent"
             if not os.path.exists(source):
                 source = next((a for a in ANCIENS if os.path.exists(a)), source)
                 logo = os.path.join(os.path.dirname(source), "logo_perso.png")
@@ -4446,14 +4631,15 @@ class Appli(tk.Tk, Dessin):
                 lu = json.load(f)
             # Les reglages absents (fichier de la 0.1) gardent leur valeur d'origine.
             cfg["accueil"] = lu.get("accueil", True)        # deja utilise : pas de bienvenue
-            for cle in ("chercher_maj", "annuaires", "langue", "indicatif", "fenetre", "locator", "double_clic", "unite", "dessus", "simulation", "reseau_local",
+            for cle in ("chercher_maj", "annuaires", "langue", "indicatif", "fenetre", "locator", "double_clic", "unite", "dessus", "simulation", "reseau_local", "alarme", "telephone", "tel_code",
                         "ligne_grise", "aiguille", "couleur", "couleur2",
                         "fond", "taille_logo", "actif", "style", "boutons", "couleurs_boutons", "forme_boutons", "taille_boutons",
                         "police_degres", "couleur_degres", "degres_cadran", "marque",
-                        "vue_satellites", "sat_choisi", "satellites", "sat_mini", "sat_avance", "sat_fin",
-                        "vent_alerte", "vent_seuil", "vent_avance", "vent_rappel", "vent_bip",
-                        "memoires"):
+                        "vue_satellites", "sat_choisi", "lune", "satellites", "sat_mini", "sat_avance", "sat_fin",
+                        "radio", "frequences", "calages",
+                        "vent_alerte", "vent_seuil", "vent_avance", "vent_rappel", "vent_bip", "memoires"):
                 cfg[cle] = lu.get(cle, cfg[cle])
+            cfg["radio"] = dict(CONFIG_DEFAUT["radio"], **cfg["radio"])
             for a, b in zip(cfg["rotors"], lu["rotors"]):
                 a.update({k: b[k] for k in a if k in b})
             verifier_config(cfg)
@@ -4461,16 +4647,20 @@ class Appli(tk.Tk, Dessin):
         except FileNotFoundError:
             pass
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+            if not isinstance(e, OSError):
+                veille.mettre_de_cote(source)
+            if source == FICHIER_CONFIG and os.path.exists(secours):
+                self.reprise = str(e) or type(e).__name__
+                return self.charger()
+            self.reprise = ""
             messagebox.showwarning(tr("Réglages"), tr("Le fichier de réglages n'est pas valable :\n%s\n\n"
                                    "Le programme démarre avec les réglages d'origine.") % e)
         return json.loads(json.dumps(CONFIG_DEFAUT))
 
     def enregistrer(self, parent=None):
         try:
-            with open(FICHIER_CONFIG, "w", encoding="utf-8") as fic:
-                json.dump(self.config_, fic, ensure_ascii=False, indent=2)
-            if os.name != "nt" and any(v[1] for v in self.config_["annuaires"].values()):
-                os.chmod(FICHIER_CONFIG, 0o600)
+            veille.enregistrer(FICHIER_CONFIG, json.dumps(self.config_, ensure_ascii=False, indent=2),
+                               any(v[1] for v in self.config_["annuaires"].values()))
         except OSError as e:
             messagebox.showwarning(tr("Réglages"), tr("Réglages non enregistrés :\n%s") % e,
                                    parent=parent or self)
@@ -4532,6 +4722,158 @@ class Appli(tk.Tk, Dessin):
     def stop_tout(self):
         for p in self.rotors:
             p.stop()
+
+    # --- telephone (axerotor_telephone.py)
+    def demarrer_telephone(self):
+        """Ouvre ou ferme la page du telephone, selon les reglages."""
+        if self.serveur_tel:
+            self.serveur_tel.fermer()
+        self.serveur_tel, self.panne_tel = None, ""
+        if not self.config_["telephone"]:
+            return
+        self.photographier_etat()
+        try:
+            self.serveur_tel = telephone.Serveur(PourTelephone(self), self.config_["tel_code"])
+        except OSError as e:
+            self.panne_tel = str(e)
+            self.noter_telephone(tr("page impossible à ouvrir : %s") % e)
+
+    def noter_telephone(self, texte):
+        self.journal.put(Texte.de("%s  %-10s %s", "%s  %-10s %s") % (time.strftime("%H:%M:%S"), tr("Téléphone"), texte))
+
+    def photographier_etat(self):
+        """Ce que le telephone montrera. Fait ici, car il lit depuis un autre fil."""
+        couleurs = {VERT: self.T["ok"], ROUGE: self.T["alerte"], ORANGE: self.T["attente"]}
+        self.etat_tel = time.monotonic(), {
+            "actif": self.actif,
+            "simulation": tr("SIMULATION : aucune antenne ne bouge") if self.simulation else "",
+            "rotors": [{"n": i, "nom": (p.reglages["nom"] or tr("Rotor %d") % (i + 1))
+                         + ("" if p.reglages["decalage2"] is None else " · %d" % p.antenne), "texte_az": p.texte_az,
+                        "az": None if p.az is None else round(p.az, 1), "cible": p.cap_vise,
+                        "el": None if p.el is None else round(p.el), "info": p.texte_info,
+                        "descente": p.cap_descente(), "arretee": p.arretee(),
+                        "couleur": couleurs.get(p.couleur, self.T["discret"])}
+                       for i, p in enumerate(self.rotors) if i in self.visibles]}
+
+    def ouvrir_telephone(self):
+        """Fenetre du QR code."""
+        if self.fen_telephone and self.fen_telephone.winfo_exists():
+            self.fen_telephone.lift()
+            return
+        f = self.fen_telephone = tk.Toplevel(self, bg=PANNEAU, padx=20, pady=16)
+        f.title(tr("Téléphone"))
+        f.transient(self)
+        f.attributes("-topmost", self.config_["dessus"])
+        f.resizable(False, False)
+        taille = min(self.winfo_fpixels("1i") / 96, 1.6)
+        large = round(400 * taille)
+
+        def ligne(parent, texte="", taille_=10, couleur=TEXTE, gras=False, **options):
+            return tk.Label(parent, text=texte, bg=parent["bg"], fg=couleur,
+                            font=(POLICE_TEXTE, taille_, "bold" if gras else "normal"), **options)
+
+        haut = tk.Frame(f, bg=PANNEAU)
+        haut.pack(fill="x")
+        ligne(haut, tr("Azimut, STOP et Tourner sur le téléphone")).pack(side="left", padx=(0, 16))
+        f.choix = Choix(haut, values=("Non", "Oui"), state="readonly", width=6, justify="center", font=(POLICE_TEXTE, 10))
+        f.choix.set("Oui" if self.config_["telephone"] else "Non")
+        f.choix.pack(side="right")
+        f.corps = None
+
+        def remplir():
+            if f.corps:
+                f.corps.destroy()
+            c = f.corps = tk.Frame(f, bg=PANNEAU)
+            c.pack(fill="x", pady=(14, 0))
+            f.compte, f.adresse = None, ""
+            if not self.config_["telephone"]:
+                ligne(c, tr("Choisis « Oui » pour afficher le QR code."), couleur=DISCRET, wraplength=large).pack(anchor="w")
+                return
+            adresses = telephone.adresses()
+            if not self.serveur_tel or not adresses:
+                ligne(c, tr("page impossible à ouvrir : %s") % (self.panne_tel or tr("pas de réseau")), couleur="#ff7a7a",
+                      wraplength=large, justify="left").pack(anchor="w")
+                return
+            f.image = tk.Label(c, bg=PANNEAU, bd=0)
+            f.image.pack()
+            ligne(c, tr("Scanne ce code avec ton téléphone"), 13, gras=True, wraplength=large).pack(pady=(10, 2))
+            ligne(c, tr("Téléphone en Wi-Fi sur la même box que ce PC.\nLe PC peut rester en Ethernet."),
+                  couleur=DISCRET, wraplength=large).pack()
+            boite = tk.Frame(c, bg=CHAMP, padx=14, pady=8, highlightthickness=1, highlightbackground=GRILLE)
+            boite.pack(fill="x", pady=(12, 10))
+            boite.columnconfigure(0, weight=1)
+            code = self.config_["tel_code"]
+            ligne(boite, tr("Ou tape cette adresse"), 9, DISCRET).grid(row=0, column=0, sticky="w")
+            ligne(boite, tr("Code"), 9, DISCRET).grid(row=0, column=1, sticky="w")
+            ligne(boite, code[:3] + " " + code[3:], 14, AIGUILLE, True).grid(row=1, column=1, sticky="w")
+
+            def montrer(adresse):
+                f.adresse = "http://%s:%d/#%s" % (adresse, self.serveur_tel.port, code)
+                qr = telephone.qr_code(f.adresse)
+                n, pas = len(qr) + 8, max(4, round(260 * taille / (len(qr) + 8)))       # 4 cases de marge
+                im = Image.new("L", (n, n), 255)
+                im.putdata([0 if 4 <= l < n - 4 and 4 <= k < n - 4 and qr[l - 4][k - 4] else 255
+                            for l in range(n) for k in range(n)])
+                f.photo = ImageTk.PhotoImage(im.resize((n * pas, n * pas), Image.NEAREST), master=f)
+                f.image["image"] = f.photo
+
+            if len(adresses) > 1:       # plusieurs cartes reseau : laisser choisir
+                a = ttk.Combobox(boite, values=["%s:%d" % (v, self.serveur_tel.port) for v in adresses],
+                                 state="readonly", width=20, font=(POLICE_TEXTE, 11))
+                a.current(0)
+                a.bind("<<ComboboxSelected>>", lambda ev: montrer(adresses[a.current()]))
+                a.grid(row=1, column=0, sticky="w")
+                ligne(c, tr("Si la page ne s'ouvre pas, essaie l'autre adresse."), 9, DISCRET, wraplength=large).pack(anchor="w")
+            else:
+                ligne(boite, "%s:%d" % (adresses[0], self.serveur_tel.port), 14, gras=True).grid(row=1, column=0, sticky="w")
+            montrer(adresses[0])
+            f.compte = ligne(c, "", 11, VERT)
+            f.compte.pack(anchor="w")
+            if os.name == "nt":
+                ligne(c, tr("La première fois, Windows demande une autorisation : clique sur « Autoriser l'accès »."), 9,
+                      ORANGE, wraplength=large, justify="left").pack(anchor="w", pady=(6, 0))
+            ligne(c, tr("Avant de tourner, vérifie que personne n'est sur le pylône. "
+                        "Pour une urgence, l'arrêt du boîtier reste le plus sûr."), 9,
+                  ORANGE, wraplength=large, justify="left").pack(anchor="w", pady=(6, 0))
+            compter()
+
+        def compter():
+            """Une fois par seconde, tant que cette partie de la fenetre existe."""
+            if f.compte is None or not f.compte.winfo_exists():
+                return
+            n = self.serveur_tel.telephones() if self.serveur_tel else 0
+            f.compte["text"] = "● " + (tr("Téléphones connectés : %d") % n if n else tr("Aucun téléphone connecté"))
+            f.compte["fg"] = VERT if n else DISCRET
+            f.minuterie = f.after(1000, compter)
+
+        def relancer():
+            if getattr(f, "minuterie", None):
+                f.after_cancel(f.minuterie)
+                f.minuterie = None
+            self.enregistrer(f)
+            self.demarrer_telephone()
+            remplir()
+
+        def changer(ev=None):
+            oui = f.choix.get() == "Oui"
+            if oui != self.config_["telephone"]:
+                if oui and not self.config_["tel_code"]:
+                    self.config_["tel_code"] = "%06d" % secrets.randbelow(10 ** 6)
+                self.config_["telephone"] = oui
+                relancer()
+
+        def nouveau_code():
+            """Les telephones deja connectes devront scanner a nouveau."""
+            self.config_["tel_code"] = "%06d" % secrets.randbelow(10 ** 6)
+            relancer()
+
+        f.changer, f.nouveau_code = changer, nouveau_code
+        f.choix.bind("<<ComboboxSelected>>", changer)
+        bas = tk.Frame(f, bg=PANNEAU)
+        bas.pack(side="bottom", fill="x", pady=(16, 0))
+        self.bouton(bas, "Changer le code", nouveau_code).pack(side="left")
+        self.bouton(bas, "Fermer", f.destroy).pack(side="right")
+        remplir()
 
     # --- correspondant
     def calculer_dx(self):
@@ -4636,13 +4978,39 @@ class Appli(tk.Tk, Dessin):
         return self.config_["vue_satellites"] or self.rotors[self.actif].reglages["elevation"]
 
     def basculer_satellites(self):
+        self.basculer_ciel(self.config_["sat_choisi"] or self.dernier_satellite)
+
+    def basculer_lune(self):
+        self.basculer_ciel(lune.NUMERO)
+
+    def basculer_ciel(self, numero):
+        """Montre la vue du ciel sur la Lune ou un satellite, ou la ferme si elle y est deja."""
+        if self.config_["vue_satellites"] and numero != self.config_["sat_choisi"]:
+            if self.rotors[self.actif].suivi:
+                self.rotors[self.actif].dire(tr("Arrête d'abord le suivi en cours"))
+            else:
+                self.choisir_satellite(numero)
+            return
         self.config_["vue_satellites"] = not self.config_["vue_satellites"]
+        if self.config_["vue_satellites"] and not self.rotors[self.actif].suivi:
+            self.choisir_satellite(numero)
         self.enregistrer()
         self.faire_place()
         self.redimensionner()
 
+    def liste_satellites(self):
+        """La Lune, puis les satellites de l'OM : [[numero, nom, coche]]."""
+        return [[lune.NUMERO, tr("Lune"), self.config_["lune"]]] + self.config_["satellites"]
+
+    def orbite(self, numero):
+        """L'orbite a utiliser, ou None si elle manque ou si elle est trop vieille."""
+        if numero == lune.NUMERO:
+            return lune.Lune()
+        o = self.orbites.get(numero)
+        return o if o and abs(time.time() - o.epoque) <= satellites.PERIMEES else None
+
     def nom_satellite(self, numero):
-        return next((nom for n, nom, _ in self.config_["satellites"] if n == numero), str(numero))
+        return next((nom for n, nom, _ in self.liste_satellites() if n == numero), str(numero))
 
     def passage_montre(self):
         """Celui que suit le rotor affiche, sinon le prochain du satellite choisi, ou None."""
@@ -4662,7 +5030,7 @@ class Appli(tk.Tk, Dessin):
                 and (not self.t_essai or time.monotonic() - self.t_essai > 2 * 3600) \
                 and not os.environ.get("AXEROTOR_SANS_MAJ"):
             self.chercher_orbites([v[0] for v in self.config_["satellites"]])
-        choisis = tuple(n for n, _, coche in self.config_["satellites"] if coche)
+        choisis = tuple(n for n, _, coche in self.liste_satellites() if coche)
         cle = choisis, self.centre, self.config_["sat_mini"], self.t_orbites, time.time() // 600
         if cle != self.cle_passages and not self.calcule:
             self.calcule = True
@@ -4674,6 +5042,8 @@ class Appli(tk.Tk, Dessin):
                 for o in orbites:
                     if abs(debut - o.epoque) < satellites.PERIMEES:
                         trouves += satellites.passages(o, station, debut, 24, cle[2])
+                if lune.NUMERO in choisis:
+                    trouves += lune.passages(station, debut)
                 trouves.sort(key=lambda p: p.lever)
                 return lambda: self.passages_calcules(cle, trouves)
             self.en_arriere_plan(travail)
@@ -4746,9 +5116,15 @@ class Appli(tk.Tk, Dessin):
             p.dire(tr("Pas de passage de %s dans les 24 heures") % self.nom_satellite(self.config_["sat_choisi"]))
 
     def choisir_satellite(self, numero):
+        if self.pilote and self.pilote.passage.numero != numero:
+            self.arreter_doppler()
         if numero != self.config_["sat_choisi"]:
+            avant = self.config_["sat_choisi"]
+            self.dernier_satellite = numero or avant
             self.config_["sat_choisi"], self.vue_ciel = numero, None
             self.enregistrer()
+            if lune.NUMERO in (avant, numero):  # le bouton allume change
+                self.redimensionner()
 
     def menu_satellites(self):
         """Choix du satellite montre. Un suivi en cours continue : il faut l'arreter pour changer."""
@@ -4756,12 +5132,13 @@ class Appli(tk.Tk, Dessin):
             self.rotors[self.actif].dire(tr("Arrête d'abord le suivi en cours"))
             return
         m = self.menu_ = self.nouveau_menu()
-        for numero, nom, coche in self.config_["satellites"]:
+        for numero, nom, coche in self.liste_satellites():
             if coche:
                 m.add_command(label=("✓  " if numero == self.config_["sat_choisi"] else "     ") + nom,
                               command=lambda n=numero: self.choisir_satellite(n))
         m.add_separator()
         m.add_command(label="     " + tr("Satellites et passages..."), command=self.ouvrir_satellites)
+        m.add_command(label="     " + tr("Radio et Doppler") + "...", command=self.ouvrir_radio)
         m.tk_popup(self.winfo_pointerx(), self.winfo_pointery())
 
     def ouvrir_satellites(self):
@@ -4796,18 +5173,24 @@ class Appli(tk.Tk, Dessin):
         self.place_case = bl - 8, petit
         if grand:
             self.texte(x + 20, y + 25, tr("Ciel"), 16, T["texte"], True)
-            legende = "━ %s   ● %s" % (tr("antenne"), tr("satellite"))
-            self.texte(x + 364, y + 25, legende, self.tenir(legende, 12, 250), T["discret"], ancre="e")
+            self.texte(x + 364, y + 25, "", 12, T["discret"], ancre="e", marque="legende_ciel")
             self.texte(x + 20, y + 366, "", 13, T["discret"], True, marque="reste_titre")
             self.texte(x + 20, y + 401, "", 40, T["grad"], True, marque="reste_sat")
             self.texte(x + 32, y + 497, "", 18, T["texte"], True, marque=("choix_sat", "nom_sat"))
             self.texte(x + 170, y + 497, "▼", 12, T["accent"], True, "e", "choix_sat")
             self.bouton_rond(x + 196, y + 473, 172, 48, tr("SUIVI EN COURS"), self.bouton_suivre, "or", 14,
                              marque="suivre_sat", cle="suivre")
-            titre = tr("Prochains passages (UTC)")
-            self.texte(x + 20, y + 564, titre, self.tenir(titre, 12, 230), T["discret"], True)
-            self.texte(x + 364, y + 564, tr("Tout voir") + "  ▸", 12, T["accent"], True, "e", "tout_sat")
-            for k in range(3):
+            sur_radio = bool(self.config_["radio"]["com"]) and self.config_["sat_choisi"] != lune.NUMERO
+            if sur_radio:                       # la radio prend la place des passages
+                self.texte(x + 364, y + 366, tr("Passages") + "  ▸", 12, T["accent"], True, "e", "tout_sat")
+                self.dessiner_radio(x, y + 548)
+            else:
+                self.texte(x + 20, y + 564, "", 12, T["discret"], True, marque="titre_suivants")
+                self.texte(x + 364, y + 564, tr("Tout voir") + "  ▸", 12, T["accent"], True, "e", "tout_sat")
+                for k in range(3):                  # la Lune : un titre a gauche, une valeur a droite
+                    self.texte(x + 20, y + 588 + 25 * k, "", 13, T["discret"], marque="lune%d0" % k)
+                    self.texte(x + 364, y + 588 + 25 * k, "", 14, T["texte"], True, "e", "lune%d1" % k)
+            for k in range(0 if sur_radio else 3):
                 for j, (dx, ancre) in enumerate(((20, "w"), (82, "w"), (240, "e"), (364, "e"))):
                     self.texte(x + dx, y + 588 + 25 * k, "", 14, T["discret" if j == 3 else "accent" if j == 1 else "texte"],
                                True, ancre, "passage%d%d" % (k, j))
@@ -4866,9 +5249,7 @@ class Appli(tk.Tk, Dessin):
             return
         carte = self.vue_ciel is None or vue[1] != self.vue_ciel[1] or vue[0] // 5 != self.vue_ciel[0] // 5
         self.vue_ciel = vue
-        passage, orbite = self.passage_montre(), suivi.passage.orbite if suivi else self.orbites.get(numero)
-        if orbite and abs(h - orbite.epoque) > satellites.PERIMEES:
-            orbite = None
+        passage, orbite = self.passage_montre(), suivi.passage.orbite if suivi else self.orbite(numero)
         try:
             ici = satellites.Station(*self.centre).viser(orbite, h) if orbite else None
         except ValueError:
@@ -4905,16 +5286,24 @@ class Appli(tk.Tk, Dessin):
             v = duree(fin - h)
             reste(titre, v, self.tenir(v, 40 if grand else 21, 340 if grand else 128))
         else:
-            souci, grave = self.age_orbites()
+            souci, grave = ("", False) if numero == lune.NUMERO else self.age_orbites()
             reste("", souci if grave or self.cherche_orbites or not orbite else tr("pas de passage dans les 24 h"), 15)
         if self.plan.a:
-            suivants = [q for q in self.passages if q.lever > h and q is not passage or q is passage and h < q.lever][:3]
+            la_lune = numero == lune.NUMERO
+            legende = "━ %s   ● %s" % (tr("antenne"), tr("Lune") if la_lune else tr("satellite"))
+            texte("legende_ciel", legende, font=self.police(self.tenir(legende, 12, 250, False)))
+            titre = tr("Lune, pour l'EME") if la_lune else tr("Prochains passages (UTC)")
+            texte("titre_suivants", titre, font=self.police(self.tenir(titre, 12, 230), True))
+            suivants = [] if la_lune else [q for q in self.passages if q.lever > h and q is not passage or q is passage and h < q.lever][:3]
             for k in range(3):
                 q = suivants[k] if k < len(suivants) else None
                 for j, v in enumerate((heure_utc(q.lever), self.nom_satellite(q.numero), tr("maxi %d°") % round(q.maxi),
                                        "%03d° → %03d°" % (round(q.points[0][1]) % 360, round(q.points[-1][1]) % 360))
                                       if q else ("",) * 4):
                     texte("passage%d%d" % (k, j), v)
+            for k, ligne in enumerate(self.infos_lune(passage, h) if la_lune else (("", ""),) * 3):
+                texte("lune%d0" % k, ligne[0], font=self.police(self.tenir(ligne[0], 13, 200, False)))
+                texte("lune%d1" % k, ligne[1])
         self.images["ciel"] = ImageTk.PhotoImage(self.image_ciel(p, passage, ici, h))
         t.itemconfig("ciel", image=self.images["ciel"])
         if carte and t.find_withtag("carte_sat"):
@@ -4929,6 +5318,15 @@ class Appli(tk.Tk, Dessin):
                 m = round(6 * self.e)
                 t.tag_raise(n, self.cadre((a - m - self.ox) / self.e, (b - m / 3 - self.oy) / self.e, (c - a + 2 * m) / self.e,
                                           (d - b + 2 * m / 3) / self.e, "#05050f", T["cercle"], 8, "etiquette_sat"))
+
+    def infos_lune(self, passage, h):
+        """Trois lignes : (titre, valeur)."""
+        km = lune.ecliptique(h)[2]
+        q = next((q for q in self.passages if q.numero == lune.NUMERO and q.lever > h and q is not passage), None)
+        return ((tr("Distance"), "{:,} km".format(100 * round(km / 100)).replace(",", " ")),
+                (tr("Perte due à la distance"), en_dB(lune.perte(km))),
+                (tr("Lever suivant (UTC)"), "%s   %s" % (time.strftime("%d/%m %H:%M", time.gmtime(q.lever)),
+                                                      tr("maxi %d°") % round(q.maxi)) if q else "--"))
 
     def image_ciel(self, p, passage, ici, h):
         """Le radar, le faisceau de l'antenne, la trajectoire du passage et le satellite."""
@@ -4969,6 +5367,9 @@ class Appli(tk.Tk, Dessin):
         if visible or passage and h < passage.lever:        # avant le lever : la ou il apparaitra
             x, y = lieu(*ici) if visible else pts[0][1]
             k = u * (1.15 if self.plan.a else 0.95)
+            if passage and passage.numero == lune.NUMERO or not passage and self.config_["sat_choisi"] == lune.NUMERO:
+                dessiner_lune(d, x, y, 8.5 * k, h, self.centre[0] >= 0)
+                return im.resize((im.width // 2, im.height // 2), Image.LANCZOS)
             for a in (-1, 1):
                 g, q = sorted((x + a * 4 * k, x + a * 10 * k))
                 d.rectangle((g, y - 3 * k, q, y + 3 * k), fill=(77, 141, 255, 255), outline=(255, 255, 255, 255),
@@ -5010,12 +5411,118 @@ class Appli(tk.Tk, Dessin):
             if math.dist(a, b) < rayon / 2:
                 d.line(a + b, fill=(255, 255, 255, 255), width=max(1, round(1.6 * u)))
         x, y = lieu(lat, lon)
-        for a, b, l_, teinte in ((-9, -4, 2.5, self.T["accent"]), (4, 9, 2.5, self.T["accent"]), (-3, 3, 3, "#ffffff")):
+        if orbite.numero == lune.NUMERO:
+            dessiner_lune(d, x, y, 10 * u, h, self.centre[0] >= 0)
+        for a, b, l_, teinte in () if orbite.numero == lune.NUMERO else ((-9, -4, 2.5, self.T["accent"]), (4, 9, 2.5, self.T["accent"]), (-3, 3, 3, "#ffffff")):
             d.rectangle((x + a * u, y - l_ * u, x + b * u, y + l_ * u), fill=rvb(teinte, 255), outline=(10, 12, 26, 255),
                         width=max(1, round(u)))
         # Le nom du satellite est un texte de la toile, plus net.
         self.place_sat = x / 2 - rayon, y / 2 - rayon
         return im.resize((2 * rayon, 2 * rayon), Image.LANCZOS)
+
+    # --- radio (Doppler)
+    @property
+    def maitre(self):
+        return self
+
+    def ouvrir_radio(self):
+        if self.fen_radio and self.fen_radio.winfo_exists():
+            self.fen_radio.lift()
+            return
+        self.fen_radio = FenetreRadio(self)
+
+    def numero_radio(self):
+        """Le satellite que montre le bloc Radio."""
+        suivi = self.rotors[self.actif].suivi
+        return self.pilote.passage.numero if self.pilote else suivi.passage.numero if suivi else self.config_["sat_choisi"]
+
+    def frequences_de(self, numero):
+        f = self.config_["frequences"].get(str(numero)) or radio.FREQUENCES.get(numero)
+        return f and tuple(f)
+
+    def calage(self, numero):
+        """Correction de l'emission trouvee par l'OM, en Hz."""
+        return self.config_["calages"].get(str(numero), 0)
+
+    def caler(self, pas):
+        n = self.numero_radio()
+        v = max(-CALAGE_MAXI, min(CALAGE_MAXI, self.calage(n) + pas))
+        self.config_["calages"][str(n)] = v
+        if not v:
+            del self.config_["calages"][str(n)]
+        if self.pilote:
+            self.pilote.calage = v
+
+    ETATS_RADIO = {"liaison": "Recherche de la radio...", "emission": "En émission : relâche le micro",
+                   "refus": "Fréquence refusée", "panne": "La radio ne répond pas"}
+
+    def etat_radio(self):
+        """-> (texte court, couleur)."""
+        if self.pilote:
+            etat = self.pilote.etat
+            if etat == "actif":
+                return "● " + self.config_["radio"]["modele"], self.T["ok"]
+            if etat in self.ETATS_RADIO:
+                return tr(self.ETATS_RADIO[etat]), self.T["attente"]
+        return self.config_["radio"]["modele"], self.T["discret"]
+
+    def basculer_doppler(self):
+        if self.pilote:
+            self.arreter_doppler()
+            return
+        numero = self.numero_radio()
+        f, passage = self.frequences_de(numero), self.passage_montre()
+        souci = tr("Choisis d'abord le port de la radio") if not self.config_["radio"]["com"] else \
+            tr("Pas de fréquences pour %s") % self.nom_satellite(numero) if not f else \
+            tr("Pas de passage de %s dans les 24 heures") % self.nom_satellite(numero) if not passage else ""
+        if souci:
+            self.rotors[self.actif].dire(souci, duree=6)
+            self.ouvrir_radio()
+            self.fen_radio.dire(souci, False)
+            return
+        q = self.config_["radio"]
+        self.pilote = radio.Pilote(q["com"], q["vitesse"], passage, f, (q["SSB"], q["FM"]), self.calage(numero),
+                                   lambda etat, detail: self.lignes_radio.put((etat, detail)),
+                                   ouvrir=lambda port, v, modele=q["modele"]: radio.ouvrir(port, v, modele))
+        self.noter_radio(tr("Doppler demandé pour %s") % self.nom_satellite(numero))
+        self.pilote.start()
+        self.redessiner_radio()
+
+    def noter_radio(self, texte):
+        self.journal.put(Texte.de("%s  %-10s %s", "%s  %-10s %s") % (time.strftime("%H:%M:%S"), self.config_["radio"]["modele"], texte))
+
+    def arreter_doppler(self, attendre=0):
+        """La radio retrouve son mode d'avant. attendre : secondes, a la fermeture du programme."""
+        if self.pilote:
+            self.pilote.arreter()
+            if attendre and self.pilote.is_alive():
+                self.pilote.join(attendre)
+            self.ancien_pilote, self.pilote = self.pilote, None
+            self.redessiner_radio()
+
+    def redessiner_radio(self):
+        if self.vue_sat and self.toile.find_withtag("radio_etat"):
+            self.dessiner()
+        if self.fen_radio and self.fen_radio.winfo_exists():
+            self.fen_radio.dessiner()
+
+    def veiller_radio(self):
+        """Appele par boucle() : etats annonces par le pilote, puis les chiffres."""
+        while not self.lignes_radio.empty():
+            etat, detail = self.lignes_radio.get()
+            texte = {"actif": tr("Doppler actif"), "fini": tr("passage terminé"),
+                     "coupe": tr("Mode satellite coupé sur la radio : Doppler arrêté") if radio.MODELES[self.config_["radio"]["modele"]].DUPLEX
+                     else tr("Split coupé sur la radio : Doppler arrêté")}.get(etat) or tr(self.ETATS_RADIO.get(etat, ""))
+            self.noter_radio(texte)
+            if detail:
+                self.noter_radio(detail)
+            if etat in ("coupe", "panne", "refus"):
+                self.rotors[self.actif].dire(texte, duree=6)
+        if self.pilote and self.pilote.etat in ("fini", "coupe"):
+            self.arreter_doppler()
+        self.rafraichir_radio()
+        if self.fen_radio and self.fen_radio.winfo_exists():
+            self.fen_radio.rafraichir_radio()
 
     # --- fenetres annexes
     def ouvrir_reglages(self):
@@ -5065,6 +5572,7 @@ class Appli(tk.Tk, Dessin):
 
         f.langue.bind("<<ComboboxSelected>>", changer_langue)
         f.changer_langue = changer_langue
+        self.bouton(c, "Téléphone", self.ouvrir_telephone).grid(row=2, column=3, sticky="e", pady=(10, 0))
         f.erreur = tk.Label(c, bg=PANNEAU, fg="#ff7a7a", font=(POLICE_TEXTE, 10))
         f.cartes = [self.carte_rotor(f, i, ports) for i in range(2)]
 
@@ -5364,6 +5872,10 @@ class Appli(tk.Tk, Dessin):
         taille = liste(p, 13, tr("Taille des directions"), c["taille_boutons"], TAILLES, tr("STOP reste toujours grand"))
         cherche = liste(p, 14, tr("Chercher les mises à jour"), "Oui" if c["chercher_maj"] else "Non",
                         ("Oui", "Non"), tr("au démarrage et toutes les 6 heures"))
+        alarme = liste(p, 15, tr("Alarme sonore"), "Oui" if c["alarme"] else "Non", ("Oui", "Non"),
+                       tr("antenne bloquée ou liaison perdue"))
+        self.bouton(p, tr("Essayer le son"), lambda: self.sonnerie.sonner(repeter=False), taille=9).grid(
+            row=16, column=1, sticky="w", pady=(4, 0))
         p = page(tr("Annuaires"))
         tk.Label(p, text=tr("Pour trouver un OM par son indicatif.\n"
                             "Sans compte : position du pays seulement."), bg=PANNEAU, fg=TEXTE, justify="left",
@@ -5422,7 +5934,7 @@ class Appli(tk.Tk, Dessin):
                  "annuaires": {site: [a.get().strip(), annuaire.proteger(b.get()) if b.get() !=
                                       annuaire.retrouver(c["annuaires"][site][1]) else c["annuaires"][site][1]]
                                for site, (a, b) in comptes.items()},
-                 "chercher_maj": cherche.get() == "Oui",
+                 "chercher_maj": cherche.get() == "Oui", "alarme": alarme.get() == "Oui",
                  "langue": c["langue"], "indicatif": c["indicatif"], "fenetre": c["fenetre"], "fond": c["fond"], "couleurs_boutons": c["couleurs_boutons"],
                  "police_degres": c["police_degres"], "couleur_degres": c["couleur_degres"],
                  "degres_cadran": c["degres_cadran"], "marque": c["marque"],
@@ -5432,7 +5944,8 @@ class Appli(tk.Tk, Dessin):
                  "reseau_local": autres.get() == "Oui",
                  "aiguille": aiguille.get(), "couleur": couleur.get(),
                  "couleur2": couleur2.get(), "style": style.get(),
-                 **{k: c[k] for k in ("vue_satellites", "sat_choisi", "satellites", "sat_mini", "sat_avance", "sat_fin")},
+                 **{k: c[k] for k in ("telephone", "tel_code", "vue_satellites", "sat_choisi", "lune", "satellites", "sat_mini", "sat_avance", "sat_fin",
+                                      "radio", "frequences", "calages")},
                  "vent_alerte": vents["vent_alerte"].get() == "Oui", "vent_bip": vents["vent_bip"].get() == "Oui",
                  "vent_seuil": entier(vents["vent_seuil"].get(), tr("Vent fort, rafales")),
                  "vent_avance": int(vents["vent_avance"].get()), "vent_rappel": int(vents["vent_rappel"].get()),
@@ -5445,7 +5958,7 @@ class Appli(tk.Tk, Dessin):
                 avant = c["rotors"][i - 1]
                 meme = all(r[k] == avant[k] for k in ("liaison", "ip", "port", "com"))
                 r["derniere"] = avant["derniere"] if meme else None
-                r["boitier"], r["antenne"] = avant["boitier"], avant["antenne"]
+                r["boitier"], r["antenne"], r["descente"] = avant["boitier"], avant["antenne"], avant["descente"]
                 r["elevation"] = r["elevation"] == "Oui"
                 for k, quoi in (("el_min", tr("élévation mini")), ("el_max", tr("élévation maxi")),
                                 ("vitesse", "vitesse"), ("course", "course"),
@@ -5506,28 +6019,83 @@ class Appli(tk.Tk, Dessin):
             self.clipboard_clear()
             self.clipboard_append("\n".join(fr(l) for l in self.lignes))
 
-        self.bouton(f, tr("Copier tout"), copier).pack(side="bottom", anchor="e", pady=(8, 0))
+        bas = tk.Frame(f, bg=PANNEAU)
+        bas.pack(side="bottom", fill="x", pady=(8, 0))
+        self.bouton(bas, tr("Copier tout"), copier).pack(side="right")
+        self.bouton(bas, tr("Jours précédents"), self.ouvrir_dossier_journal).pack(side="right", padx=8)
         self.texte_journal = tk.Text(f, bg=CHAMP, fg=TEXTE, relief="flat", font=(POLICE_FIXE, 10))
         self.texte_journal.pack(fill="both", expand=True)
         self.texte_journal.insert("end", "".join(l + "\n" for l in self.lignes))
         self.texte_journal.see("end")
 
+    def ouvrir_dossier_journal(self):
+        """Le dossier des journaux des derniers jours, dans l'explorateur de fichiers."""
+        dossier = self.fichier_journal.dossier
+        try:
+            if os.name == "nt":
+                os.startfile(dossier)
+            else:
+                subprocess.Popen(["xdg-open", dossier], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:
+            messagebox.showinfo(tr("Journal"), dossier, parent=self.fen_journal)
+
+    def report_callback_exception(self, *erreur):
+        """Erreur du programme : gardee dans le journal, sinon elle serait perdue."""
+        texte = "".join(traceback.format_exception(*erreur))
+        if texte != self.derniere_erreur:       # la meme peut revenir a chaque image
+            self.derniere_erreur = texte
+            self.journal.put("%s  %s" % (time.strftime("%H:%M:%S"), texte.rstrip()))
+        super().report_callback_exception(*erreur)
+
+    # --- alarme
+    def veiller_alarmes(self):
+        """Appele par boucle() : antenne bloquee, ou liaison perdue."""
+        if self.sonnerie.bip:                   # pas de carte son : le bip du systeme
+            self.sonnerie.bip = False
+            self.bell()
+        for p, v in zip(self.rotors, self.veilleurs):
+            nouvelle = v.observer(p.moteur, time.monotonic())
+            if nouvelle == "perdue":
+                texte = tr("LIAISON PERDUE : le boîtier ne répond plus")
+                p.moteur.note(texte)
+                self.alerter(p, texte, "perdue")
+            elif nouvelle == "revenue":
+                p.moteur.note(tr("La liaison est revenue"))
+                if self.fen_alarme:
+                    self.fen_alarme.liaison_revenue(p)
+            elif nouvelle:
+                self.alerter(p, nouvelle)
+
+    def alerter(self, p, texte, genre=""):
+        if not self.fen_alarme:
+            self.fen_alarme = FenetreAlarme(self)
+        self.fen_alarme.ajouter(p, texte, genre)
+        if self.config_["alarme"]:
+            self.sonnerie.sonner()
+
     # --- rafraichissement
     def boucle(self):
+        neuves = []
         while not self.journal.empty():
             l = self.journal.get()
             self.lignes.append(l)
+            neuves.append(fr(l))
             if self.fen_journal and self.fen_journal.winfo_exists():
                 self.texte_journal.insert("end", l + "\n")
                 self.texte_journal.see("end")
+        self.fichier_journal.ecrire(neuves)
         while not self.ordres.empty():
             numero, ordre = self.ordres.get()
             self.rotors[numero].ordre_logiciel(ordre)
         for p in self.rotors:
             p.rafraichir()
+        self.veiller_alarmes()
+        if self.serveur_tel:
+            self.photographier_etat()
         if "disque" in self.images and not self.attente:
             self.rafraichir_ecran()
         self.veiller_satellites()
+        self.veiller_radio()
         self.vent.veiller()
         self.minuterie = self.after(80, self.boucle)
         self.suivre_maj()
@@ -5538,14 +6106,146 @@ class Appli(tk.Tk, Dessin):
         self.after_cancel(self.minuterie)
         if self.t_fenetre:
             self.after_cancel(self.t_fenetre)
+        if self.pilote:                         # rendre la radio comme elle etait
+            self.pilote.arreter()
+            self.pilote.join(2)
         self.retenir_fenetre()
         self.enregistrer()
         for e in self.ecoutes:
             e.fin.set()
+        if self.serveur_tel:
+            self.serveur_tel.fermer()
         for p in self.rotors:
             if p.moteur:
                 p.moteur.fermer()
+        self.sonnerie.taire()
+        self.journal.put("%s  AxeRotor F4GOP : fermé" % time.strftime("%H:%M:%S"))
+        self.fichier_journal.ecrire([fr(self.journal.get()) for _ in range(self.journal.qsize())])
         self.destroy()
+
+
+class FenetreAlarme(tk.Toplevel):
+    """Passe devant tout le reste, meme si AxeRotor est reduit dans la barre des taches."""
+    FOND = "#7d1024"
+
+    def __init__(self, appli):
+        super().__init__(appli, bg=self.FOND, padx=26, pady=18)
+        self.appli, self.lignes = appli, []
+        self.title("AxeRotor F4GOP - " + tr("ALARME"))
+        self.resizable(False, False)
+        self.attributes("-topmost", True)
+        tk.Label(self, text="⚠  " + tr("ALARME"), bg=self.FOND, fg="#ffd866", font=(POLICE_TEXTE, 22, "bold")).pack(anchor="w")
+        self.texte = tk.Label(self, bg=self.FOND, fg="white", font=(POLICE_TEXTE, 13, "bold"), justify="left",
+                              wraplength=560)
+        self.texte.pack(anchor="w", pady=(8, 4))
+        self.suite = tk.Label(self, bg=self.FOND, fg="#ffd866", font=(POLICE_TEXTE, 11), justify="left", wraplength=560)
+        self.suite.pack(anchor="w")
+        bas = tk.Frame(self, bg=self.FOND)
+        bas.pack(fill="x", pady=(14, 0))
+        self.vu = appli.bouton(bas, tr("J'ai vu"), self.fermer, taille=13, gras=True)
+        self.vu.pack(side="right")
+        self.stop = appli.bouton(bas, "STOP", self.stopper, fond="#e0203c", taille=13, gras=True)
+        self.stop.pack(side="left", ipadx=24)
+        self.bind("<Escape>", lambda ev: self.stopper())
+        self.protocol("WM_DELETE_WINDOW", self.fermer)
+
+    def ajouter(self, p, texte, genre=""):
+        heure = time.strftime("%H:%M")
+        self.lignes = (self.lignes + [(p, genre, "%s   %s : %s" % (heure, p.reglages["nom"], texte))])[-4:]
+        self.texte["text"] = "\n".join(l[2] for l in self.lignes)
+        self.suite["text"] = ""
+        self.update_idletasks()
+        l, h = self.winfo_reqwidth(), self.winfo_reqheight()
+        self.geometry("+%d+%d" % ((self.winfo_screenwidth() - l) // 2, (self.winfo_screenheight() - h) // 3))
+        self.deiconify()
+        self.lift()
+
+    def liaison_revenue(self, p):
+        """Le son s'arrete si rien d'autre n'est a signaler ; la fenetre reste, pour l'OM absent."""
+        self.suite["text"] = "%s   %s : %s" % (time.strftime("%H:%M"), p.reglages["nom"], tr("La liaison est revenue"))
+        if all(q is p and genre == "perdue" for q, genre, _ in self.lignes):
+            self.appli.sonnerie.taire()
+
+    def stopper(self):
+        self.appli.sonnerie.taire()
+        self.appli.stop_tout()
+        self.suite["text"] = "\n".join("%s : %s" % (self.appli.rotors[i].reglages["nom"], self.appli.rotors[i].alerte[0])
+                                       for i in self.appli.visibles if self.appli.rotors[i].moteur)
+
+    def fermer(self):
+        self.appli.sonnerie.taire()
+        self.appli.fen_alarme = None
+        self.destroy()
+
+
+class PourTelephone:
+    """Ce que la page du telephone peut lire et demander. Appele depuis d'autres fils : ne touche
+    jamais a l'ecran, et passe les ordres par la meme file que les autres logiciels."""
+
+    def __init__(self, appli):
+        self.appli, self.verrou = appli, threading.Lock()
+
+    def etat(self):
+        quand, etat = self.appli.etat_tel
+        return dict(etat, age=round(time.monotonic() - quand, 2))
+
+    def ordre(self, ordre, ip):
+        a = self.appli
+        if ordre["ordre"] != "stop":
+            i, v = ordre["rotor"], ordre["valeur"]
+            vu = next((r for r in a.etat_tel[1]["rotors"] if r["n"] == i), None)
+            if a.rotors[i].moteur is None or vu is None:
+                return {"ok": False, "raison": tr("pas de liaison")}
+            if ordre["ordre"] == "descente":
+                if vu["descente"] is None:
+                    return {"ok": False, "raison": tr("Position de descente pas encore enregistrée")}
+                a.noter_telephone(tr("%s : rotor %d, descente du mât (%d°)") % (ip, i + 1, vu["descente"]))
+                a.ordres.put((i, {"descente": None}))
+                return {"ok": True}
+            if ordre["ordre"] == "garder":
+                if not vu["arretee"] or ecart_angle(vu["az"], v) > 2:
+                    return {"ok": False, "raison": tr("Position non enregistrée : l'antenne doit être arrêtée")}
+                a.noter_telephone(tr("%s : rotor %d, descente du mât enregistrée à %d°") % (ip, i + 1, v))
+                a.ordres.put((i, {"descente": v}))
+                return {"ok": True}
+            tourner = ordre["ordre"] == "tourner"
+            a.noter_telephone((tr("%s : rotor %d, tourner à %d°") if tourner else tr("%s : rotor %d, %+d°"))
+                              % (ip, i + 1, v if tourner else 10 * v))
+            a.ordres.put((i, {"azimut": v} if tourner else {"pas": v}))
+            return {"ok": True}
+        # STOP : tout de suite ici, puis encore une fois par la file (qui arrete aussi un suivi de satellite).
+        a.noter_telephone(tr("%s : STOP") % ip)
+        rates, partis = [], 0
+        for i, p in enumerate(a.rotors):
+            moteur = p.moteur
+            if moteur is None:
+                continue
+            a.ordres.put((i, {"stop": True}))
+            raison = moteur.stop()
+            if raison:
+                rates.append("%s, %s" % (p.reglages["nom"] or tr("Rotor %d") % (i + 1), raison))
+            else:
+                partis += 1
+        if rates or not partis:
+            return {"ok": False, "raison": " ; ".join(rates) or tr("pas de liaison")}
+        return {"ok": True}
+
+    def page(self):
+        a = self.appli
+        return telephone.fabriquer_page(a.T, LANGUE, CARDINAUX[LANGUE], a.config_["indicatif"] or "F4GOP", tr,
+                                        lisible_sur(rvb(a.T["or"])))
+
+    def carte(self):
+        a = self.appli
+        photo = a.config_["fond"] == "Photo"
+        cle = a.config_["locator"], a.config_["style"], photo
+        with self.verrou:
+            if a.carte_tel[0] != cle:
+                im = dessiner_terre(300, *a.centre, a.terres, a.frontieres, "jour", a.T, photo)
+                sortie = io.BytesIO()
+                im.convert("RGB").save(sortie, "JPEG", quality=88)
+                a.carte_tel = cle, sortie.getvalue()
+            return a.carte_tel[1]
 
 
 class FenetreSatellites(tk.Toplevel, Dessin):
@@ -5588,7 +6288,7 @@ class FenetreSatellites(tk.Toplevel, Dessin):
         """Une fois par seconde : redessine seulement si quelque chose a change."""
         a = self.appli
         vue = (int(time.time() // 30), a.cle_passages, a.cherche_orbites, a.panne_orbites, a.actif, LANGUE,
-               str([self.config_[k] for k in ("style", "satellites", "sat_mini", "sat_avance", "sat_fin", "boutons",
+               str([self.config_[k] for k in ("style", "satellites", "lune", "sat_mini", "sat_avance", "sat_fin", "boutons",
                                               "forme_boutons")]),
                tuple(id(p.suivi) for p in a.rotors), time.time() > getattr(a.rotors[a.actif].suivi, "debut", 1e12))
         if vue != self.vue:
@@ -5614,7 +6314,7 @@ class FenetreSatellites(tk.Toplevel, Dessin):
         # --- mes satellites
         self.cadre(24, 62, 300, 424, T["carte"], T["bord"], 16)
         self.texte(44, 86, tr("Mes satellites"), 16, T["texte"], True)
-        liste = self.config_["satellites"]
+        liste = a.liste_satellites()
         self.haut_s = max(0, min(self.haut_s, len(liste) - self.SATS))
         for k, (numero, nom, coche) in enumerate(liste[self.haut_s:self.haut_s + self.SATS]):
             y, marque = 104 + 34 * k, "sat%d" % k
@@ -5622,7 +6322,7 @@ class FenetreSatellites(tk.Toplevel, Dessin):
             self.texte(58, y + 16, "✓" if coche else "–", 15, T["ok"] if coche else T["discret"], True, marque=marque)
             self.texte(84, y + 16, nom, self.tenir(nom, 14.5, 104), T["accent"] if coche else T["discret"], True, marque=marque)
             q = next((p for p in a.passages if p.numero == numero and p.coucher > maintenant), None)
-            etat = "" if not coche else tr("orbite absente") if numero not in a.orbites and a.orbites else "" if not q else \
+            etat = "" if not coche else tr("orbite absente") if a.orbites and numero and numero not in a.orbites else "" if not q else \
                 tr("en vue") if q.lever <= maintenant else tr("dans %s") % duree(max(60, q.lever - maintenant)).split(" min")[0]
             if q and q.lever - maintenant < 3600 and coche and q.lever > maintenant:
                 etat += " min"
@@ -5661,9 +6361,10 @@ class FenetreSatellites(tk.Toplevel, Dessin):
             y, vu = 130 + 55 * k, p.lever <= maintenant
             choisi = bool(suivi) and suivi.passage.numero == p.numero and abs(suivi.passage.lever - p.lever) < 60
             self.cadre(356, y, 784, 48, T["normal"] if vu or choisi else T["champ"], T["bord"], 14)
-            nom = a.nom_satellite(p.numero)
+            nom, long_ = a.nom_satellite(p.numero), p.coucher - p.lever
+            long_ = "%d min" % round(long_ / 60) if long_ < 3600 else duree(long_)
             for x, texte, teinte in ((372, nom, "accent"), (480, heure_utc(p.lever), "texte"), (570, heure_utc(p.coucher), "texte"),
-                                     (670, "%d min" % round((p.coucher - p.lever) / 60), "texte"),
+                                     (670, long_, "texte"),
                                      (755, "%03d° → %03d°" % (round(p.points[0][1]) % 360, round(p.points[-1][1]) % 360), "texte"),
                                      (988, "%d°" % round(p.maxi), "texte")):
                 self.texte(x, y + 24, texte, self.tenir(texte, 14.5, 100) if x == 372 else 14.5, T[teinte], True)
@@ -5681,12 +6382,16 @@ class FenetreSatellites(tk.Toplevel, Dessin):
         self.vue = None
 
     def cocher(self, numero):
+        if numero == lune.NUMERO:
+            self.config_["lune"] = not self.config_["lune"]
         for v in self.config_["satellites"]:
             if v[0] == numero:
                 v[2] = not v[2]
         self.garder()
 
     def menu_satellite(self, ev, numero, nom):
+        if numero == lune.NUMERO:               # toujours dans la liste
+            return
         m = self.menu_ = self.appli.nouveau_menu(self)
         m.add_command(label=tr("Retirer %s de la liste") % nom, command=lambda: self.retirer(numero))
         m.tk_popup(ev.x_root, ev.y_root)
@@ -5764,6 +6469,289 @@ class FenetreSatellites(tk.Toplevel, Dessin):
         c.focus_set()
 
 
+class FenetreRadio(tk.Toplevel, DessinRadio):
+    """La radio, les frequences des satellites et la correction Doppler."""
+    L, H, LIGNES = 1084, 640, 9
+    MARQUES = {n: {"I": "Icom ", "T": "Kenwood ", "F": "Yaesu "}[n[0]] + n for n in radio.MODELES}
+
+    def __init__(self, appli):
+        super().__init__(appli, bg=appli.T["ciel"][1])
+        self.appli = self.maitre = appli
+        self.images, self.attente, self.haut, self.essai, self.message = {}, None, 0, False, ("", True)
+        self.title(tr("Radio et Doppler"))
+        zoom = min(1.25, max(0.6, appli.winfo_fpixels("1i") / 96 * 0.85), 0.9 * appli.winfo_screenwidth() / self.L,
+                   0.85 * appli.winfo_screenheight() / self.H)
+        self.geometry("%dx%d" % (self.L * zoom, self.H * zoom))
+        self.minsize(560, 330)
+        self.toile = tk.Canvas(self, bg=appli.T["ciel"][1], highlightthickness=0)
+        self.toile.pack(fill="both", expand=True)
+        self.toile.bind("<Configure>", lambda ev: self.taille_changee())
+        for nom in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            self.toile.bind(nom, self.molette)
+
+    @property
+    def config_(self):
+        return self.appli.config_
+
+    def taille_changee(self):
+        if self.attente:
+            self.after_cancel(self.attente)
+        self.attente = self.after(80, self.dessiner)
+
+    def molette(self, ev):
+        self.haut += -1 if ev.num == 4 or ev.delta > 0 else 1
+        self.dessiner()
+
+    def dire(self, texte, bon=True):
+        self.message = texte, bon
+        self.dessiner()
+
+    @staticmethod
+    def vitesse(v):
+        return str(v) if v else tr("Automatique")
+
+    @staticmethod
+    def etendue(a, b):
+        """'145.935 – 145.995'."""
+        a, b = (("%.4f" % (v / 1e6)).rstrip("0").ljust(7, "0") for v in (a, b))
+        return a if a == b else "%s – %s" % (a, b)
+
+    def dessiner(self):
+        self.attente = None
+        t, T, q = self.toile, self.T, self.config_["radio"]
+        l, h = t.winfo_width(), t.winfo_height()
+        if l < 100 or h < 100:
+            return
+        e = min(l / self.L, h / self.H)
+        if (e, self.config_["style"]) != getattr(self, "aspect", None):
+            self.images, self.aspect = {}, (e, self.config_["style"])
+        self.e, self.ox, self.oy = e, (l - self.L * e) / 2, (h - self.H * e) / 2
+        t.delete("all")
+        t.config(bg=T["ciel"][1], cursor="")
+        self.title(tr("Radio et Doppler"))
+        self.texte(28, 34, tr("Radio et Doppler"), 22, T["texte"], True)
+        # --- la radio
+        self.cadre(24, 62, 384, 282, T["carte"], T["bord"], 16)
+        self.texte(44, 86, tr("Ma radio"), 16, T["texte"], True)
+        for k, (titre, cle, valeur, action) in enumerate((
+                (tr("Modèle"), "modele_r", self.MARQUES[q["modele"]],
+                 lambda: self.menu_valeurs("modele", tuple(radio.MODELES), self.MARQUES.get)),
+                (tr("Port"), "port_r", tr("Radio fictive") if q["com"] == radio.FICTIVE else q["com"] or tr("Choisir..."), self.menu_port),
+                (tr("Vitesse"), "vitesse_r", self.vitesse(q["vitesse"]),
+                 lambda: self.menu_valeurs("vitesse", (0,) + radio.MODELES[q["modele"]].VITESSES, self.vitesse)))):
+            y = 102 + 40 * k
+            self.texte(44, y + 17, titre, 13.5, T["texte"])
+            self.cadre(180, y, 212, 34, T["champ"], T["champ_bord"], 10, cle)
+            self.texte(192, y + 17, valeur, self.tenir(valeur, 14, 170), T["accent"], True, marque=cle)
+            self.texte(382, y + 17, "▼", 9, T["discret"], ancre="e", marque=cle)
+            self.au_clic(cle, action)
+        self.bouton_rond(44, 226, 348, 38, tr("Essai en cours...") if self.essai else tr("Essayer la radio"), self.essayer, "or", 14, cle="essai")
+        texte, bon = self.message
+        genre = radio.MODELES[q["modele"]]
+        aide = tr("Cette radio ne peut corriger que la réception.") if genre.RECEPTION_SEULE else \
+            tr("L'essai vérifie que %s reçoit et que %s émet, puis remet la radio comme avant. Il n'émet pas.") % genre.NOMS \
+            if genre.DUPLEX else tr("%s reçoit, %s émet. Cette radio n'écoute pas pendant qu'elle émet.") % genre.NOMS
+        if q["modele"] != "IC-9700":
+            aide += "\n" + tr("%s : pas encore essayé sur une vraie radio.") % q["modele"]
+        self.texte(44, 304, texte or aide,
+                   12.5, T["discret"] if not texte else T["ok"] if bon else T["attente"], bool(texte), largeur=344)
+        # --- la correction
+        self.cadre(24, 356, 384, 96, T["carte"], T["bord"], 16)
+        titre = tr("Corriger à partir d'un écart de")
+        self.texte(44, 378, titre, self.tenir(titre, 13.5, 344), T["texte"], True)
+        for k, mode in enumerate(("SSB", "FM")):
+            x, cle = 44 + 178 * k, "pas_" + mode
+            self.texte(x, 418, mode, 13.5, T["discret"], True)
+            self.cadre(x + 46, 399, 122, 38, T["champ"], T["champ_bord"], 10, cle)
+            self.texte(x + 107, 418, "%d Hz" % q[mode], 14, T["accent"], True, "center", cle)
+            self.au_clic(cle, lambda m=mode: self.menu_valeurs(m, PAS_RADIO[m], lambda v: "%d Hz" % v))
+        # --- en direct
+        self.cadre(24, 464, 384, 114, T["carte"], T["bord"], 16)
+        self.dessiner_radio(24, 464)
+        # --- les frequences
+        self.cadre(424, 62, 636, 516, T["carte"], T["bord"], 16)
+        self.texte(444, 86, tr("Fréquences des satellites (MHz)"), 16, T["texte"], True)
+        colonnes = ((452, 78), (538, 160), (706, 160), (874, 84), (966, 70))
+        for (x, large), titre in zip(colonnes, (tr("Satellite"), tr("Émission"), tr("Réception"), tr("Mode"), tr("Tonalité"))):
+            self.texte(x, 114, titre, self.tenir(titre, 12, large), T["discret"], True)
+        liste = self.config_["satellites"]
+        self.haut = max(0, min(self.haut, len(liste) - self.LIGNES))
+        montre = self.maitre.numero_radio()
+        for k, (numero, nom, _) in enumerate(liste[self.haut:self.haut + self.LIGNES]):
+            y, marque, f = 128 + 49 * k, "freq%d" % k, self.maitre.frequences_de(numero)
+            self.cadre(440, y, 604, 42, T["normal"] if numero == montre else T["champ"], T["bord"], 12, marque)
+            if f:
+                e1, e2, r1, r2, mode, inverse, ton = f
+                valeurs = (nom, self.etendue(e1, e2) if e1 else "--", self.etendue(r1, r2),
+                           "FM" if mode == "FM" else "LSB / USB" if inverse else "USB", "%.1f Hz" % (ton / 10) if ton else "--")
+            else:
+                valeurs = nom, tr("à remplir"), "", "", ""
+            for (x, large), v, teinte in zip(colonnes, valeurs, ("accent",) + ("texte" if f else "discret",) * 4):
+                self.texte(x, y + 21, v, self.tenir(v, 13.5, large), T[teinte], True, marque=marque)
+            self.au_clic(marque, lambda n=numero, m=nom: self.modifier(n, m))
+        aide = tr("Tourne le bouton de réception : l'émission suit. AxeRotor ne passe jamais la radio en émission.")
+        self.texte(28, 609, aide, self.tenir(aide, 14, 1028, False), T["discret"])
+        self.rafraichir_radio()
+
+    def garder(self, message=("", True)):
+        self.appli.enregistrer(self)
+        self.message = message
+        self.appli.dessiner()                   # la case Radio apparait avec le port
+        self.dessiner()
+
+    def libre(self):
+        """Faux, avec un message, si le Doppler se sert de la radio."""
+        if self.appli.pilote:
+            self.dire(tr("Coupe d'abord le Doppler"), False)
+            return False
+        return True
+
+    def menu_valeurs(self, cle, valeurs, ecrire):
+        if not self.libre():
+            return
+        q, m = self.config_["radio"], self.appli.nouveau_menu(self)
+        self.menu_ = m
+        for v in valeurs:
+            m.add_command(label=("✓  " if v == q[cle] else "     ") + ecrire(v),
+                          command=lambda x=v: self.choisir(cle, x))
+        m.tk_popup(self.winfo_pointerx(), self.winfo_pointery())
+
+    def choisir(self, cle, valeur):
+        q = self.config_["radio"]
+        if cle == "modele" and valeur != q["modele"]:
+            q["com"], q["vitesse"] = "", 0      # une autre radio, un autre port
+        q[cle] = valeur
+        self.garder()
+
+    def menu_port(self):
+        """Les ports de ce PC, sauf ceux des rotors."""
+        if not self.libre():
+            return
+        q, m = self.config_["radio"], self.appli.nouveau_menu(self)
+        self.menu_ = m
+        pris = {r["com"] for r in self.config_["rotors"] if r["liaison"] == "com" and r["com"]}
+        noms = {x.device: x.description or "" for x in list_ports.comports()} if serial else {}
+        ports = [(n, noms.get(n, "")) for n in ports_com() if n not in pris]
+        for n, detail in ports + [(radio.FICTIVE, ""), ("", "")]:
+            nom = tr("Radio fictive") if n == radio.FICTIVE else n or tr("Pas de radio")
+            detail = detail.replace("(%s)" % n, "").strip()
+            m.add_command(label=("✓  " if n == q["com"] else "     ") + nom + ("   " + detail if detail else ""),
+                          command=lambda x=n: (q.__setitem__("com", x), self.garder()))
+        m.tk_popup(self.winfo_pointerx(), self.winfo_pointery())
+
+    def essayer(self):
+        """L'essai sans emission, dans un fil a part."""
+        q = dict(self.config_["radio"])
+        if self.essai or not self.libre():
+            return
+        if not q["com"]:
+            self.dire(tr("Choisis d'abord le port de la radio"), False)
+            return
+        ancien = getattr(self.appli, "ancien_pilote", None)
+
+        def travail():
+            r, etapes, souci = None, [], ""
+            try:
+                if ancien:                      # il rend d'abord le port
+                    ancien.join(3)
+                r = radio.ouvrir(q["com"], q["vitesse"], q["modele"])
+                etapes = radio.essayer(r)
+            except radio.Refus as e:
+                etapes = [("sens", False, str(e))]
+            except OSError as e:
+                souci = str(e)
+            finally:
+                if r:
+                    r.fermer()
+            return lambda: self.essai_fini(q["com"], etapes, souci)
+        self.essai = True
+        self.dire("")
+        self.appli.en_arriere_plan(travail)
+
+    def essai_fini(self, port, etapes, souci):
+        self.essai = False
+        note, modele = self.appli.noter_radio, self.config_["radio"]["modele"]
+        genre = radio.MODELES[modele]
+        if souci:
+            bon, texte = False, tr("%s est occupé : ferme l'autre logiciel radio.") % port if "PermissionError" in souci or "Access" in souci \
+                else tr("Pas de réponse sur %s. Vérifie le câble (RTS et CTS compris) et la vitesse, menu 56 de la radio.") % port \
+                if modele == "TS-2000" else tr("Pas de réponse sur %s. Choisis le port « Enhanced » de la radio, et vérifie sa vitesse CAT.") % port \
+                if issubclass(genre, radio.FT991) else \
+                tr("Pas de réponse sur %s. Essaie l'autre port de la radio, et vérifie son adresse CI-V : %s.") % (port, "%02X" % genre.ADRESSE)
+            note(souci)
+        elif etapes[0][0] == "emission":
+            bon, texte = False, tr("En émission : relâche le micro")
+        else:
+            bon = all(v[1] for v in etapes)
+            texte = tr("La radio ne réagit pas comme prévu. N'utilise pas le Doppler, et copie le Journal.") if not bon else \
+                tr("Tout est bon en réception. La radio est remise comme avant.") if genre.RECEPTION_SEULE else \
+                tr("Tout est bon : %s reçoit, %s émet. La radio est remise comme avant.") % genre.NOMS
+        for nom, ok, detail in etapes:
+            note("%s : %s %s" % (nom, "OK" if ok else "ECHEC", detail))
+        note(texte)
+        if self.winfo_exists():
+            self.dire(texte, bon)
+
+    def modifier(self, numero, nom):
+        """Petite fenetre : les frequences d'un satellite."""
+        if not self.libre():
+            return
+        a, avant = self.appli, self.maitre.frequences_de(numero) or (0, 0, 0, 0, "FM", False, 0)
+        f = self.fen_freq = tk.Toplevel(self, bg=PANNEAU, padx=18, pady=14)
+        f.title(nom)
+        f.transient(self)
+        f.resizable(False, False)
+        f.geometry("+%d+%d" % (self.winfo_rootx() + 60, self.winfo_rooty() + 60))
+        champs = {}
+        for k, (cle, titre) in enumerate((("emission", tr("Émission (MHz)")), ("reception", tr("Réception (MHz)")), ("mode", tr("Mode")),
+                                          ("inverse", tr("Bande inversée")), ("ton", tr("Tonalité (Hz)")))):
+            tk.Label(f, text=titre, bg=PANNEAU, fg=TEXTE, font=(POLICE_TEXTE, 10)).grid(row=k, column=0, sticky="w", padx=(0, 14), pady=4)
+            c = champs[cle] = Choix(f, values={"mode": ("FM", "SSB"), "inverse": ("Oui", "Non")}[cle], state="readonly", width=20) \
+                if cle in ("mode", "inverse") else a.champ(f, 22)
+            c.grid(row=k, column=1, sticky="ew", pady=4)
+        champs["mode"].set(avant[4])
+        champs["inverse"].set("Oui" if avant[5] else "Non")
+        for cle, v in (("emission", self.etendue(*avant[:2]) if avant[0] else ""), ("reception", self.etendue(*avant[2:4]) if avant[2] else ""),
+                       ("ton", "%.1f" % (avant[6] / 10) if avant[6] else "")):
+            champs[cle].insert(0, v)
+        tk.Label(f, text=tr("Une fréquence, ou une bande : 145.935 - 145.995\nSans émission : laisse vide."), bg=PANNEAU, fg=DISCRET,
+                 justify="left", font=(POLICE_TEXTE, 9)).grid(row=5, column=0, columnspan=2, sticky="w")
+        etat = tk.Label(f, bg=PANNEAU, fg=ORANGE, font=(POLICE_TEXTE, 10))
+        etat.grid(row=6, column=0, columnspan=2, sticky="w")
+
+        def lire(texte):
+            v = [round(float(x.replace(",", ".")) * 1e6) for x in re.split(r"\s*[-–]\s*", texte.strip())] if texte.strip() else [0]
+            if len(v) > 2:
+                raise ValueError(texte)
+            return v[0], v[-1]
+
+        def valider(ev=None):
+            try:
+                n = lire(champs["emission"].get()) + lire(champs["reception"].get()) + (
+                    champs["mode"].get(), champs["inverse"].get() == "Oui", round(10 * float(champs["ton"].get().replace(",", ".") or 0)))
+                radio.verifier(n)
+            except (ValueError, OverflowError):
+                etat["text"] = tr("Fréquences à vérifier : 2 m, 70 cm ou 23 cm, et deux bandes différentes.")
+                return
+            finir(n)
+
+        def finir(n=None):
+            """n : frequences choisies, ou None pour celles d'origine."""
+            self.config_["frequences"].pop(str(numero), None)
+            if n and n != radio.FREQUENCES.get(numero):
+                self.config_["frequences"][str(numero)] = list(n)
+            f.destroy()
+            self.garder()
+
+        f.champs, f.valider = champs, valider
+        f.bind("<Return>", valider)
+        bas = tk.Frame(f, bg=PANNEAU)
+        bas.grid(row=7, column=0, columnspan=2, sticky="e", pady=(8, 0))
+        if str(numero) in self.config_["frequences"]:
+            a.bouton(bas, tr("Valeurs d'origine"), finir).pack(side="left", padx=8)
+        a.bouton(bas, tr("Enregistrer"), valider, fond=SELECTION, gras=True).pack(side="left")
+
+
 def installer_modules():
     """Premier lancement : installe Pillow et pyserial, puis relance le programme."""
     commande = "py -m pip install pillow pyserial"
@@ -5809,7 +6797,6 @@ def autotest(rapport):
     dossier provisoire et en simulation. Rien n'est envoye a un rotor."""
     global FICHIER_CONFIG, FICHIER_LOGO, FICHIER_ORBITES, ANCIENS
     import tempfile
-    import traceback
     lignes, hamlib = [], chercher_rotctld()
     provisoire = tempfile.mkdtemp()
     FICHIER_CONFIG, FICHIER_LOGO, ANCIENS = (os.path.join(provisoire, "axerotor_f4gop.json"),
@@ -5884,6 +6871,21 @@ def autotest(rapport):
             vu = [ImageGrab.grab((x, y + k, x + 1, y + k + 1)).getpixel((0, 0))[:3] for k in (-12, 1)]
             dire("barre de titre (Windows %d) : %s, couleurs vues %s" % (
                 numero, "coloree" if a.titre_colore else "d'origine", vu), a.titre_colore or numero < 22000)
+        ouvrir, tk.Menu.tk_popup = tk.Menu.tk_popup, lambda *_: None    # sous Windows, il attend un clic
+        try:
+            for taille, attendu in (("1180x780", False), ("805x250", False), ("240x260", True)):
+                a.geometry(taille)
+                laisser(0.3)
+                a.toile.dtag("current", "bouton")       # la souris peut etre sur un bouton
+                clic = tk.Event()
+                clic.x_root = clic.y_root = 0
+                a.menu(clic)
+                noms = [a.menu_.entrycget(i, "label") for i in range(a.menu_.index("end") + 1)
+                        if a.menu_.type(i) != "separator"]
+                dire("menu du clic droit en %s : %d lignes" % (taille, len(noms)),
+                     (tr("Park") in noms) == attendu and tr("Réglages") in noms)
+        finally:
+            tk.Menu.tk_popup = ouvrir
         dire("photos de la Terre", projeter_photo(200, 48.7, -0.6) is not None)
         a.regler("fond", "Photo")
         for style in ("Néon trio", "Clair", "Rouge nuit", "Satellite"):
@@ -5991,9 +6993,132 @@ def autotest(rapport):
         vise = p.suivi.pointer(time.time()) if p.suivi else (0, 0)
         dire("suivi d'un satellite (simulation) : antenne %d/%d, satellite %d/%d" % ((p.az, p.el) + vise),
              p.suivi is not None and abs(p.el - vise[1]) < 6 and p.suivi.actif)
+        a.config_["radio"]["com"] = radio.FICTIVE
+        a.dessiner()
+        a.ouvrir_radio()
+        a.fen_radio.essayer()
+        laisser(2)
+        dire("essai de la radio fictive", a.fen_radio.message[1] and bool(a.fen_radio.message[0]))
+        a.basculer_doppler()
+        laisser(2)
+        dire("Doppler (radio fictive) : %s" % (a.pilote and a.pilote.recu),
+             a.pilote is not None and a.pilote.etat == "actif" and abs(a.pilote.recu - 437800000) < 12000)
+        for code in LANGUES:
+            a.choisir_la_langue(code)
+            a.fen_radio.dessiner()
+            laisser(0.2)
+        a.choisir_la_langue("fr")
+        a.fen_radio.dessiner()
+        if os.environ.get("AXEROTOR_CAPTURE"):
+            from PIL import ImageGrab
+            for nom, f in (("radio0", a), ("radio1", a.fen_radio)):
+                f.lift()
+                laisser(0.8)
+                x, y = f.winfo_rootx(), f.winfo_rooty()
+                ImageGrab.grab((x, y, x + f.winfo_width(), y + f.winfo_height())).save(
+                    os.path.join(os.environ["AXEROTOR_CAPTURE"], nom + ".png"))
+        a.arreter_doppler(2)
+        dire("Doppler coupe", a.pilote is None)
         a.stop_tout()
         laisser(1)
         dire("STOP coupe le suivi", p.suivi is None and not p.moteur.tourne)
+        for code in LANGUES:
+            a.choisir_la_langue(code)
+            a.alerter(p, tr("NE BOUGE PLUS à %d° (demandé %d°)") % (120, 290))
+            laisser(0.3)
+            if code != "fr":
+                a.fen_alarme.fermer()
+        a.choisir_la_langue("fr")
+        a.alerter(p, tr("NE BOUGE PLUS à %d° (demandé %d°)") % (120, 290))
+        laisser(1)
+        if os.environ.get("AXEROTOR_CAPTURE"):
+            from PIL import ImageGrab
+            f = a.fen_alarme
+            x, y = f.winfo_rootx(), f.winfo_rooty()
+            ImageGrab.grab((x, y, x + f.winfo_width(), y + f.winfo_height())).save(
+                os.path.join(os.environ["AXEROTOR_CAPTURE"], "alarme.png"))
+        dire("alarme : fenetre et son", bool(a.fen_alarme) and a.fen_alarme.winfo_viewable() == 1)
+        a.fen_alarme.fermer()
+        a.basculer_lune()                       # la Lune, levee ou non a cette heure
+        for code in LANGUES:
+            a.choisir_la_langue(code)
+            for taille in ("1578x780", "760x1160", "1050x250"):
+                a.geometry(taille)
+                laisser(0.2)
+        a.choisir_la_langue("fr")
+        a.geometry("1500x741+0+0")
+        laisser(1.5)
+        if os.environ.get("AXEROTOR_CAPTURE"):
+            from PIL import ImageGrab
+            a.fen_satellites.destroy()
+            laisser(0.8)
+            x, y = a.winfo_rootx(), a.winfo_rooty()
+            ImageGrab.grab((x, y, x + a.winfo_width(), y + a.winfo_height())).save(
+                os.path.join(os.environ["AXEROTOR_CAPTURE"], "lune.png"))
+        a.bouton_suivre()
+        laisser(0.5)
+        dire("suivi de la Lune (simulation) : " + fr(p.texte_info), p.suivi is not None and p.suivi.lune)
+        a.stop_tout()
+        a.ouvrir_telephone()
+        for oui in ("Non", "Oui"):
+            a.fen_telephone.choix.set(oui)
+            a.fen_telephone.changer()
+            laisser(0.3)
+        for code in LANGUES:
+            a.choisir_la_langue(code)
+            laisser(0.2)
+        a.choisir_la_langue("fr")
+        laisser(1)
+        if os.environ.get("AXEROTOR_CAPTURE"):
+            from PIL import ImageGrab
+            f = a.fen_telephone
+            f.lift()
+            laisser(0.8)
+            x, y = f.winfo_rootx(), f.winfo_rooty()
+            ImageGrab.grab((x, y, x + f.winfo_width(), y + f.winfo_height())).save(
+                os.path.join(os.environ["AXEROTOR_CAPTURE"], "telephone.png"))
+        reponses = queue.Queue()
+
+        def demander(corps=None):
+            import urllib.request
+            try:
+                with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(urllib.request.Request(
+                        "http://127.0.0.1:%d/%s" % (a.serveur_tel.port, "ordre" if corps else "etat"),
+                        json.dumps(corps).encode() if corps else None, {"X-Code": a.config_["tel_code"]}), timeout=5) as r:
+                    reponses.put(json.loads(r.read().decode()))
+            except Exception as e:
+                reponses.put({"erreur": str(e)})
+
+        def telephoner(corps=None):
+            threading.Thread(target=demander, args=(corps,), daemon=True).start()
+            while reponses.empty():
+                laisser(0.02)
+            return reponses.get()
+
+        p.moteur.az = 100.0                     # loin de 200, ou que le satellite ait laisse l'antenne
+        laisser(0.3)
+        etat = telephoner()
+        r = telephoner({"ordre": "tourner", "rotor": 0, "azimut": 200, "heure": etat.get("heure")})
+        laisser(0.5)
+        etat = telephoner()
+        dire("telephone : pas d'enregistrement en rotation", not telephoner(
+            {"ordre": "garder", "rotor": 0, "azimut": 200, "heure": etat.get("heure")}).get("ok") and p.reglages["descente"] is None)
+        dire("telephone : tourner (simulation) %s" % (r if not r.get("ok") else ""),
+             p.cap_vise == 200 or p.cap_vise is None and ecart_angle(p.az, 200) < 3)     # deja arrivee si elle etait tout pres
+        r = telephoner({"ordre": "stop"})
+        laisser(0.3)
+        dire("telephone : STOP (simulation) %s" % (r if not r.get("ok") else ""), r.get("ok") and not p.moteur.tourne)
+        laisser(2.5)
+        etat, ici = telephoner(), round(p.az) % 360
+        r = telephoner({"ordre": "garder", "rotor": 0, "azimut": ici, "heure": etat.get("heure")})
+        laisser(0.3)
+        dire("telephone : position de descente gardee %s" % (r if not r.get("ok") else ""), p.cap_descente() == ici)
+        p.aller(ici + 40)
+        laisser(1)
+        telephoner({"ordre": "descente", "rotor": 0, "heure": telephoner().get("heure")})
+        laisser(0.3)
+        dire("telephone : descente du mat (simulation)", p.cap_vise == ici)
+        p.stop()
         a.config_["vent_alerte"], a.vent.lieu = True, tuple(round(v, 1) for v in a.centre)
         heure = int(time.time() // 3600) * 3600
         a.vent.prevision = vent.Prevision({"current": {"wind_gusts_10m": 48}, "hourly": {
@@ -6028,7 +7153,9 @@ def autotest(rapport):
         a.stop_tout()
         a.quitter()
         dire("fermeture", True)
-        dire("reglages gardes", os.path.getsize(FICHIER_CONFIG) > 500)
+        dire("reglages gardes, avec leur copie", all(
+            os.path.getsize(f) > 500 for f in (FICHIER_CONFIG, veille.fichier_secours(FICHIER_CONFIG))))
+        dire("journal du jour", os.listdir(os.path.join(provisoire, "journaux")) != [])
         if serial is not None:
             dire("ports COM : %d" % len(list(list_ports.comports())), True)
         else:

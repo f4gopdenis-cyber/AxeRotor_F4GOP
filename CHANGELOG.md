@@ -1,10 +1,56 @@
 # Nouveautés
 
-## Prochaine version
+## Version 0.42
 - **Alerte de vent fort** : AxeRotor lit les rafales prévues pour votre région et vous prévient par un bandeau et un bip. **Mettre au parking** en un clic ; l'antenne ne part jamais toute seule. À activer dans **Options avancées → Vent** (seuil, heures d'avance, rappel, bip).
 - Prévisions d'Open-Meteo.com (CC BY 4.0) : seule une position arrondie à 10 km environ est envoyée, et seulement si l'alerte est activée. C'est une prévision à 10 m du sol, pas une mesure sur le pylône.
 
 *Strong wind warning: AxeRotor reads the forecast gusts for your area and warns you with a banner and a beep. Park with one click; the antenna never moves on its own. Turn it on in Advanced options → Wind. Forecasts come from Open-Meteo.com (CC BY 4.0); only a position rounded to about 10 km is sent, and only when the warning is on. This is a forecast at 10 m above ground, not a measurement on your tower.*
+
+## Version 0.41
+- **Doppler : huit radios de plus**, dans **Radio et Doppler** → **Modèle** : Icom IC-9100, IC-910H, IC-7110, IC-7100, IC-7000 et IC-905, Yaesu FT-991A et FTX-1.
+- Les IC-7000, IC-7100, IC-7110, FT-991A et FTX-1 passent en split : elles n'écoutent pas pendant que vous parlez, vous n'entendrez donc pas votre retour. Pour l'IC-905, seule la réception est corrigée.
+- **Ces huit radios n'ont été essayées qu'avec des radios fictives.** Commencez par **Essayer la radio**, qui n'émet pas, et vérifiez la fréquence affichée avant d'émettre. Vos retours sont les bienvenus.
+- **Menu du clic droit plus court** : les directions et Park n'y sont plus, puisqu'ils ont déjà leurs boutons. Ils restent dans le menu de la toute petite fenêtre, qui n'a pas ces boutons.
+
+*Doppler: eight more radios, in Radio and Doppler → Model: Icom IC-9100, IC-910H, IC-7110, IC-7100, IC-7000 and IC-905, Yaesu FT-991A and FTX-1. The IC-7000, IC-7100, IC-7110, FT-991A and FTX-1 use split: they cannot listen while you talk, so you will not hear your own signal. On the IC-905, only reception is corrected. These eight radios were tested with simulated radios only: start with Test the radio, which does not transmit, and check the displayed frequency before transmitting. Reports are welcome. Shorter right-click menu: the directions and Park are gone, since they already have buttons; they stay in the menu of the very small window, which has no such buttons.*
+
+## Version 0.40
+- **Descente du mât**, sur la page du téléphone : tournez l'antenne au bon endroit, attendez l'arrêt, puis **Enregistrer cette position** et confirmez. Ensuite, un appui sur **Descente du mât** y ramène l'antenne. Une position par rotor, gardée à part du parking.
+- Une fois l'antenne en place, la page rappelle de couper le boîtier avant de toucher au mât. Sur le PC : clic droit dans la fenêtre → **Descente du mât**.
+- Essayé seulement en simulation : vos retours sont les bienvenus.
+
+*Lower the mast, on the phone page: turn the antenna to the right place, wait until it stops, then tap Save this position and confirm. After that, one tap on Lower the mast brings the antenna back there. One position per rotator, separate from parking. Once in place, the page reminds you to switch off the controller before touching the mast. On the PC: right-click in the window → Lower the mast. Tested in simulation only: reports are welcome.*
+
+## Version 0.39
+- **Correction Doppler** pour les satellites, avec un **Icom IC-9700** ou un **Kenwood TS-2000** : clic droit dans la fenêtre → **Radio et Doppler**, choisissez la radio et son port, puis **Essayer la radio**. Pendant le passage, cliquez sur **DOPPLER OFF** pour le mettre sur **ON**.
+- Tournez le bouton de réception : l'émission suit, même sur les bandes inversées. **−** et **+** décalent l'émission de 100 Hz pour retrouver votre voix. AxeRotor ne passe jamais la radio en émission.
+- Fréquences de 9 satellites déjà remplies (listes de l'AMSAT) ; un clic pour les changer ou remplir celles d'un autre satellite.
+- À la fin du passage, le Doppler se coupe seul. Si vous coupez le mode satellite sur la radio, AxeRotor n'y touche plus.
+- **Pas encore essayé sur un vrai passage.** Les commandes ont été essayées sur un vrai IC-9700 ; le TS-2000 seulement avec une radio fictive. Commencez en réception seule, et vérifiez toujours la fréquence affichée par la radio avant d'émettre. Vos retours sont les bienvenus.
+
+*Doppler correction for satellites with an Icom IC-9700 or a Kenwood TS-2000: right-click in the window → Radio and Doppler, choose the radio and its port, then Test the radio. During the pass, click DOPPLER OFF to turn it ON. Turn the receive dial and the transmit frequency follows, on inverting transponders too; − and + shift the transmit frequency by 100 Hz. AxeRotor never keys the transmitter. Frequencies of 9 satellites are included (AMSAT lists) and can be changed. Not yet tested on a real pass: commands were tested on a real IC-9700, the TS-2000 with a simulated radio only. Start with receive only, and always check the frequency on the radio before transmitting. Reports are welcome.*
+
+## Version 0.38
+- **Alarme** : si l'antenne se bloque ou si la liaison tombe, trois bips et une fenêtre rouge qui passe devant tout, même si AxeRotor est réduit. Les bips se répètent 2 minutes au plus, jusqu'à **J'ai vu** ou **STOP**. Antenne arrêtée, une coupure de moins de 10 secondes ne sonne pas. Le son se coupe et s'essaie dans **Options avancées → Général**.
+- **Réglages protégés** : une coupure de courant ne peut plus les effacer. Une copie de secours est gardée à côté, et reprise toute seule si le fichier est abîmé.
+- **Journal gardé 7 jours** dans le dossier `journaux`, à côté du programme : **Journal → Jours précédents**.
+
+*Alarm: if the antenna gets stuck or the connection drops, three beeps and a red window in front of everything. Beeps repeat for up to 2 minutes, until "Got it" or STOP; the sound can be turned off in Advanced options → General. Settings survive a power cut: a backup copy is kept and restored automatically. The log is kept for 7 days in the "journaux" folder (Log → Previous days).*
+
+## Version 0.37
+- **Suivi de la Lune** pour l'EME : bouton **Lune**, puis **SUIVRE**. L'antenne attend le lever, suit la Lune degré par degré jusqu'au coucher, puis va au parking. Le radar montre la Lune et sa phase ; la carte montre les pays qui la voient en même temps que vous.
+- Distance, perte due à la distance et lever suivant affichés. Pas besoin d'Internet.
+- Suivi essayé seulement en simulation : vos retours sont les bienvenus.
+
+*Moon tracking for EME: click Moon, then TRACK. The antenna waits for moonrise, follows the Moon in 1° steps until it sets, then parks. The map shows which countries see the Moon at the same time as you. Distance, loss due to distance and next rise are shown. No Internet needed. Tested in simulation only: reports are welcome.*
+
+## Version 0.36
+- **AxeRotor sur le téléphone** : azimut en direct, gros bouton **STOP**, 10° à gauche, 10° à droite et **Tourner**, sans rien installer. **Réglages → Téléphone**, choisissez **Oui**, puis scannez le QR code. Le téléphone doit être en Wi-Fi sur la même box que le PC ; le PC peut rester en Ethernet.
+- Coupé par défaut et protégé par un code. La première fois, Windows demande d'autoriser AxeRotor sur le réseau : acceptez.
+- STOP arrête tous les rotors. Si la liaison avec le PC est coupée, la page le dit en rouge : arrêtez alors au boîtier. Un ordre de rotation arrivé trop tard est refusé.
+- Avant de tourner, vérifiez que personne n'est sur le pylône. L'arrêt du boîtier reste la vraie sécurité. Essayé seulement en simulation : vos retours sont les bienvenus.
+
+*AxeRotor on your phone: live azimuth, a large STOP button, 10° left or right and Rotate, with nothing to install. Settings → Phone, choose Yes, then scan the QR code. The phone must be on the Wi-Fi of the same router as the PC. Off by default and protected by a code; Windows asks for network permission the first time. If the link to the PC is lost, the page says so in red: stop at the controller. Late rotation commands are refused. Make sure nobody is on the tower before rotating. Tested in simulation only: reports are welcome.*
 
 ## Version 0.35
 - **Nouvelle vue du ciel en radar** pour les satellites : faisceau de l'antenne avec sa traînée, trajectoire en couleur, satellite dessiné. Heures du lever, du maximum et du coucher à droite, compte à rebours en grand. Elle prend les couleurs de votre style.
