@@ -4,7 +4,7 @@
 
 **Programme Windows et Linux pour piloter un ou deux rotors d'antenne.** — [English below](#english)
 
-📘 **[Notice d'utilisation (PDF, 17 pages)](docs/AxeRotor_F4GOP_Notice.pdf)** · [Nouveautés](CHANGELOG.md)
+📘 **[Notice d'utilisation (PDF, 18 pages)](docs/AxeRotor_F4GOP_Notice.pdf)** · [Nouveautés](CHANGELOG.md)
 
 ![Fenêtre principale](docs/fenetre.png)
 
@@ -105,7 +105,7 @@ Les satellites très hauts (plus de 225 minutes par tour) ne sont pas suivis.
 2. Pendant un passage, cliquez sur **DOPPLER OFF** : il passe à **ON** et la radio se met en mode satellite, MAIN en réception, SUB en émission. Sans mode satellite, elle se met en split : VFO A en réception, VFO B en émission (MAIN et SUB sur le FTX-1).
 3. Tournez le bouton de réception : l'émission suit. **−** et **+** la décalent de 100 Hz.
 
-Adresses CI-V, celles d'usine : IC-9700 **A2**, IC-9100 **7C**, IC-910H **60**, IC-7110 **BA**, IC-7100 **88**, IC-7000 **70**, IC-905 **AC**. TS-2000 : câble complet, avec RTS et CTS ; vitesse au menu 56. Yaesu : choisissez le port **Enhanced**, jamais le port Standard. IC-7000 et IC-7100 : le son peut se couper un court instant quand l'émission est réglée, toutes les 5 secondes au plus. Les fréquences viennent des listes de l'[AMSAT](https://www.amsat.org/linear-satellite-frequency-summary/) ; cliquez sur une ligne pour les changer.
+Adresses CI-V, celles d'usine : IC-9700 **A2**, IC-9100 **7C**, IC-910H **60**, IC-7110 **BA**, IC-7100 **88**, IC-7000 **70**, IC-905 **AC**. TS-2000 : câble complet, avec RTS et CTS ; vitesse au menu 56. Yaesu : choisissez le port **Enhanced**, jamais le port Standard, qui peut faire passer la radio en émission. IC-7000 et IC-7100 : le son peut se couper un court instant quand l'émission est réglée, toutes les 5 secondes au plus. Les fréquences viennent des listes de l'[AMSAT](https://www.amsat.org/linear-satellite-frequency-summary/) ; cliquez sur une ligne pour les changer.
 
 AxeRotor ne passe jamais la radio en émission. Vérifiez toujours la fréquence affichée par la radio avant d'émettre.
 
@@ -229,7 +229,7 @@ Click **Satellites**, choose one, then **TRACK**: the antenna moves into place 2
 2. During a pass, click **DOPPLER OFF**: it turns **ON** and the radio goes into satellite mode, MAIN receiving, SUB transmitting. Radios without a satellite mode use split: VFO A receives, VFO B transmits (MAIN and SUB on the FTX-1).
 3. Turn the receive dial: the transmit frequency follows. **−** and **+** shift it by 100 Hz.
 
-Factory CI-V addresses: IC-9700 **A2**, IC-9100 **7C**, IC-910H **60**, IC-7110 **BA**, IC-7100 **88**, IC-7000 **70**, IC-905 **AC**. TS-2000: full cable, with RTS and CTS; speed in menu 56. Yaesu: choose the **Enhanced** port, never the Standard one. IC-7000 and IC-7100: the audio may drop briefly when the transmit frequency is set, every 5 seconds at most. Frequencies come from the [AMSAT](https://www.amsat.org/linear-satellite-frequency-summary/) lists; click a line to change them.
+Factory CI-V addresses: IC-9700 **A2**, IC-9100 **7C**, IC-910H **60**, IC-7110 **BA**, IC-7100 **88**, IC-7000 **70**, IC-905 **AC**. TS-2000: full cable, with RTS and CTS; speed in menu 56. Yaesu: choose the **Enhanced** port, never the Standard one, which can key the transmitter. IC-7000 and IC-7100: the audio may drop briefly when the transmit frequency is set, every 5 seconds at most. Frequencies come from the [AMSAT](https://www.amsat.org/linear-satellite-frequency-summary/) lists; click a line to change them.
 
 AxeRotor never keys the transmitter. Start with receive only, and always check the frequency on the radio before transmitting.
 
