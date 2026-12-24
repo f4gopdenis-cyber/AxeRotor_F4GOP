@@ -61,6 +61,7 @@ AxeRotor écoute sur les mêmes ports UDP que PstRotator : 12000 et 12040 pour l
 - Recherche d'un OM par son **indicatif** : position du pays sans compte, position de l'OM avec un compte HamQTH (gratuit) ou un abonnement XML QRZ.com. Les mots de passe restent sur votre PC (chiffrés sous Windows) et ne vont qu'à leur site.
 - Carte dessinée ou **photo satellite** de la Terre (clic droit → Fond), avec la ligne grise en temps réel, ou votre logo à la place.
 - **Poursuite de satellites** radioamateurs et de l'ISS : prochains passages, vue du ciel et suivi automatique, en azimut et élévation ou en azimut seul (essayé seulement en simulation).
+- **Correction Doppler** pendant un passage, avec un Icom IC-9700 ou un Kenwood TS-2000 (pas encore essayé sur un vrai passage).
 - **Suivi de la Lune** pour l'EME, sans Internet (essayé seulement en simulation).
 - Deuxième antenne décalée sur le même mât.
 - Fenêtre réductible jusqu'à un bandeau avec toutes les commandes.
@@ -85,7 +86,22 @@ AxeRotor écoute sur les mêmes ports UDP que PstRotator : 12000 et 12040 pour l
 
 **Lune (EME) :** cliquez sur **Lune**, puis **SUIVRE**. Même suivi que pour un satellite, degré par degré, du lever au coucher. La carte entoure les pays qui voient la Lune en même temps que vous.
 
-AxeRotor tourne l'antenne mais ne corrige pas la fréquence de la radio (Doppler). Les satellites très hauts (plus de 225 minutes par tour) ne sont pas suivis.
+Les satellites très hauts (plus de 225 minutes par tour) ne sont pas suivis.
+
+## Radio et Doppler
+
+| Radio | État |
+|---|---|
+| Icom IC-9700, en USB | Commandes essayées sur une vraie radio, pas encore sur un vrai passage |
+| Kenwood TS-2000, prise COM | Essayé seulement avec une radio fictive |
+
+1. Clic droit dans la fenêtre → **Radio et Doppler**. Choisissez la radio et son port, puis **Essayer la radio** : l'essai n'émet pas et remet la radio comme avant.
+2. Pendant un passage, cliquez sur **DOPPLER OFF** : il passe à **ON** et la radio se met en mode satellite, MAIN en réception, SUB en émission.
+3. Tournez le bouton de réception : l'émission suit. **−** et **+** la décalent de 100 Hz.
+
+IC-9700 : adresse CI-V **A2**, celle d'usine. TS-2000 : câble complet, avec RTS et CTS ; vitesse au menu 56. Les fréquences viennent des listes de l'[AMSAT](https://www.amsat.org/linear-satellite-frequency-summary/) ; cliquez sur une ligne pour les changer.
+
+AxeRotor ne passe jamais la radio en émission. Vérifiez toujours la fréquence affichée par la radio avant d'émettre.
 
 ## Sur le téléphone
 
