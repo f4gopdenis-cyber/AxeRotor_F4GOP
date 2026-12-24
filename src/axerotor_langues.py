@@ -607,6 +607,10 @@ _T = {
         "290/45: azimuth and elevation.  /45: elevation", "290/45: Azimut und Elevation.  /45: Elevation",
         "290/45: azimut y elevación.  /45: elevación", "290/45: azimut ed elevazione.  /45: elevazione",
         "290/45: азимут и угол места.  /45: угол места", "290/45：方位角和仰角。/45：仰角"),
+    "Tape une élévation en degrés, par exemple 45": (
+        "Type an elevation in degrees, for example 45", "Elevation in Grad eingeben, zum Beispiel 45",
+        "Escribe una elevación en grados, por ejemplo 45", "Scrivi un'elevazione in gradi, per esempio 45",
+        "Введите угол места в градусах, например 45", "输入仰角度数，例如 45"),
     "Élévation vers %d°": ("Elevation to %d°", "Elevation nach %d°", "Elevación hacia %d°", "Elevazione verso %d°",
                            "Угол места к %d°", "仰角转向 %d°"),
     "Vers azimut %d°, élévation %d°": (

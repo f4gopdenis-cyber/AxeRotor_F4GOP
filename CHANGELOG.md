@@ -1,5 +1,11 @@
 # Nouveautés
 
+## Version 0.31
+- Rotors azimut + élévation : un **grand écran d'élévation** à côté de la carte remplace le petit cadran. Cadran de 0 à 90° ou de 0 à 180° selon le réglage du rotor, valeur en grand, case **EL** avec **GO**, − 5° / + 5°, et 0°, 45°, 90° en un clic.
+- La fenêtre s'élargit quand on choisit l'élévation dans les réglages. Rien ne change pour un rotor en azimut seul.
+
+*Azimuth + elevation rotators: a large elevation display next to the map replaces the small dial. 0 to 90° or 0 to 180° dial, large value, EL box with GO, − 5° / + 5°, and 0°, 45°, 90° buttons. Nothing changes for azimuth-only rotators.*
+
 ## Version 0.30
 - Rotors **azimut + élévation** (Yaesu G-5500, G-5500DC…), avec une interface GS-232A, GS-232B ou ERC réglée en GS-232. Dans **Réglages**, choisissez **Élévation : 0 à 90° ou 0 à 180°**, puis **Connecter**.
 - Cadran d'élévation sous la carte : cliquez dessus, ou utilisez ▲ ▼ (5°). On peut aussi taper `290/45` (azimut et élévation) ou `/45` (élévation seule).

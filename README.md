@@ -45,6 +45,8 @@ Ensuite, le programme se met à jour par un bandeau, en un clic. Vos réglages e
 
 **Rotor azimut + élévation** : dans Réglages, laissez le boîtier sur **Automatique**, choisissez **Élévation : 0 à 90°** ou **0 à 180°**, puis **Connecter**. Élévation possible aussi, non testée, par Hamlib : SPID RAS / BIG-RAS, M2 RC2800, Easycom 2, Radant, NET rotctl.
 
+![Écran d'élévation](docs/elevation.png)
+
 ## Autres logiciels
 
 AxeRotor écoute sur les mêmes ports UDP que PstRotator : 12000 et 12040 pour le rotor 1, 12002 et 12041 pour le rotor 2. Réglez votre logiciel (OpsLog, Log4OM, N1MM+, DXLog.net…) comme pour PstRotator, et fermez PstRotator.
