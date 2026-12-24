@@ -4,6 +4,8 @@
 
 **Programme Windows et Linux pour piloter un ou deux rotors d'antenne.** — [English below](#english)
 
+📘 **[Notice d'utilisation (PDF, 11 pages)](docs/AxeRotor_F4GOP_Notice.pdf)** · [Nouveautés](CHANGELOG.md)
+
 ![Fenêtre principale](docs/fenetre.png)
 
 ## Téléchargement
@@ -47,6 +49,8 @@ Ensuite, le programme se met à jour par un bandeau, en un clic. Vos réglages e
 
 ![Écran d'élévation](docs/elevation.png)
 
+**Changer l'élévation** : cliquez sur le cadran, ou tapez `290/45` (azimut et élévation) ou `/45` (élévation seule).
+
 ## Autres logiciels
 
 AxeRotor écoute sur les mêmes ports UDP que PstRotator : 12000 et 12040 pour le rotor 1, 12002 et 12041 pour le rotor 2. Réglez votre logiciel (OpsLog, Log4OM, N1MM+, DXLog.net…) comme pour PstRotator, et fermez PstRotator.
@@ -59,10 +63,11 @@ AxeRotor écoute sur les mêmes ports UDP que PstRotator : 12000 et 12040 pour l
 - **Poursuite de satellites** radioamateurs et de l'ISS : prochains passages, vue du ciel et suivi automatique, en azimut et élévation ou en azimut seul (essayé seulement en simulation).
 - Deuxième antenne décalée sur le même mât.
 - Fenêtre réductible jusqu'à un bandeau avec toutes les commandes.
-- 14 styles (dont 8 néon), 7 aiguilles, 5 formes et 3 tailles de boutons, couleurs et polices au choix.
+- 14 styles (dont 8 néon), 7 aiguilles, 5 formes et 3 tailles de boutons, couleurs et polices au choix. Tout se règle par un clic droit dans la fenêtre.
 - Français, anglais, allemand, espagnol, italien, russe, chinois. Les traductions sont automatiques : corrections bienvenues.
 
 ![Bandeau](docs/bandeau.png)
+![Formes des boutons](docs/boutons.jpg)
 ![Styles](docs/styles.jpg)
 ![Styles néon](docs/neon.jpg)
 ![Photo satellite](docs/photo.jpg)
@@ -74,6 +79,8 @@ AxeRotor écoute sur les mêmes ports UDP que PstRotator : 12000 et 12040 pour l
 1. Cliquez sur **Satellites**, choisissez le satellite, puis **SUIVRE**. L'antenne se place 2 minutes avant le lever, suit le satellite, puis va au parking.
 2. **Tout voir** montre les passages des 24 heures, la liste des satellites (clic pour cocher, clic droit pour retirer) et les réglages du suivi.
 3. L'heure du PC et le locator doivent être justes. Les orbites viennent de [CelesTrak](https://celestrak.org/), une fois par jour ; sans Internet, les dernières servent encore 30 jours.
+
+![Prochains passages](docs/passages.png)
 
 AxeRotor tourne l'antenne mais ne corrige pas la fréquence de la radio (Doppler). Les satellites très hauts (plus de 225 minutes par tour) ne sont pas suivis.
 
@@ -101,7 +108,7 @@ Licence [GNU GPL v3](LICENSE). Composants tiers : [THIRD_PARTY.md](THIRD_PARTY.m
 
 ## English
 
-**Windows and Linux program to control one or two antenna rotators.**
+**Windows and Linux program to control one or two antenna rotators.** — [User guide (PDF, in French)](docs/AxeRotor_F4GOP_Notice.pdf)
 
 ![Main window](docs/window.png)
 
@@ -144,9 +151,15 @@ After that, a banner offers each update: one click installs it. Your settings an
 
 **Azimuth + elevation rotator**: in Settings, leave the controller on **Automatic**, choose **Elevation: 0 to 90°** or **0 to 180°**, then **Connect**. Elevation is also possible, untested, through Hamlib: SPID RAS / BIG-RAS, M2 RC2800, Easycom 2, Radant, NET rotctl.
 
+**Changing the elevation**: click the dial, or type `290/45` (azimuth and elevation) or `/45` (elevation only).
+
 ### Other software
 
 AxeRotor listens on the same UDP ports as PstRotator: 12000 and 12040 for rotator 1, 12002 and 12041 for rotator 2. Set up your software (OpsLog, Log4OM, N1MM+, DXLog.net…) as you would for PstRotator, and close PstRotator.
+
+### Look
+
+Right-click in the window: 14 screen styles (8 of them neon), drawn map or satellite photo of the Earth, 7 needles, 5 button shapes and 3 sizes, 7 languages. The window shrinks down to a small banner with all the controls.
 
 ### Finding a station by its callsign
 

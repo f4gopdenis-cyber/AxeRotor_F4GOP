@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<!-- Source de docs/AxeRotor_F4GOP_Notice.pdf. Pour refaire le PDF, depuis ce dossier :
+     chromium --headless --no-pdf-header-footer --print-to-pdf=../AxeRotor_F4GOP_Notice.pdf notice.html -->
+<html lang="fr"><head><meta charset="utf-8"><title>AxeRotor F4GOP 0.35 : notice d'utilisation</title>
+<style>
+@page{size:A4;margin:0}
+*{box-sizing:border-box}
+body{margin:0;font:10.3pt/1.5 Inter,"Segoe UI",Arial,sans-serif;color:#1b2540;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.p{width:210mm;height:297mm;padding:17mm 18mm 20mm;position:relative;overflow:hidden;break-after:page}
+.p:last-child{break-after:auto}
+.p>footer{position:absolute;left:18mm;right:18mm;bottom:9mm;display:flex;justify-content:space-between;font-size:8pt;color:#66708a}
+h1{font-size:20pt;line-height:1.2;margin:0 0 5mm;color:#10204a}
+h2{font-size:12.5pt;margin:6mm 0 1.5mm;color:#1a4fa8}
+p{margin:0 0 2.6mm}ul,ol{margin:0 0 3mm;padding-left:5.5mm}li{margin-bottom:1.1mm}
+img{display:block;max-width:100%;border-radius:2mm}
+figure{margin:0 0 4mm}figcaption{font-size:8.6pt;color:#59647f;margin-top:1.3mm}
+table{border-collapse:collapse;width:100%;font-size:9.4pt;margin:0 0 4mm}
+th{text-align:left;color:#10204a;border-bottom:.5mm solid #10204a;padding:1.4mm 2mm 1.4mm 0}
+td{border-bottom:.2mm solid #cdd4e4;padding:1.5mm 2mm 1.5mm 0;vertical-align:top}
+.att{background:#fdeeee;border-radius:2mm;padding:3.5mm 4.5mm;margin:0 0 4mm}.att b:first-child{color:#b01e36}
+.note{background:#eef3fc;border-radius:2mm;padding:3.5mm 4.5mm;margin:0 0 4mm}
+.att p:last-child,.note p:last-child,.att ul:last-child{margin-bottom:0}
+.deux{display:grid;grid-template-columns:1fr 1fr;gap:7mm}
+.couv{background:#0b1029;color:#fff;padding:22mm 20mm}.couv h1{color:#fff;font-size:34pt;margin:7mm 0 2mm}
+.couv .s{font-size:14pt;color:#b9c6ea;margin-bottom:10mm}.couv img.l{width:46mm}
+.couv .b{position:absolute;left:20mm;right:20mm;bottom:18mm;display:flex;justify-content:space-between;color:#b9c6ea;font-size:10pt}
+.som{list-style:none;padding:0;font-size:11pt}.som li{display:flex;justify-content:space-between;border-bottom:.2mm solid #cdd4e4;padding:2mm 0;margin:0}
+.som a{color:inherit;text-decoration:none}
+a{color:#1a4fa8}
+</style></head><body>
+
+<section class="p couv">
+<img class="l" src="../logo.png" alt="">
+<h1>AxeRotor F4GOP</h1>
+<div class="s">Notice d'utilisation, version 0.35</div>
+<img src="fenetre.jpg" alt="Fenêtre principale">
+<div class="b"><span>Pilotage de rotors d'antenne<br>pour Windows et Linux</span><span style="text-align:right">Denis, F4GOP<br>Décembre 2026</span></div>
+</section>
+
+<section class="p">
+<h1>Avant de commencer</h1>
+<div class="att"><p><b>Surveillez toujours votre antenne</b> et gardez la main sur l'arrêt du boîtier, surtout au premier essai. Vérifiez que rien ne gêne la rotation et que les câbles ont assez de mou.</p>
+<ul><li>L'élévation et la poursuite de satellites n'ont été essayées qu'en simulation et avec un boîtier fictif.</li>
+<li>La poursuite d'un satellite peut faire partir l'antenne toute seule, à l'heure prévue.</li>
+<li>Le programme est gratuit et fourni sans garantie.</li></ul></div>
+<h2>Sommaire</h2>
+<ul class="som">
+<li><a href="#i">Installer AxeRotor</a><span>3</span></li>
+<li><a href="#b">Brancher un rotor</a><span>4</span></li>
+<li><a href="#t">Tourner l'antenne</a><span>5</span></li>
+<li><a href="#e">Azimut et élévation</a><span>6</span></li>
+<li><a href="#s">Suivre un satellite</a><span>7</span></li>
+<li><a href="#a">Changer l'apparence</a><span>9</span></li>
+<li><a href="#o">Autres logiciels et options avancées</a><span>10</span></li>
+<li><a href="#d">En cas de problème</a><span>11</span></li>
+</ul>
+<h2>Ce que fait AxeRotor</h2>
+<p>AxeRotor pilote un ou deux rotors depuis une carte du monde centrée sur votre station. Il trouve l'azimut d'un correspondant par son indicatif ou son locator, suit les satellites radioamateurs et reçoit les ordres de votre logiciel de trafic.</p>
+<p>Les captures de cette notice sont faites en simulation, avec un locator d'exemple (JN18DU) et des passages de satellites fictifs.</p>
+<footer><span>AxeRotor F4GOP 0.35</span><span>2</span></footer></section>
+
+<section class="p" id="i">
+<h1>Installer AxeRotor</h1>
+<p>Téléchargez le fichier de votre PC (64 bits) sur <a href="https://github.com/f4gopdenis-cyber/AxeRotor_F4GOP/releases/latest">github.com/f4gopdenis-cyber/AxeRotor_F4GOP</a>, rubrique Releases.</p>
+<table><tr><th>Votre PC</th><th>Fichier</th></tr>
+<tr><td>Windows 10 ou 11</td><td>AxeRotor_F4GOP_Windows.zip</td></tr>
+<tr><td>Windows 7 ou 8</td><td>AxeRotor_F4GOP_Win7.zip</td></tr>
+<tr><td>Linux (Ubuntu 22.04 et plus récents, Debian 12, Mint 21…)</td><td>AxeRotor_F4GOP_Linux.tar.gz</td></tr></table>
+<h2>Windows</h2>
+<ol><li>Décompressez le dossier <b>AxeRotor_F4GOP</b> où vous voulez (Documents, Bureau…), mais pas dans « Program Files ».</li>
+<li>Lancez <b>AxeRotor_F4GOP.exe</b>. Si Windows affiche un avertissement : « Informations complémentaires », puis « Exécuter quand même ».</li>
+<li>Donnez votre indicatif et votre locator. La carte se centre sur votre station.</li></ol>
+<p>Windows 7 doit avoir le Service Pack 1 et ses mises à jour (KB2533623). Cette version n'a pas encore été essayée sur un vrai Windows 7.</p>
+<h2>Linux</h2>
+<ol><li>Ouvrez l'archive dans votre dossier personnel, puis lancez <b>AxeRotor_F4GOP</b>. Pour l'ajouter au menu : <code>sh installer_menu.sh</code></li>
+<li>Pour le port USB : <code>sudo usermod -aG dialout $USER</code>, puis redémarrez. Le port s'appelle par exemple <code>/dev/ttyUSB0</code>.</li>
+<li>Pour les boîtiers par Hamlib seulement : <code>sudo apt install libhamlib-utils</code></li></ol>
+<h2>Mises à jour</h2>
+<p>AxeRotor cherche une nouvelle version au démarrage, puis toutes les 6 heures. Un bandeau prévient, un clic l'installe. Vos réglages et votre logo sont gardés. Vous pouvez aussi faire un clic droit dans la fenêtre, puis <b>Rechercher une mise à jour</b>.</p>
+<h2>Essayer sans antenne</h2>
+<p>Dans <b>Réglages → Options avancées → Général</b>, mettez <b>Simulation</b> sur « Oui ». Tout fonctionne à l'écran, mais aucune antenne ne bouge. Remettez « Non » pour piloter votre rotor.</p>
+<footer><span>AxeRotor F4GOP 0.35</span><span>3</span></footer></section>
+
+<section class="p" id="b">
+<h1>Brancher un rotor</h1>
+<div class="deux"><div>
+<p>Cliquez sur <b>Réglages</b>, en haut à droite.</p>
+<ol><li>Donnez un nom au rotor.</li>
+<li>Choisissez <b>USB / port COM</b> et le port, ou <b>Réseau</b> avec l'adresse IP et le port (4533 d'habitude).</li>
+<li>Laissez le boîtier sur <b>Automatique</b> pour un GS-232 ou un Prosistel. Pour un autre modèle, choisissez-le dans la liste.</li>
+<li>Avec deux antennes sur le même mât, donnez le décalage de la deuxième, par exemple +90.</li>
+<li>Pour un rotor azimut et élévation, choisissez <b>0 à 90°</b> ou <b>0 à 180°</b>.</li>
+<li>Cliquez sur <b>Connecter</b>. AxeRotor cherche le protocole et la vitesse, puis affiche la position trouvée. Cette recherche ne fait pas tourner l'antenne.</li></ol>
+<p>Fermez d'abord PstRotator ou tout autre logiciel qui utilise le même port.</p>
+</div><figure><img src="../reglages.png" alt="Fenêtre Réglages" style="max-height:103mm"><figcaption>La fenêtre Réglages, avec les deux rotors.</figcaption></figure></div>
+<h2>Boîtiers</h2>
+<table><tr><th style="width:62%">Boîtier</th><th>Essai</th></tr>
+<tr><td>D Prosistel (Visual Rotor), port COM</td><td>En vrai, avec un Yaesu G-1000DXC</td></tr>
+<tr><td>Yaesu GS-232A, par le réseau</td><td>En vrai, avec un Yaesu G-450 et un boîtier fait maison par F4GOP</td></tr>
+<tr><td>Yaesu GS-232A par port COM, GS-232B</td><td>Boîtier simulé seulement</td></tr>
+<tr><td>Yaesu G-5500 et G-5500DC avec GS-232A, GS-232B ou ERC réglée en GS-232</td><td>Boîtier simulé seulement</td></tr>
+<tr><td>Hamlib NET rotctl, par le réseau</td><td>Rotor fictif de Hamlib seulement</td></tr>
+<tr><td>HyGain DCU-1, DCU-2 / DCU-3, Green Heron RT-21, Rotor-EZ, ERC DF9GR, SPID RAK / RAU, SPID RAS / BIG-RAS, M2 RC2800, Easycom 1 et 2, Radant AZ-1, SARtek</td><td>Non testé : vos retours sont les bienvenus</td></tr></table>
+<footer><span>AxeRotor F4GOP 0.35</span><span>4</span></footer></section>
+
+<section class="p" id="t">
+<h1>Tourner l'antenne</h1>
+<table><tr><th style="width:40%">Pour</th><th>Faites</th></tr>
+<tr><td>Viser un endroit</td><td>Cliquez sur la carte.</td></tr>
+<tr><td>Viser un azimut</td><td>Tapez 290, puis <b>Tourner</b> ou Entrée.</td></tr>
+<tr><td>Viser un locator</td><td>Tapez FN20 : l'azimut et la distance s'affichent. Puis <b>Tourner</b>.</td></tr>
+<tr><td>Viser un OM</td><td>Tapez son indicatif, par exemple W1AW. L'antenne ne part que si vous cliquez sur <b>Tourner</b>.</td></tr>
+<tr><td>Passer par le chemin long</td><td>Cliquez sur <b>long</b>, sous la distance, avant de tourner.</td></tr>
+<tr><td>Corriger un peu</td><td><b>◀ 10°</b> et <b>10° ▶</b>.</td></tr>
+<tr><td>Rejoindre une direction gardée</td><td>Cliquez sur un des 12 boutons (USA Est, Japon…).</td></tr>
+<tr><td>Mettre l'antenne au repos</td><td><b>Park</b>.</td></tr>
+<tr><td><b>Arrêter tout de suite</b></td><td><b>STOP</b>, ou la touche <b>Échap</b>.</td></tr></table>
+<h2>Les directions en mémoire</h2>
+<p>Un clic sur <b>+</b> crée une direction. Un clic droit sur un bouton permet de la modifier et de changer sa couleur. Les directions d'origine sont calculées depuis votre locator.</p>
+<h2>Indicatifs</h2>
+<p>Sans compte, AxeRotor donne la position du pays, marquée « ≈ ». Avec un compte HamQTH (gratuit) ou un abonnement XML QRZ.com (payant), il donne la position de l'OM. Les comptes se règlent dans <b>Options avancées → Annuaires</b>. Les mots de passe restent sur votre PC et ne vont qu'à leur site.</p>
+<h2>Deux rotors, deux antennes</h2>
+<p>Les boutons du haut choisissent le rotor. Le bouton <b>Ant. 1</b> passe à la deuxième antenne du même mât : les ordres visent alors avec celle-ci, en tenant compte du décalage.</p>
+<h2>Sécurités</h2>
+<ul><li>AxeRotor ne dépasse pas les limites réglées et connaît la butée (trait rouge sur la carte).</li>
+<li>Il envoie un arrêt si l'antenne ne bouge plus pendant 8 secondes, ou si sa position est perdue pendant la rotation.</li>
+<li>S'il affiche <b>TOURNE ENCORE APRÈS LE STOP</b> ou <b>STOP NON ENVOYÉ</b>, coupez tout de suite au boîtier.</li></ul>
+<footer><span>AxeRotor F4GOP 0.35</span><span>5</span></footer></section>
+
+<section class="p" id="e">
+<h1>Azimut et élévation</h1>
+<figure><img src="elevation.jpg" alt="Écran d'élévation"><figcaption>Un grand écran d'élévation s'ouvre à côté de la carte.</figcaption></figure>
+<div class="att"><p><b>Essayé seulement avec un boîtier simulé.</b> Au premier essai sur un vrai rotor, faites de petits mouvements en regardant l'antenne, la main sur l'arrêt du boîtier.</p></div>
+<h2>Régler un G-5500 ou G-5500DC</h2>
+<ol><li>Interface ERC : réglez-la en mode GS-232. Son mode DCU-1 n'a pas l'élévation.</li>
+<li>Dans <b>Réglages</b>, laissez le boîtier sur <b>Automatique</b> et choisissez <b>Élévation : 0 à 180°</b>, ou <b>0 à 90°</b>.</li>
+<li>Cliquez sur <b>Connecter</b>.</li></ol>
+<p>L'élévation est aussi possible par Hamlib, sans avoir été testée : SPID RAS / BIG-RAS, M2 RC2800, Easycom 2, Radant et NET rotctl.</p>
+<h2>Changer l'élévation</h2>
+<ul><li>Cliquez sur le cadran, ou tapez une valeur dans la case <b>EL</b> puis <b>GO</b>.</li>
+<li>Utilisez <b>− 5°</b>, <b>+ 5°</b> et les boutons 0°, 45° et 90°.</li>
+<li>Dans la case principale, <b>290/45</b> donne l'azimut et l'élévation, et <b>/45</b> l'élévation seule.</li></ul>
+<p>STOP arrête les deux axes. Les limites et le parking se règlent dans <b>Options avancées → Élévation</b>.</p>
+<footer><span>AxeRotor F4GOP 0.35</span><span>6</span></footer></section>
+
+<section class="p" id="s">
+<h1>Suivre un satellite</h1>
+<figure><img src="satellites.jpg" alt="Poursuite de satellites"><figcaption>Le radar montre le passage, le satellite et l'antenne. La carte montre la trace du satellite et la zone qu'il couvre.</figcaption></figure>
+<div class="att"><p><b>L'antenne peut partir toute seule.</b> Après un clic sur SUIVRE, elle bouge à l'heure prévue, même si vous n'êtes plus devant le PC. Le suivi n'a été essayé qu'en simulation : restez près du boîtier.</p></div>
+<h2>En trois étapes</h2>
+<ol><li>Cliquez sur <b>Satellites</b>, en haut de la fenêtre.</li>
+<li>Choisissez le satellite dans la liste.</li>
+<li>Cliquez sur <b>SUIVRE</b>.</li></ol>
+<p>L'antenne se place 2 minutes avant le lever, suit le satellite, puis va au parking. Le suivi s'arrête pour de bon avec STOP, avec tout autre ordre et à la première alarme.</p>
+<h2>Avec quel rotor ?</h2>
+<ul><li><b>Azimut et élévation :</b> le suivi est complet. De 0 à 180°, l'antenne passe par-dessus la tête quand cela évite un tour complet à la butée.</li>
+<li><b>Azimut seul :</b> cela convient surtout aux passages bas.</li></ul>
+<footer><span>AxeRotor F4GOP 0.35</span><span>7</span></footer></section>
+
+<section class="p">
+<h1>Choisir les passages</h1>
+<p>Cliquez sur <b>Tout voir</b> pour les passages des 24 heures. Les heures sont en UTC.</p>
+<figure><img src="passages.jpg" alt="Fenêtre Satellites" style="width:150mm;margin:0 auto"><figcaption style="text-align:center">La fenêtre Satellites : un clic sur Suivre réserve un passage.</figcaption></figure>
+<ul><li><b>Mes satellites :</b> un clic coche ou décoche, un clic droit retire. Au départ : ISS, SO-50, RS-44, AO-7, FO-29, JO-97, AO-123, AO-73 et AO-91.</li>
+<li><b>Ajouter un satellite :</b> par son nom, ou par son numéro de catalogue (NORAD).</li>
+<li><b>Suivi :</b> élévation minimale des passages, avance de l'antenne, et position après le passage (parking ou sur place).</li></ul>
+<h2>Pour une poursuite juste</h2>
+<ul><li>L'heure du PC doit être exacte.</li><li>Votre locator doit être juste, de préférence avec 6 caractères.</li>
+<li>Les orbites viennent de <a href="https://celestrak.org/">CelesTrak</a>, une fois par jour. Sans Internet, les dernières reçues servent encore 30 jours.</li></ul>
+<h2>Ce qu'AxeRotor ne fait pas</h2>
+<p>Il ne corrige pas la fréquence de la radio (Doppler). Il ne suit pas les satellites très hauts, qui mettent plus de 225 minutes à faire un tour.</p>
+<footer><span>AxeRotor F4GOP 0.35</span><span>8</span></footer></section>
+
+<section class="p" id="a">
+<h1>Changer l'apparence</h1>
+<p>Tout se trouve dans le menu du <b>clic droit</b>, n'importe où dans la fenêtre.</p>
+<div class="deux"><figure><img src="photo.jpg" alt="Photo satellite"><figcaption><b>Fond → Photo satellite :</b> la vraie Terre, avec les villes allumées la nuit. Votre logo peut aussi prendre la place de la carte.</figcaption></figure>
+<figure><img src="../neon.jpg" alt="Styles néon"><figcaption><b>Style d'écran :</b> 14 styles, dont 8 néon (bleu, violet, vert, rouge, ambre, trio, festival et cyan).</figcaption></figure></div>
+<figure><img src="../boutons.jpg" alt="Formes des boutons"><figcaption><b>Forme des boutons :</b> Arrondi, Droit, Pastille, Pointu ou Rond. <b>Taille des directions :</b> Grand, Moyen (ici Pastille et Pointu) ou Petit. STOP reste toujours grand.</figcaption></figure>
+<p>Vous pouvez aussi changer l'aiguille (7 modèles) et sa couleur, la police des degrés, la marque de votre station, la ligne grise et la langue (7 langues). Un clic droit sur un bouton change sa couleur.</p>
+<h2>Petite fenêtre</h2>
+<div style="display:grid;grid-template-columns:3.1fr 1fr;gap:5mm;align-items:start"><img src="bandeau.jpg" alt="Bandeau"><img src="mini.jpg" alt="Très petite fenêtre"></div>
+<p style="margin-top:3mm">Réduisez la fenêtre : elle devient un bandeau avec toutes les commandes, puis une carte avec l'azimut et STOP. <b>Toujours au-dessus</b> la garde visible devant votre logiciel de trafic. <b>Taille normale</b> la remet comme au départ.</p>
+<footer><span>AxeRotor F4GOP 0.35</span><span>9</span></footer></section>
+
+<section class="p" id="o">
+<h1>Autres logiciels et options avancées</h1>
+<h2 style="margin-top:0">OpsLog, Log4OM, N1MM+, DXLog.net…</h2>
+<p>AxeRotor écoute sur les mêmes ports UDP que PstRotator. Réglez votre logiciel comme pour PstRotator, et fermez PstRotator.</p>
+<table><tr><th>Rotor</th><th>Ports UDP</th></tr><tr><td>Rotor 1</td><td>12000 et 12040</td></tr><tr><td>Rotor 2</td><td>12002 et 12041</td></tr></table>
+<p>Si le logiciel est sur un autre PC, mettez <b>Ordres venant d'un autre PC</b> sur « Oui » dans Options avancées → Général.</p>
+<h2>Options avancées, onglet par onglet</h2>
+<table><tr><th style="width:26%">Onglet</th><th>Ce qu'on y règle</th></tr>
+<tr><td>Rotor 1, Rotor 2</td><td>Liaison, vitesse et protocole ; course de 360 ou 450° ; butée au nord ou au sud ; décalage des antennes ; limites ; azimut du parking ; ouverture de l'antenne dessinée sur la carte.</td></tr>
+<tr><td>Mémoires</td><td>Nom et azimut des 12 directions.</td></tr>
+<tr><td>Général</td><td>Locator, simple ou double clic pour tourner depuis la carte, km ou miles, simulation, ordres d'un autre PC, apparence, recherche des mises à jour.</td></tr>
+<tr><td>Annuaires</td><td>Comptes HamQTH et QRZ.com.</td></tr>
+<tr><td>Élévation</td><td>Rotor azimut et élévation, limites et parking en élévation.</td></tr></table>
+<div class="note"><p><b>À vérifier avant la première rotation :</b> la course (360 ou 450°) et la butée (nord ou sud) doivent correspondre à votre rotor. Le trait rouge sur la carte montre la butée.</p></div>
+<h2>Sauvegarder vos réglages</h2>
+<p>Ils sont dans le fichier <code>axerotor_f4gop.json</code>, à côté du programme. Copiez-le pour les garder ou les reprendre sur un autre PC. Sous Windows, les mots de passe des annuaires seront à retaper sur un autre PC. Sous Linux, ce fichier permet de les retrouver : ne le donnez à personne.</p>
+<footer><span>AxeRotor F4GOP 0.35</span><span>10</span></footer></section>
+
+<section class="p" id="d">
+<h1>En cas de problème</h1>
+<table><tr><th style="width:38%">Message ou souci</th><th>À faire</th></tr>
+<tr><td>Le boîtier ne répond pas</td><td>Vérifiez qu'il est allumé, que le port COM est le bon et qu'aucun autre logiciel ne l'utilise.</td></tr>
+<tr><td>« Ferme PstRotator, puis clique ici »</td><td>Un autre logiciel occupe les ports UDP. Fermez-le, puis cliquez sur le message.</td></tr>
+<tr><td>« Le boîtier répond, mais ne donne que l'azimut »</td><td>Réglez l'interface en azimut et élévation, ou mettez Élévation sur « Non ».</td></tr>
+<tr><td>« Azimut refusé : hors limites »</td><td>Vérifiez la course, la butée et les limites du rotor dans les options avancées.</td></tr>
+<tr><td>« NE BOUGE PLUS »</td><td>L'arrêt a été envoyé. Regardez l'antenne, les câbles et le frein avant de recommencer.</td></tr>
+<tr><td>L'antenne tourne, mais l'azimut affiché est faux</td><td>Vérifiez le calage du boîtier, puis le décalage de l'antenne dans les options avancées.</td></tr>
+<tr><td>Pas de passage de satellite</td><td>Vérifiez l'heure du PC, le locator, la connexion Internet et l'élévation minimale.</td></tr>
+<tr><td>« SIMULATION » reste affiché</td><td>Mettez Simulation sur « Non » dans Options avancées → Général, ou connectez un rotor.</td></tr></table>
+<h2>Demander de l'aide</h2>
+<p>Cliquez sur <b>Journal</b>, puis <b>Copier tout</b>, et envoyez le texte à <a href="mailto:f4gop.denis@gmail.com">f4gop.denis@gmail.com</a> avec le modèle de votre rotor et de votre boîtier.</p>
+<p>Vos retours sont précieux, surtout pour les boîtiers non testés, l'élévation, la poursuite de satellites et Windows 7.</p>
+<h2>Soutenir AxeRotor</h2>
+<p>AxeRotor est gratuit et le restera. Un don est possible par PayPal : <a href="https://www.paypal.com/paypalme/F4GOP">paypal.me/F4GOP</a>. Merci !</p>
+<h2>Licence</h2>
+<p>AxeRotor est un logiciel libre, sous licence GNU GPL v3. Il utilise notamment Hamlib, les contours de Natural Earth, les images de la NASA et les orbites de CelesTrak. Le détail est dans le fichier THIRD_PARTY, à côté du programme. Les noms des autres logiciels et des marques appartiennent à leurs auteurs.</p>
+<p style="margin-top:8mm">73, Denis F4GOP</p>
+<footer><span>AxeRotor F4GOP 0.35</span><span>11</span></footer></section>
+</body></html>
