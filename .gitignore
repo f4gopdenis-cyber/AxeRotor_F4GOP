@@ -5,3 +5,6 @@ dist/
 axerotor_f4gop.json
 logo_perso.png
 axerotor_orbites.csv
+axerotor_f4gop.*.json
+*.neuf
+journaux/

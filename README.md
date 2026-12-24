@@ -88,6 +88,8 @@ AxeRotor tourne l'antenne mais ne corrige pas la fréquence de la radio (Doppler
 
 - Le STOP est envoyé au boîtier dès le clic, ou avec la touche Échap.
 - Arrêt automatique si l'antenne ne bouge plus pendant 8 secondes, ou si sa position est perdue pendant la rotation.
+- Alarme si l'antenne se bloque ou si la liaison tombe : bips et fenêtre rouge devant tout le reste.
+- Réglages gardés avec une copie de secours, et journal des 7 derniers jours. Pour repartir de zéro, effacez `axerotor_f4gop.json` **et** `axerotor_f4gop.secours.json`.
 - La poursuite d'un satellite s'arrête avec STOP, avec tout autre ordre et à la première alarme. Elle peut faire partir l'antenne toute seule à l'heure prévue.
 - **Surveillez toujours votre antenne** et gardez la main sur l'arrêt du boîtier. Ce programme est fourni sans garantie.
 
