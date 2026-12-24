@@ -236,11 +236,11 @@ class Station:
 
 # ------------------------------------------------------------- Passages
 class Passage:
-    """Du lever au coucher. points : [(heure, azimut, elevation)], toutes les 10 secondes environ."""
+    """Du lever au coucher. points : [(heure, azimut, elevation)], toutes les 'pas' secondes environ."""
 
-    def __init__(self, orbite, station, lever, coucher):
+    def __init__(self, orbite, station, lever, coucher, pas=10):
         self.orbite, self.station, self.lever, self.coucher = orbite, station, lever, coucher
-        n = max(2, math.ceil((coucher - lever) / 10))
+        n = max(2, math.ceil((coucher - lever) / pas))
         self.points = [(h,) + station.viser(orbite, h) for h in
                        (lever + (coucher - lever) * k / n for k in range(n + 1))]
         self.t_maxi, _, self.maxi = max(self.points, key=lambda p: p[2])

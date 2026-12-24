@@ -1,5 +1,29 @@
 # Nouveautés
 
+## Version 0.39
+- **Correction Doppler** pour les satellites, avec un **Icom IC-9700** ou un **Kenwood TS-2000** : clic droit dans la fenêtre → **Radio et Doppler**, choisissez la radio et son port, puis **Essayer la radio**. Pendant le passage, cliquez sur **DOPPLER OFF** pour le mettre sur **ON**.
+- Tournez le bouton de réception : l'émission suit, même sur les bandes inversées. **−** et **+** décalent l'émission de 100 Hz pour retrouver votre voix. AxeRotor ne passe jamais la radio en émission.
+- Fréquences de 9 satellites déjà remplies (listes de l'AMSAT) ; un clic pour les changer ou remplir celles d'un autre satellite.
+- À la fin du passage, le Doppler se coupe seul. Si vous coupez le mode satellite sur la radio, AxeRotor n'y touche plus.
+- **Pas encore essayé sur un vrai passage.** Les commandes ont été essayées sur un vrai IC-9700 ; le TS-2000 seulement avec une radio fictive. Commencez en réception seule, et vérifiez toujours la fréquence affichée par la radio avant d'émettre. Vos retours sont les bienvenus.
+
+*Doppler correction for satellites with an Icom IC-9700 or a Kenwood TS-2000: right-click in the window → Radio and Doppler, choose the radio and its port, then Test the radio. During the pass, click DOPPLER OFF to turn it ON. Turn the receive dial and the transmit frequency follows, on inverting transponders too; − and + shift the transmit frequency by 100 Hz. AxeRotor never keys the transmitter. Frequencies of 9 satellites are included (AMSAT lists) and can be changed. Not yet tested on a real pass: commands were tested on a real IC-9700, the TS-2000 with a simulated radio only. Start with receive only, and always check the frequency on the radio before transmitting. Reports are welcome.*
+
+## Version 0.37
+- **Suivi de la Lune** pour l'EME : bouton **Lune**, puis **SUIVRE**. L'antenne attend le lever, suit la Lune degré par degré jusqu'au coucher, puis va au parking. Le radar montre la Lune et sa phase ; la carte montre les pays qui la voient en même temps que vous.
+- Distance, perte due à la distance et lever suivant affichés. Pas besoin d'Internet.
+- Suivi essayé seulement en simulation : vos retours sont les bienvenus.
+
+*Moon tracking for EME: click Moon, then TRACK. The antenna waits for moonrise, follows the Moon in 1° steps until it sets, then parks. The map shows which countries see the Moon at the same time as you. Distance, loss due to distance and next rise are shown. No Internet needed. Tested in simulation only: reports are welcome.*
+
+## Version 0.36
+- **AxeRotor sur le téléphone** : azimut en direct, gros bouton **STOP**, 10° à gauche, 10° à droite et **Tourner**, sans rien installer. **Réglages → Téléphone**, choisissez **Oui**, puis scannez le QR code. Le téléphone doit être en Wi-Fi sur la même box que le PC ; le PC peut rester en Ethernet.
+- Coupé par défaut et protégé par un code. La première fois, Windows demande d'autoriser AxeRotor sur le réseau : acceptez.
+- STOP arrête tous les rotors. Si la liaison avec le PC est coupée, la page le dit en rouge : arrêtez alors au boîtier. Un ordre de rotation arrivé trop tard est refusé.
+- Avant de tourner, vérifiez que personne n'est sur le pylône. L'arrêt du boîtier reste la vraie sécurité. Essayé seulement en simulation : vos retours sont les bienvenus.
+
+*AxeRotor on your phone: live azimuth, a large STOP button, 10° left or right and Rotate, with nothing to install. Settings → Phone, choose Yes, then scan the QR code. The phone must be on the Wi-Fi of the same router as the PC. Off by default and protected by a code; Windows asks for network permission the first time. If the link to the PC is lost, the page says so in red: stop at the controller. Late rotation commands are refused. Make sure nobody is on the tower before rotating. Tested in simulation only: reports are welcome.*
+
 ## Version 0.35
 - **Nouvelle vue du ciel en radar** pour les satellites : faisceau de l'antenne avec sa traînée, trajectoire en couleur, satellite dessiné. Heures du lever, du maximum et du coucher à droite, compte à rebours en grand. Elle prend les couleurs de votre style.
 - Rotor azimut + élévation : l'élévation de l'antenne a sa propre case. Azimut seul : l'élévation du satellite s'affiche pendant le passage, et plus d'élévation négative avant le lever.
