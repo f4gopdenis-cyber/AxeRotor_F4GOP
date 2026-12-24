@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!-- Source de docs/AxeRotor_F4GOP_Notice.pdf. Pour refaire le PDF, depuis ce dossier :
      chromium --headless --no-pdf-header-footer --print-to-pdf=../AxeRotor_F4GOP_Notice.pdf notice.html -->
-<html lang="fr"><head><meta charset="utf-8"><title>AxeRotor F4GOP 0.43 : notice d'utilisation</title>
+<html lang="fr"><head><meta charset="utf-8"><title>AxeRotor F4GOP 0.44 : notice d'utilisation</title>
 <style>
 @page{size:A4;margin:0}
 *{box-sizing:border-box}
@@ -32,7 +32,7 @@ a{color:#1a4fa8}
 <section class="p couv">
 <img class="l" src="../logo.png" alt="">
 <h1>AxeRotor F4GOP</h1>
-<div class="s">Notice d'utilisation, version 0.43</div>
+<div class="s">Notice d'utilisation, version 0.44</div>
 <img src="fenetre.jpg" alt="Fenêtre principale">
 <div class="b"><span>Pilotage de rotors d'antenne<br>pour Windows et Linux</span><span style="text-align:right">Denis, F4GOP<br>Décembre 2026</span></div>
 </section>
@@ -42,7 +42,7 @@ a{color:#1a4fa8}
 <div class="att"><p><b>Surveillez toujours votre antenne</b> et gardez la main sur l'arrêt du boîtier, surtout au premier essai. Vérifiez que rien ne gêne la rotation et que les câbles ont assez de mou.</p>
 <ul><li>L'élévation, la poursuite des satellites et de la Lune, et la page du téléphone n'ont été essayées qu'en simulation.</li>
 <li>La correction Doppler n'a pas encore été essayée sur un vrai passage.</li>
-<li>L'alerte de vent fort n'a pas encore été essayée avec de vraies prévisions.</li>
+<li>L'alerte de vent n'a pas encore été déclenchée par de vraies prévisions.</li>
 <li>La poursuite d'un satellite ou de la Lune peut faire partir l'antenne toute seule, à l'heure prévue.</li>
 <li>Le programme est gratuit et fourni sans garantie.</li></ul></div>
 <h2>Sommaire</h2>
@@ -66,7 +66,7 @@ a{color:#1a4fa8}
 <h2>Ce que fait AxeRotor</h2>
 <p>AxeRotor pilote un ou deux rotors depuis une carte du monde centrée sur votre station. Il trouve l'azimut d'un correspondant par son indicatif ou son locator, suit les satellites radioamateurs et la Lune, corrige le Doppler de 10 modèles de radio et reçoit les ordres de votre logiciel de trafic. Il affiche aussi la météo et prévient en cas de vent fort. Un téléphone sert de télécommande.</p>
 <p>Les captures de cette notice sont faites en simulation, avec un locator d'exemple (JN18DU), des passages de satellites, une radio et une météo fictifs.</p>
-<footer><span>AxeRotor F4GOP 0.43</span><span>2</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.44</span><span>2</span></footer></section>
 
 <section class="p" id="i">
 <h1>Installer AxeRotor</h1>
@@ -88,7 +88,7 @@ a{color:#1a4fa8}
 <p>AxeRotor cherche une nouvelle version au démarrage, puis toutes les 6 heures. Un bandeau prévient, un clic l'installe. Vos réglages et votre logo sont gardés. Vous pouvez aussi faire un clic droit dans la fenêtre, puis <b>Rechercher une mise à jour</b>.</p>
 <h2>Essayer sans antenne</h2>
 <p>Dans <b>Réglages → Options avancées → Général</b>, mettez <b>Simulation</b> sur « Oui ». Tout fonctionne à l'écran, mais aucune antenne ne bouge. Remettez « Non » pour piloter votre rotor.</p>
-<footer><span>AxeRotor F4GOP 0.43</span><span>3</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.44</span><span>3</span></footer></section>
 
 <section class="p" id="b">
 <h1>Brancher un rotor</h1>
@@ -110,7 +110,7 @@ a{color:#1a4fa8}
 <tr><td>Yaesu G-5500 et G-5500DC avec GS-232A, GS-232B ou ERC réglée en GS-232</td><td>Boîtier simulé seulement</td></tr>
 <tr><td>Hamlib NET rotctl, par le réseau</td><td>Rotor fictif de Hamlib seulement</td></tr>
 <tr><td>HyGain DCU-1, DCU-2 / DCU-3, Green Heron RT-21, Rotor-EZ, ERC DF9GR, SPID RAK / RAU, SPID RAS / BIG-RAS, M2 RC2800, Easycom 1 et 2, Radant AZ-1, SARtek</td><td>Non testé : vos retours sont les bienvenus</td></tr></table>
-<footer><span>AxeRotor F4GOP 0.43</span><span>4</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.44</span><span>4</span></footer></section>
 
 <section class="p" id="t">
 <h1>Tourner l'antenne</h1>
@@ -135,7 +135,7 @@ a{color:#1a4fa8}
 <li>Une alarme sonne si l'antenne se bloque ou si la liaison tombe (page 16).</li>
 <li>Il envoie un arrêt si l'antenne ne bouge plus pendant 8 secondes, ou si sa position est perdue pendant la rotation.</li>
 <li>S'il affiche <b>TOURNE ENCORE APRÈS LE STOP</b> ou <b>STOP NON ENVOYÉ</b>, coupez tout de suite au boîtier.</li></ul>
-<footer><span>AxeRotor F4GOP 0.43</span><span>5</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.44</span><span>5</span></footer></section>
 
 <section class="p" id="e">
 <h1>Azimut et élévation</h1>
@@ -151,7 +151,7 @@ a{color:#1a4fa8}
 <li>Utilisez <b>− 5°</b>, <b>+ 5°</b> et les boutons 0°, 45° et 90°.</li>
 <li>Dans la case principale, <b>290/45</b> donne l'azimut et l'élévation, et <b>/45</b> l'élévation seule.</li></ul>
 <p>STOP arrête les deux axes. Les limites et le parking se règlent dans <b>Options avancées → Élévation</b>.</p>
-<footer><span>AxeRotor F4GOP 0.43</span><span>6</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.44</span><span>6</span></footer></section>
 
 <section class="p" id="s">
 <h1>Suivre un satellite</h1>
@@ -165,7 +165,7 @@ a{color:#1a4fa8}
 <h2>Avec quel rotor ?</h2>
 <ul><li><b>Azimut et élévation :</b> le suivi est complet. De 0 à 180°, l'antenne passe par-dessus la tête quand cela évite un tour complet à la butée.</li>
 <li><b>Azimut seul :</b> cela convient surtout aux passages bas.</li></ul>
-<footer><span>AxeRotor F4GOP 0.43</span><span>7</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.44</span><span>7</span></footer></section>
 
 <section class="p">
 <h1>Choisir les passages</h1>
@@ -179,7 +179,7 @@ a{color:#1a4fa8}
 <li>Les orbites viennent de <a href="https://celestrak.org/">CelesTrak</a>, une fois par jour. Sans Internet, les dernières reçues servent encore 30 jours.</li></ul>
 <h2>Ce qu'AxeRotor ne fait pas</h2>
 <p>Il ne suit pas les satellites très hauts, qui mettent plus de 225 minutes à faire un tour.</p>
-<footer><span>AxeRotor F4GOP 0.43</span><span>8</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.44</span><span>8</span></footer></section>
 
 <section class="p" id="l">
 <h1>Suivre la Lune</h1>
@@ -191,7 +191,7 @@ a{color:#1a4fa8}
 <li><b>Distance</b> de la Lune, et <b>perte due à la distance</b>.</li>
 <li><b>Lever suivant</b>, avec son élévation maximale.</li></ul>
 <p>Le calcul se fait dans le programme, sans Internet. L'heure du PC et votre locator doivent être justes.</p>
-<footer><span>AxeRotor F4GOP 0.43</span><span>9</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.44</span><span>9</span></footer></section>
 
 <section class="p" id="r">
 <h1>Radio et Doppler</h1>
@@ -203,7 +203,7 @@ a{color:#1a4fa8}
 <li>Choisissez le modèle et le port. La vitesse peut rester sur Automatique.</li>
 <li>Cliquez sur <b>Essayer la radio</b>. L'essai vérifie que la réception et l'émission se règlent bien, puis remet la radio comme avant. Il n'émet pas.</li></ol>
 <p>Fermez les autres logiciels qui utilisent la radio.</p>
-<footer><span>AxeRotor F4GOP 0.43</span><span>10</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.44</span><span>10</span></footer></section>
 
 <section class="p">
 <h1>Les 10 radios possibles</h1>
@@ -226,7 +226,7 @@ a{color:#1a4fa8}
 <ul><li><b>IC-9700, IC-9100, IC-910H et TS-2000 :</b> mode satellite. MAIN reçoit, SUB émet.</li>
 <li><b>IC-7000, IC-7100, IC-7110 et FT-991A :</b> split. Le VFO A reçoit, le VFO B émet.</li>
 <li><b>FTX-1 :</b> split. MAIN reçoit, SUB émet.</li></ul>
-<footer><span>AxeRotor F4GOP 0.43</span><span>11</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.44</span><span>11</span></footer></section>
 
 <section class="p">
 <h1>Le Doppler pendant un passage</h1>
@@ -249,7 +249,7 @@ a{color:#1a4fa8}
 <tr><td>« Pas de réponse »</td><td>Vérifiez le câble, le port, la vitesse et, pour un Icom, l'adresse CI&#8209;V.</td></tr>
 <tr><td>« En émission : relâche le micro »</td><td>AxeRotor attend la fin de l'émission pour régler la radio.</td></tr>
 <tr><td>« La radio ne réagit pas comme prévu »</td><td>N'utilisez pas le Doppler, et envoyez le Journal.</td></tr></table>
-<footer><span>AxeRotor F4GOP 0.43</span><span>12</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.44</span><span>12</span></footer></section>
 
 <section class="p" id="p">
 <h1>AxeRotor sur le téléphone</h1>
@@ -267,7 +267,7 @@ a{color:#1a4fa8}
 <li><b>Descente du mât</b> ramène l'antenne à une position gardée : voir la page suivante.</li>
 <li>La page est coupée au départ et protégée par un code. <b>Changer le code</b> le remplace.</li>
 <li>AxeRotor doit rester ouvert sur le PC.</li></ul>
-<footer><span>AxeRotor F4GOP 0.43</span><span>13</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.44</span><span>13</span></footer></section>
 
 <section class="p" id="m">
 <h1>Descente du mât</h1>
@@ -283,7 +283,7 @@ a{color:#1a4fa8}
 <li>Attendez le message <b>En place</b>, puis coupez le boîtier.</li></ol>
 <p>Chaque rotor a sa position, séparée du parking. Pour la changer, enregistrez-en une autre. Seul l'azimut est gardé, pas l'élévation.</p>
 <p>Sur le PC, une fois la position enregistrée : clic droit dans la fenêtre, puis <b>Descente du mât</b>.</p>
-<footer><span>AxeRotor F4GOP 0.43</span><span>14</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.44</span><span>14</span></footer></section>
 
 <section class="p" id="a">
 <h1>Changer l'apparence</h1>
@@ -295,7 +295,7 @@ a{color:#1a4fa8}
 <h2>Petite fenêtre</h2>
 <div style="display:grid;grid-template-columns:3.1fr 1fr;gap:5mm;align-items:start"><img src="bandeau.jpg" alt="Bandeau"><img src="mini.jpg" alt="Très petite fenêtre"></div>
 <p style="margin-top:3mm">Réduisez la fenêtre : elle devient un bandeau avec toutes les commandes, puis une carte avec l'azimut et STOP. Dans cette toute petite fenêtre, les directions et Park sont dans le menu du clic droit. <b>Toujours au-dessus</b> la garde visible devant votre logiciel de trafic. <b>Taille normale</b> la remet comme au départ.</p>
-<footer><span>AxeRotor F4GOP 0.43</span><span>15</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.44</span><span>15</span></footer></section>
 
 <section class="p" id="j">
 <h1>Alarme, réglages et journal</h1>
@@ -308,23 +308,26 @@ a{color:#1a4fa8}
 <p>AxeRotor garde aussi une copie de secours, <code>axerotor_f4gop.secours.json</code>. Si le premier fichier est abîmé, par exemple par une coupure de courant, elle est reprise toute seule. Pour repartir de zéro, fermez AxeRotor et effacez les deux fichiers.</p>
 <h2>Le journal</h2>
 <p>Le bouton <b>Journal</b> montre ce qu'AxeRotor a envoyé et reçu. Les 7 derniers jours sont gardés dans le dossier <code>journaux</code>, à côté du programme : cliquez sur <b>Jours précédents</b> pour l'ouvrir.</p>
-<footer><span>AxeRotor F4GOP 0.43</span><span>16</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.44</span><span>16</span></footer></section>
 
 <section class="p" id="v">
 <h1>Alerte de vent fort</h1>
 <p>AxeRotor peut lire les rafales prévues dans votre secteur et vous proposer de mettre l'antenne au parking. L'alerte est éteinte au départ : allumez-la dans <b>Réglages → Options avancées → Vent</b>.</p>
-<div class="att"><p><b>Pas encore essayée avec de vraies prévisions</b>, seulement avec des valeurs inventées. Ne comptez pas sur l'alerte seule pour protéger l'antenne : ce sont des prévisions pour votre secteur, pas des mesures sur votre pylône.</p></div>
-<img src="../vent.png" alt="Alerte de vent fort et météo locale" style="width:125mm;display:block;margin:3mm auto">
+<div class="att"><p><b>Déclenchement pas encore essayé avec de vraies prévisions</b>, seulement avec des valeurs inventées. Ne comptez pas sur l'alerte seule pour protéger l'antenne : ce sont des prévisions pour votre secteur, pas des mesures sur votre pylône.</p></div>
+<img src="../vent.png" alt="Alerte de vent fort et météo locale" style="width:86mm;display:block;margin:2mm auto">
 <h2>Quand l'alerte s'affiche</h2>
-<p>Un bandeau orange s'affiche, avec un bip. <b>L'antenne ne part jamais toute seule :</b> cliquez sur <b>Mettre au parking</b>, ou sur <b>Plus tard</b> pour un rappel. Rien ne s'affiche si l'antenne est déjà au parking. L'azimut du parking se règle dans l'onglet du rotor.</p>
-<p>L'alerte est toujours celle de votre locator, même si la météo affichée est celle d'une autre ville.</p>
+<p>Un bandeau orange s'affiche, avec un bip que vous pouvez couper. <b>L'antenne ne part jamais toute seule :</b> cliquez sur <b>Mettre au parking</b>, ou sur <b>Plus tard</b> pour un rappel. Rien ne s'affiche si l'antenne est déjà au parking. L'azimut du parking se règle dans l'onglet du rotor.</p>
+<h2>Deux valeurs de rafales, deux endroits</h2>
+<ul><li><b>À votre locator :</b> « JN18DU : rafales 48 km/h ». C'est cette valeur qui sert à l'alerte.</li>
+<li><b>Dans la case météo :</b> les rafales de la ville choisie. Il est normal qu'elles soient différentes.</li></ul>
+<p>Quand l'alerte est allumée, les rafales à votre locator s'affichent sous l'heure en grande fenêtre et dans la barre de titre du bandeau. Dans la fenêtre en colonne, elles sont à côté de Réglages et Journal ; dans la toute petite fenêtre, sur la ligne du bas.</p>
+<div class="note"><p><b>Donnez un locator à 6 caractères</b> (JN18DU plutôt que JN18). Avec 4 caractères, AxeRotor prend le centre du carré, parfois à plus de 50 km de chez vous.</p></div>
 <h2>Les réglages</h2>
 <table><tr><th style="width:42%">Réglage</th><th>Choix</th></tr>
 <tr><td>Rafales à partir de (km/h)</td><td>De 20 à 200, 60 au départ</td></tr>
 <tr><td>Prévenir à l'avance (heures)</td><td>0, 1, 3 ou 6, 3 au départ. 0 = le vent actuel seulement</td></tr>
-<tr><td>Rappel après « Plus tard » (heures)</td><td>1, 2, 4 ou 12, 1 au départ</td></tr>
-<tr><td>Bip</td><td>Oui ou Non</td></tr></table>
-<footer><span>AxeRotor F4GOP 0.43</span><span>17</span></footer></section>
+<tr><td>Rappel après « Plus tard » (heures)</td><td>1, 2, 4 ou 12, 1 au départ</td></tr></table>
+<footer><span>AxeRotor F4GOP 0.44</span><span>17</span></footer></section>
 
 
 <section class="p" id="w">
@@ -335,19 +338,19 @@ a{color:#1a4fa8}
 <ul><li><b>Votre locator :</b> c'est le choix de départ. <b>Utiliser mon locator</b> y revient.</li>
 <li><b>Une ville :</b> tapez son nom, cliquez sur <b>Rechercher</b>, puis choisissez-la dans la liste.</li>
 <li><b>Une position :</b> tapez la latitude et la longitude.</li></ul>
-<p>Puis cliquez sur <b>Enregistrer</b>.</p><p>La météo a été essayée avec le vrai service ; la recherche de ville, pas encore. Sans Internet, la dernière prévision sert encore 3 heures.</p></div></div>
+<p>Puis cliquez sur <b>Enregistrer</b>.</p><p>Sans Internet, la dernière prévision sert encore 3 heures.</p></div></div>
 <h2>La placer dans la fenêtre</h2>
 <ul><li><b>Déplacez-la à la souris.</b> Sa place est gardée pour chaque forme de fenêtre, et elle ne cache jamais STOP.</li>
 <li><b>Clic droit sur la météo :</b> la mettre sur une ligne en bas, la remettre à sa place ou la cacher.</li>
 <li>Dans une petite fenêtre, elle se met sous les boutons de direction ou, faute de place, sur une ligne en bas.</li></ul>
-<img src="../meteo_bandeau.png" alt="La météo dans le bandeau" style="width:84mm;display:block;margin:2mm auto">
+<img src="../meteo_bandeau.png" alt="La météo dans le bandeau" style="width:92mm;display:block;margin:2mm auto">
 <h2>Choisir ce qui s'affiche</h2>
 <p>Icône du temps, température, vent, pression, humidité, pluie des 3 heures, orage des 6 heures : cochez ce que vous voulez. L'opacité du fond et la couleur de l'écriture se règlent aussi.</p>
 <div class="note"><p><b>Ce qui est envoyé à Open-Meteo.com</b></p>
 <ul><li><b>Météo et alerte :</b> seulement une position arrondie à 0,1 degré (10 km environ), toutes les 15 minutes. Rien si les deux sont éteintes.</li>
 <li><b>Recherche d'une ville :</b> le nom tapé et la langue du programme, quand vous cliquez sur <b>Rechercher</b> ou tapez Entrée.</li>
 <li>Jamais votre indicatif ni votre locator.</li></ul></div>
-<footer><span>AxeRotor F4GOP 0.43</span><span>18</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.44</span><span>18</span></footer></section>
 
 
 <section class="p" id="o">
@@ -366,7 +369,7 @@ a{color:#1a4fa8}
 <tr><td>Vent</td><td>Alerte de vent fort (page 17).</td></tr>
 <tr><td>Météo</td><td>Ville ou locator, emplacement, opacité, couleur et choix de ce qui s'affiche (page 18).</td></tr></table>
 <div class="note"><p><b>À vérifier avant la première rotation :</b> la course (360 ou 450°) et la butée (nord ou sud) doivent correspondre à votre rotor. Le trait rouge sur la carte montre la butée.</p></div>
-<footer><span>AxeRotor F4GOP 0.43</span><span>19</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.44</span><span>19</span></footer></section>
 
 <section class="p" id="d">
 <h1>En cas de problème</h1>
@@ -383,11 +386,11 @@ a{color:#1a4fa8}
 <tr><td>« SIMULATION » reste affiché</td><td>Mettez Simulation sur « Non » dans Options avancées → Général, ou connectez un rotor.</td></tr></table>
 <h2>Demander de l'aide</h2>
 <p>Cliquez sur <b>Journal</b>, puis <b>Copier tout</b>, et envoyez le texte à <a href="mailto:f4gop.denis@gmail.com">f4gop.denis@gmail.com</a> avec le modèle de votre rotor et de votre boîtier.</p>
-<p>Vos retours sont précieux, surtout pour les boîtiers non testés, l'élévation, les satellites, la Lune, le Doppler, l'alerte de vent, la recherche de ville, le téléphone et Windows 7.</p>
+<p>Vos retours sont précieux, surtout pour les boîtiers non testés, l'élévation, les satellites, la Lune, le Doppler, l'alerte de vent, le téléphone et Windows 7.</p>
 <h2>Soutenir AxeRotor</h2>
 <p>AxeRotor est gratuit et le restera. Un don est possible par PayPal : <a href="https://www.paypal.com/paypalme/F4GOP">paypal.me/F4GOP</a>. Merci !</p>
 <h2>Licence</h2>
 <p>AxeRotor est un logiciel libre, sous licence GNU GPL v3. Il utilise notamment Hamlib, les contours de Natural Earth, les images de la NASA, les orbites de CelesTrak et les prévisions d'Open-Meteo.com (CC BY 4.0), avec les villes de GeoNames. Le détail est dans le fichier THIRD_PARTY, à côté du programme. Les noms des autres logiciels et des marques appartiennent à leurs auteurs.</p>
 <p style="margin-top:4mm">73, Denis F4GOP</p>
-<footer><span>AxeRotor F4GOP 0.43</span><span>20</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.44</span><span>20</span></footer></section>
 </body></html>
