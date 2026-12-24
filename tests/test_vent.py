@@ -48,6 +48,29 @@ class Vent(unittest.TestCase):
             self.assertRaises(ValueError, vent.Prevision, r)
 
 
+class Meteo(unittest.TestCase):
+    def test_pluie_et_orage(self):
+        heures = [T + 3600 * k for k in range(8)]
+        p = vent.Prevision({"current": {"wind_gusts_10m": 30, "temperature_2m": -3.4, "wind_speed_10m": 12, "wind_direction_10m": 350},
+                            "hourly": {"time": heures, "wind_gusts_10m": [30] * 8, "precipitation": [9, 0.5, 1, 0.2, 7, 7, 7, 7],
+                                       "weather_code": [3, 3, 61, 61, 96, 95, 3, 3]}}, T)
+        self.assertAlmostEqual(p.pluie_prevue(3, T + 60), 1.7)
+        self.assertEqual(p.orage(6, T + 60), T + 4 * 3600)
+        self.assertEqual(p.orage(2, T + 60), 0)
+        self.assertEqual(p.temperature, -3.4)
+
+    def test_donnees_absentes(self):
+        """Il manque tout sauf les rafales : l'alerte marche encore, la meteo ne dit rien de faux."""
+        p = prevision(70, 30)
+        self.assertEqual((p.temperature, p.pluie_prevue(3, T), p.orage(6, T)), (None, None, None))
+        self.assertIsNotNone(p.alerte(60, 0, T))
+
+    def test_directions(self):
+        axe.choisir_langue("fr")
+        self.assertEqual([axe.direction_vent(d) for d in (0, 45, 90, 135, 180, 225, 270, 315, 359)],
+                         ["N", "NE", "E", "SE", "S", "SO", "O", "NO", "N"])
+
+
 class FauxRotor:
     numero, cap_vise = 0, None
 
@@ -113,6 +136,14 @@ class Alerte(unittest.TestCase):
         self.telecharger.assert_not_called()        # aucune position envoyee
         self.assertIsNone(self.a.barre)
         self.assertFalse(axe.CONFIG_DEFAUT["vent_alerte"])
+
+    def test_meteo_seule(self):
+        self.a.config_.update(vent_alerte=False, meteo=True)
+        self.a.tour()
+        self.telecharger.assert_called_once()
+        self.assertIsNone(self.a.barre)             # la meteo affichee n'alerte pas
+        self.assertEqual(self.a.vent.texte(), ("", False))
+        self.assertFalse(axe.CONFIG_DEFAUT["meteo"])
 
     def test_previent_sans_bouger(self):
         for _ in range(5):

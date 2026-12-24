@@ -1061,7 +1061,28 @@ _T = {
     "%s : rotor %d, descente du mât (%d°)": ("%s: rotator %d, lower the mast (%d°)",),
     "%s : rotor %d, descente du mât enregistrée à %d°": ("%s: rotator %d, lowering position saved at %d°",),
     # --- vent fort
-    "Vent": ("Wind", "Wind", "Viento", "Vento", "Ветер", "风"),
+    "Vent et météo": ("Wind and weather", "Wind und Wetter", "Viento y tiempo", "Vento e meteo", "Ветер и погода", "风与天气"),
+    "Afficher la météo locale": ("Show local weather", "Lokales Wetter anzeigen", "Mostrar el tiempo local",
+                                 "Mostra il meteo locale", "Показывать местную погоду", "显示本地天气"),
+    "sous la carte, en grande fenêtre": ("below the map, in a large window", "unter der Karte, im großen Fenster",
+                                         "bajo el mapa, en ventana grande", "sotto la mappa, nella finestra grande",
+                                         "под картой, в большом окне", "大窗口中显示在地图下方"),
+    "MÉTÉO LOCALE": ("LOCAL WEATHER", "LOKALES WETTER", "TIEMPO LOCAL", "METEO LOCALE", "МЕСТНАЯ ПОГОДА", "本地天气"),
+    "Météo injoignable": ("Weather unreachable", "Wetter nicht erreichbar", "Tiempo inaccesible", "Meteo non raggiungibile",
+                          "Нет связи с погодой", "无法获取天气"),
+    "Vent %s %d, rafales %d km/h": ("Wind %s %d, gusts %d km/h", "Wind %s %d, Böen %d km/h", "Viento %s %d, rachas %d km/h",
+                                    "Vento %s %d, raffiche %d km/h", "Ветер %s %d, порывы %d км/ч", "%s风 %d，阵风 %d km/h"),
+    "Pas de pluie d'ici 3 h": ("No rain within 3 h", "Kein Regen in 3 Std.", "Sin lluvia en 3 h", "Niente pioggia entro 3 h",
+                               "Без дождя 3 ч", "3 小时内无雨"),
+    "Pluie : %s mm d'ici 3 h": ("Rain: %s mm within 3 h", "Regen: %s mm in 3 Std.", "Lluvia: %s mm en 3 h", "Pioggia: %s mm entro 3 h",
+                                "Дождь: %s мм за 3 ч", "3 小时内降雨 %s mm"),
+    "Pas d'orage prévu d'ici 6 h": ("No thunderstorm within 6 h", "Kein Gewitter in 6 Std.", "Sin tormenta en 6 h",
+                                    "Nessun temporale entro 6 h", "Без грозы 6 ч", "6 小时内无雷暴"),
+    "⚡ Orage possible maintenant": ("⚡ Thunderstorm possible now", "⚡ Gewitter jetzt möglich", "⚡ Tormenta posible ahora",
+                                    "⚡ Temporale possibile ora", "⚡ Сейчас возможна гроза", "⚡ 当前可能有雷暴"),
+    "⚡ Orage possible vers %s UTC": ("⚡ Thunderstorm possible around %s UTC", "⚡ Gewitter möglich gegen %s UTC",
+                                     "⚡ Tormenta posible hacia las %s UTC", "⚡ Temporale possibile verso le %s UTC",
+                                     "⚡ Возможна гроза около %s UTC", "⚡ 约 %s UTC 可能有雷暴"),
     "Bip": ("Beep", "Signalton", "Pitido", "Segnale acustico", "Сигнал", "提示音"),
     "Mettre au parking": ("Park the antenna", "Antenne parken", "Aparcar la antena", "Parcheggia l'antenna", "Парковать антенну", "停放天线"),
     "Vent fort : rafales de %d km/h maintenant": (
@@ -1099,18 +1120,18 @@ _T = {
         "天线不会自行转动：需由您点击“停放天线”。\n停放方位角在旋转器选项卡中设置。"),
     "Météo : Open-Meteo.com, toutes les 30 minutes. AxeRotor lui envoie seulement une position\n"
     "arrondie à 10 km environ, sans ton indicatif ni ton locator.\n"
-    "C'est une prévision à 10 m du sol, pas une mesure sur ton pylône : garde une marge.": (
+    "Ce sont des prévisions pour ton secteur, pas des mesures sur ton pylône : garde une marge.": (
         "Weather: Open-Meteo.com, every 30 minutes. AxeRotor only sends it a position\nrounded to about 10 km, without your callsign or locator.\n"
-        "This is a forecast at 10 m above ground, not a measurement on your tower: keep a margin.",
+        "These are forecasts for your area, not measurements on your tower: keep a margin.",
         "Wetter: Open-Meteo.com, alle 30 Minuten. AxeRotor sendet nur eine auf etwa 10 km\ngerundete Position, ohne Rufzeichen und Locator.\n"
-        "Das ist eine Vorhersage für 10 m Höhe, keine Messung an Ihrem Mast: Reserve einplanen.",
+        "Das sind Vorhersagen für Ihre Gegend, keine Messungen an Ihrem Mast: Reserve einplanen.",
         "Meteorología: Open-Meteo.com, cada 30 minutos. AxeRotor solo envía una posición\nredondeada a unos 10 km, sin tu indicativo ni tu locator.\n"
-        "Es una previsión a 10 m del suelo, no una medida en tu torre: deja un margen.",
+        "Son previsiones para tu zona, no medidas en tu torre: deja un margen.",
         "Meteo: Open-Meteo.com, ogni 30 minuti. AxeRotor invia solo una posizione\narrotondata a circa 10 km, senza nominativo né locator.\n"
-        "È una previsione a 10 m dal suolo, non una misura sul tuo traliccio: tieni un margine.",
+        "Sono previsioni per la tua zona, non misure sul tuo traliccio: tieni un margine.",
         "Погода: Open-Meteo.com, каждые 30 минут. AxeRotor отправляет только положение,\nокруглённое примерно до 10 км, без позывного и локатора.\n"
-        "Это прогноз на высоте 10 м, а не измерение на вашей мачте: оставляйте запас.",
-        "天气：Open-Meteo.com，每 30 分钟一次。AxeRotor 只发送约 10 公里精度的\n大致位置，不含呼号和网格定位。\n这是离地 10 米的预报，并非您塔上的实测：请留有余量。"),
+        "Это прогноз для вашего района, а не измерения на вашей мачте: оставляйте запас.",
+        "天气：Open-Meteo.com，每 30 分钟一次。AxeRotor 只发送约 10 公里精度的\n大致位置，不含呼号和网格定位。\n这是您所在地区的预报，并非您塔上的实测：请留有余量。"),
     "Vent fort, rafales": ("Strong wind, gusts",),
     "Vent fort : réglage inconnu.": ("Strong wind: unknown setting.",),
     "%s  vent : pas de réponse (%s)": ("%s  wind: no answer (%s)",),
