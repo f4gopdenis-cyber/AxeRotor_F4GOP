@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AxeRotor F4GOP - pilotage de deux rotors - version 0.30
+AxeRotor F4GOP - pilotage de deux rotors - version 0.31
 
 Lancement :  py AxeRotor_F4GOP.py
 Les modules Pillow (dessin) et pyserial (port COM) s'installent au premier lancement.
@@ -57,7 +57,7 @@ try:                                # dessin de la fenetre
 except ImportError:
     Image = None
 
-VERSION = "0.30"
+VERSION = "0.31"
 DOSSIER = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else sys.argv[0]))
 FICHIER_CONFIG = os.path.join(DOSSIER, "axerotor_f4gop.json")
 # Reglages des versions 0.1 a 0.16, quand le programme s'appelait Rotors F4GOP
@@ -2151,11 +2151,13 @@ DL = 356                                # largeur d'une colonne de commandes
 class Plan:
     """Une disposition de la fenetre, en unites de dessin mises a l'echelle ensuite.
     a : coin du bloc azimut, correspondant, commandes (358 de haut).
-    b : coin du bloc STOP et memoires (292 de haut). Absents dans les petites vues."""
+    b : coin du bloc STOP et memoires (292 de haut). Absents dans les petites vues.
+    el : coin de l'ecran d'elevation, s'il y en a un."""
 
-    def __init__(self, nom, l, h, cx, cy, a=None, b=None, rayon=300, compact=None):
+    def __init__(self, nom, l, h, cx, cy, a=None, b=None, rayon=300, compact=None, el=None):
         self.nom, self.l, self.h, self.cx, self.cy, self.a, self.b = nom, l, h, cx, cy, a, b
         self.rayon = rayon                  # disque de la carte
+        self.el = el
         self.compact = compact              # coins : azimut, saisie, liens, STOP et memoires
 
     def echelle(self, l, h):
@@ -2163,6 +2165,7 @@ class Plan:
 
 
 LARGE = Plan("large", 1180, 780, 396, 424, (796, 76), (796, 446))
+LARGE_EL = Plan("large", 1578, 780, 396, 424, (1194, 76), (1194, 446), el=(784, 76))
 HAUT = Plan("haut", 760, 1160, 380, 424, (16, 786), (388, 786))
 MINI_LARGE = Plan("mini large", 984, 700, 350, 350)
 MINI_HAUT = Plan("mini haut", 700, 830, 350, 350)
@@ -2172,19 +2175,26 @@ COLONNE = Plan("colonne", 440, 848, 220, 212, rayon=180,
                compact=((12, 432), (228, 438), (12, 554), (8, 576)))
 
 
-def plan_bandeau(l, h):
+# La meme avec l'ecran d'elevation (284 x 272) sous la carte
+COLONNE_EL = Plan("colonne", 440, 1136, 220, 212, rayon=180, el=(78, 430),
+                  compact=((12, 720), (228, 726), (12, 842), (8, 864)))
+
+
+def plan_bandeau(l, h, elevation=False):
     """Fenetre large et basse : la carte grandit si la hauteur le permet."""
-    H = min(430, max(300, 656 / max(0.1, l / h - 1)))
-    rayon, y, x = (H - 56) / 2, (H - 300) / 2, H + 4
-    return Plan("bandeau", H + 656, H, H / 2, H / 2, rayon=rayon,
-                compact=((x, y + 20), (x, y + 150), (x, y + 274), (x + 220, y + 19)))
+    plus = 300 if elevation else 0          # place de l'ecran d'elevation, apres la carte
+    H = min(430, max(300, (656 + plus) / max(0.1, l / h - 1)))
+    rayon, y, x = (H - 56) / 2, (H - 300) / 2, H + 4 + plus
+    return Plan("bandeau", H + 656 + plus, H, H / 2, H / 2, rayon=rayon,
+                compact=((x, y + 20), (x, y + 150), (x, y + 274), (x + 220, y + 19)),
+                el=(H + 6, y + 14) if elevation else None)
 
 
-def choisir_plan(l, h):
+def choisir_plan(l, h, elevation=False):
     """La disposition la plus lisible pour cette taille de fenetre."""
-    p = max((LARGE, HAUT), key=lambda q: q.echelle(l, h))
+    p = max((LARGE_EL,) if elevation else (LARGE, HAUT), key=lambda q: q.echelle(l, h))
     if p.echelle(l, h) < 0.62:              # trop petit : textes et boutons ramasses
-        p = max((plan_bandeau(l, h), COLONNE), key=lambda q: q.echelle(l, h))
+        p = max((plan_bandeau(l, h, elevation), COLONNE_EL if elevation else COLONNE), key=lambda q: q.echelle(l, h))
     if p.echelle(l, h) < 0.55:              # minuscule : carte, azimut et STOP seulement
         p = max((MINI_LARGE, MINI_HAUT), key=lambda q: q.echelle(l, h))
     return p
@@ -2506,23 +2516,26 @@ def dessiner_fond(plan, l, h, e, ox, oy, lat0, lon0, terres, frontieres, theme):
                 width=max(2, round((2 if a % 30 == 0 else 1) * u)))
     q = q.resize((2 * b, 2 * b), Image.LANCZOS)
     im.paste(roue(2 * b, arc) if arc else q, (cx - b, cy - b), q)
-    if not plan.a:
-        return im
-    ax, ay = plan.a
-    if theme.get("neon"):                   # halo autour des cadres
+    cadres, champs = [], []                 # x, y, largeur, hauteur
+    if plan.a:
+        ax, ay = plan.a
+        cadres += [(ax, ay, DL, 176), (ax, ay + 188, DL, 112)]
+        champs.append((ax + 20, ay + 224, 150, 38))
+    if plan.el:
+        ax, ay = plan.el
+        cadres += [(ax, ay, 384, 446), (ax, ay + 458, 384, 76)] if plan.a else [(ax, ay, 284, 272)]
+        champs.append((ax + 64, ay + 476, 176, 40) if plan.a else (ax + 66, ay + 224, 80, 36))
+    if theme.get("neon") and cadres:        # halo autour des cadres
         q = Image.new("L", (l, h), 0)
-        for y, haut in ((0, 176), (188, 112)):
-            x1, y1 = ox + ax * e, oy + (ay + y) * e
-            ImageDraw.Draw(q).rounded_rectangle((x1, y1, x1 + DL * e, y1 + haut * e), 16 * e, outline=200,
-                                                width=max(2, round(3 * e)))
+        for x, y, large, haut in cadres:
+            ImageDraw.Draw(q).rounded_rectangle((ox + x * e, oy + y * e, ox + (x + large) * e, oy + (y + haut) * e),
+                                                16 * e, outline=200, width=max(2, round(3 * e)))
         im.paste(Image.new("RGB", (l, h), theme["lueur"]), (0, 0), q.filter(ImageFilter.GaussianBlur(5 * e)))
-    for y, haut in ((0, 176), (188, 112)):
-        q = rectangle(round(DL * e), round(haut * e), round(16 * e), rvb(theme["carte"], 200),
-                      rvb(theme["bord"], 255))
-        im.paste(q, (round(ox + ax * e), round(oy + (ay + y) * e)), q)
-    q = rectangle(round(150 * e), round(38 * e), round(10 * e), rvb(theme["champ"], 255),
-                  rvb(theme["champ_bord"], 255))
-    im.paste(q, (round(ox + (ax + 20) * e), round(oy + (ay + 224) * e)), q)
+    for liste, r_, fond, bord in ((cadres, 16, rvb(theme["carte"], 200), "bord"),
+                                  (champs, 10, rvb(theme["champ"], 255), "champ_bord")):
+        for x, y, large, haut in liste:
+            q = rectangle(round(large * e), round(haut * e), round(r_ * e), fond, rvb(theme[bord], 255))
+            im.paste(q, (round(ox + x * e), round(oy + y * e)), q)
     return im
 
 
@@ -2598,38 +2611,64 @@ def trace_aiguille(style, couleur, d, c, az, rayon, u):
     return []
 
 
-def dessiner_cadran_elevation(rayon, reglages, el, vise, couleur, theme):
+class CadranElevation:
     """Quart de cercle (0 a 90 degres) ou demi-cercle (0 a 180), 0 a droite, comme l'antenne
-    vue de cote. -> (image, abscisse du pivot) ; le pivot est a 'marge' du bas."""
-    k, demi = 3, reglages["el_max"] > 90
-    marge = max(3, rayon // 12)
-    l, h = (2 if demi else 1) * rayon + 2 * marge, rayon + 2 * marge
-    im = Image.new("RGBA", (l * k, h * k), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
-    px, py, R = (marge + (rayon if demi else 0)) * k, (marge + rayon) * k, rayon * k
-    boite, fin = (px - R, py - R, px + R, py + R), 180 if demi else 90
+    vue de cote. Le decor est dessine une fois ; dessiner() y ajoute l'aiguille."""
 
-    def point(angle, r_):
-        return px + r_ * math.cos(math.radians(angle)), py - r_ * math.sin(math.radians(angle))
+    def __init__(self, rayon, reglages, theme):
+        self.rayon, self.theme, self.fin = rayon, theme, 180 if reglages["el_max"] > 90 else 90
+        self.marge = m = max(4, rayon // 14)
+        self.px, self.py = m + (rayon if self.fin == 180 else 0), m + rayon       # pivot
+        self.taille = self.px + rayon + m, rayon + 2 * m
+        self.vue = None
+        k = 3
+        im = Image.new("RGBA", (self.taille[0] * k, self.taille[1] * k), (0, 0, 0, 0))
+        d, trait, boite = ImageDraw.Draw(im), max(k, round(rayon * k / 130)), self.boite(rayon, k)
+        d.pieslice(boite, -self.fin, 0, fill=rvb(theme["champ"], 255))
+        for a, b in ((0, reglages["el_min"]), (reglages["el_max"], self.fin)):      # hors limites
+            if b > a:
+                d.pieslice(boite, -b, -a, fill=rvb(theme["stop"], 70))
+        gros, petit = (15, 5) if rayon > 60 else (30, 10)
+        for a in range(0, self.fin + 1, petit):
+            grand = a % gros == 0
+            d.line(self.point(a, rayon * (0.87 if grand else 0.94), k) + self.point(a, rayon, k),
+                   fill=rvb(theme["grad" if grand else "petit_grad"], 255), width=trait * (2 if grand else 1))
+        arc = theme.get("arc")
+        for i in range(self.fin if arc else 1):                 # multicolore : degre par degre
+            if arc:
+                n, t = divmod(i / self.fin * (len(arc) - 1), 1)
+                a, b = rvb(arc[int(n)]), rvb(arc[int(n) + 1])
+                teinte = tuple(round(v + (w - v) * t) for v, w in zip(a, b)) + (255,)
+                d.arc(boite, -i - 1.3, -i, fill=teinte, width=trait * 2)
+            else:
+                d.arc(boite, -self.fin, 0, fill=rvb(theme["cercle"], 255), width=trait * 2)
+        d.line(self.point(self.fin, rayon, k) + self.point(0, 0, k) + self.point(0, rayon, k),
+               fill=rvb(theme["bord"], 255), width=trait)
+        self.decor = im.resize(self.taille, Image.LANCZOS)
 
-    trait = max(k, round(rayon * k / 45))
-    d.pieslice(boite, -fin, 0, fill=rvb(theme["carte"], 235))
-    for a, b in ((0, reglages["el_min"]), (reglages["el_max"], fin)):       # hors limites
-        if b > a:
-            d.pieslice(boite, -b, -a, fill=rvb(theme["stop"], 70))
-    for a in range(0, fin + 1, 10):
-        gros = a % 30 == 0
-        d.line((*point(a, R * (0.86 if gros else 0.92)), *point(a, R)),
-               fill=rvb(theme["grad" if gros else "petit_grad"], 255), width=trait)
-    d.arc(boite, -fin, 0, fill=rvb(theme["cercle"], 255), width=trait)
-    d.line((*point(fin, R), px, py, *point(0, R)), fill=rvb(theme["bord"], 255), width=trait)
-    if vise is not None:
-        d.line((px, py, *point(vise, R * 0.84)), fill=rvb(theme["discret"], 255), width=trait)
-    if el is not None:
-        d.line((px, py, *point(el, R * 0.9)), fill=rvb(couleur, 255), width=trait * 2)
-    q = trait * 2.2
-    d.ellipse((px - q, py - q, px + q, py + q), fill=rvb(couleur, 255))
-    return im.resize((l, h), Image.LANCZOS), px // k
+    def boite(self, r_, k):
+        return tuple(v * k for v in (self.px - r_, self.py - r_, self.px + r_, self.py + r_))
+
+    def point(self, angle, r_, k=1):
+        a = math.radians(angle)
+        return (self.px + r_ * math.cos(a)) * k, (self.py - r_ * math.sin(a)) * k
+
+    def dessiner(self, el, vise, couleur):
+        if el is None:
+            return self.decor
+        k, rayon = 2, self.rayon
+        el = min(self.fin, max(0, el))
+        im = Image.new("RGBA", (self.taille[0] * k, self.taille[1] * k), rvb(couleur, 0))
+        d, trait = ImageDraw.Draw(im), max(k, round(rayon * k / 75))
+        if el:
+            d.pieslice(self.boite(rayon * 0.8, k), -el, 0, fill=rvb(couleur, 60))
+        if vise is not None:
+            d.line(self.point(0, 0, k) + self.point(vise, rayon * 0.84, k), fill=rvb(self.theme["discret"], 255),
+                   width=max(k, trait // 2))
+        d.line(self.point(0, 0, k) + self.point(el, rayon * 0.93, k), fill=rvb(couleur, 255), width=trait)
+        for r_, teinte in ((max(3, rayon / 38), couleur), (rayon / 80, self.theme["texte"])):
+            d.ellipse(self.boite(r_, k), fill=teinte)
+        return Image.alpha_composite(self.decor, im.resize(self.taille, Image.LANCZOS))
 
 
 def epingle(d, x, y, h, couleur):
@@ -2789,7 +2828,8 @@ class Appli(tk.Tk):
         self.long, self.texte_dx, self.udp_bloque = False, "", False
         self.visibles, self.actif = [0], self.config_["actif"]
         self.images, self.attente, self.vue, self.gris, self.minute = {}, None, None, None, 0
-        self.cadran = None                      # cadran d'elevation, si le rotor en a une
+        self.avec_el = None                     # vrai si un rotor montre a l'elevation
+        self.cadran, self.ecran_el = None, None      # cadran d'elevation, si le rotor en a une
         self.fiches, self.info_dx, self.cherche_om, self.t_om = {}, "", "", None
         self.version_logo, self.digital, self.titre_colore = 0, None, False
         self.bind_class("Toplevel", "<Map>", lambda ev: colorer_titre(ev.widget, ev.widget["bg"], TEXTE), add="+")
@@ -2802,6 +2842,9 @@ class Appli(tk.Tk):
                                  relief="flat", bd=0, justify="center", highlightthickness=0)
         self.champ_dx.bind("<KeyRelease>", lambda ev: self.calculer_dx())
         self.champ_dx.bind("<Return>", lambda ev: self.tourner_saisie())
+        self.champ_el = tk.Entry(self.toile, bg="#060a18", fg=TEXTE, insertbackground=TEXTE,
+                                 relief="flat", bd=0, justify="center", highlightthickness=0)
+        self.champ_el.bind("<Return>", lambda ev: self.elever_saisie())
         self.rotors = [Rotor(self, i) for i in range(2)]
         self.logo_axerotor = self.lire_logo()
         self.icone = self.dessiner_icones()
@@ -3249,7 +3292,8 @@ class Appli(tk.Tk):
         self.enregistrer()
 
     def taille_normale(self):
-        self.geometry("%dx%d" % (min(LARGE.l, self.winfo_screenwidth() * 0.92),
+        plan = LARGE_EL if self.rotors[self.actif].reglages["elevation"] else LARGE
+        self.geometry("%dx%d" % (min(plan.l, self.winfo_screenwidth() * 0.92),
                                  min(LARGE.h, self.winfo_screenheight() * 0.86)))
 
     def calculer_carte(self):
@@ -3301,12 +3345,12 @@ class Appli(tk.Tk):
         l, h = t.winfo_width(), t.winfo_height()
         if l < 100 or h < 100:
             return
-        plan = self.plan = choisir_plan(l, h)
+        plan = self.plan = choisir_plan(l, h, self.rotors[self.actif].reglages["elevation"])
         e = self.e = plan.echelle(l, h)
         self.ox, self.oy = (l - plan.l * e) / 2, (h - plan.h * e) / 2
         cle = (l, h, self.config_["locator"], self.config_["ligne_grise"],
                self.logo_actif(), self.config_["taille_logo"], self.version_logo,
-               self.config_["style"], self.config_["boutons"])
+               self.config_["style"], self.config_["boutons"], plan.l, plan.h)
         if self.images.get("cle") != cle:
             fond = dessiner_fond(plan, l, h, e, self.ox, self.oy, *self.centre, self.terres,
                                  self.frontieres, self.T)
@@ -3326,7 +3370,8 @@ class Appli(tk.Tk):
                            "disque": ImageTk.PhotoImage(self.base), "coin": (cx - b, cy - b)}
         t.delete("all")
         t.config(bg=self.T["ciel"][1])
-        self.champ_dx.config(bg=self.T["champ"], fg=self.T["texte"], insertbackground=self.T["texte"])
+        for champ in (self.champ_dx, self.champ_el):
+            champ.config(bg=self.T["champ"], fg=self.T["texte"], insertbackground=self.T["texte"])
         t.create_image(0, 0, image=self.images["fond"], anchor="nw")
         t.create_image(*self.images["coin"], image=self.images["disque"], anchor="nw")
         self.vue = None                         # force le dessin de l'aiguille
@@ -3361,75 +3406,123 @@ class Appli(tk.Tk):
         self.rafraichir_ecran()
 
     def dessiner_elevation(self):
-        """Dans les deux coins libres sous la carte : le cadran, puis la valeur, monter et descendre."""
-        t, p, e = self.toile, self.plan, self.e
-        # ecart au centre de la carte, rayon du cadran, taille du nombre, boutons (l, h)
-        if p.a:
-            dx, dy, rayon, taille, bl, bh = 364, 336, 108, 40, 52, 36
-        elif p is COLONNE:
-            dx, dy, rayon, taille, bl, bh = 208, 208, 58, 22, 36, 25
-        elif p.compact:
-            u = p.h / 300
-            dx, dy, rayon, taille, bl, bh = p.h / 2 - 4, p.h / 2 - 4, 37 * u, 15 * u, 25 * u, 20 * u
+        """L'ecran d'elevation. En tout petit : un cadran et deux boutons dans les coins sous la carte."""
+        p, r = self.plan, self.rotors[self.actif].reglages
+        if not p.el:
+            gauche, droite, bas, bl, bh = p.cx - 340, p.cx + 340, p.cy + 340, 50, 40
+            c = self.poser_cadran(48 if r["el_max"] > 90 else 78, r)
+            self.placer_cadran(gauche + c.px / self.e, bas - c.marge / self.e)
+            for x, texte, sens in ((droite - 2 * bl - 4, "▼", -1), (droite - bl, "▲", 1)):
+                self.bouton_rond(x, bas - bh, bl, bh, texte,
+                                 lambda s=sens: self.rotors[self.actif].pas_elevation(s), taille=14)
+            self.texte(droite, bas - bh - 23, "", 32, self.T["accent"], True, "e", "elevation")
+            return
+        (x, y), demi, grand = p.el, r["el_max"] > 90, bool(p.a)
+        # pivot, rayon, taille des nombres du cadran ; valeur : place, taille, ancre
+        px, py, rayon, chiffre, vx, vy, taille, ancre = {
+            (True, False): (48, 420, 308, 15, 362, 84, 64, "e"), (True, True): (192, 278, 150, 15, 192, 374, 86, "center"),
+            (False, False): (34, 198, 158, 12, 270, 44, 40, "e"), (False, True): (142, 152, 104, 12, 142, 191, 42, "center"),
+        }[grand, demi]
+        self.poser_cadran(rayon, r)
+        self.placer_cadran(x + px, y + py)
+        for a in range(0, 181 if demi else 91, 30 if demi else 15):
+            s, c = math.sin(math.radians(a)), math.cos(math.radians(a))
+            loin = rayon + chiffre * 1.35
+            self.texte(x + px + loin * c, y + py - loin * s, str(a), chiffre,
+                       self.T["accent" if a % 90 == 0 else "azimuts"], True, "center")
+        self.texte(x + vx, y + vy, "", taille, self.T["accent"], True, ancre, "elevation")
+
+        def tourner(el):
+            return lambda: self.rotors[self.actif].elever(el)
+
+        def pas(sens):
+            return lambda: self.rotors[self.actif].pas_elevation(sens)
+
+        if grand:
+            self.texte(x + 20, y + 25, tr("Élévation"), 16, self.T["texte"], True)
+            self.texte(x + 364, y + 25, tr("0 à 180°") if demi else tr("0 à 90°"), 13, self.T["discret"], ancre="e")
+            self.texte(x + 20, y + 496, "EL", 18, self.T["texte"], True)
+            self.bouton_rond(x + 256, y + 473, 108, 46, "GO", self.elever_saisie, "or", 18)
+            self.bouton_rond(x, y + 548, 188, 50, "−  5°", pas(-1), taille=17)
+            self.bouton_rond(x + 196, y + 548, 188, 50, "+  5°", pas(1), taille=17)
+            for k, el in enumerate((0, 45, 90)):
+                self.bouton_rond(x + k * 131, y + 614, 122, 48, "%d°" % el, tourner(el), taille=15)
+            cx, cy, large, haut = 152, 496, 160, 30
         else:
-            dx, dy, rayon, taille, bl, bh = 340, 340, 78, 32, 50, 40
-        rayon = rayon * (0.62 if self.rotors[self.actif].reglages["el_max"] > 90 else 1)
-        gauche, droite, bas = p.cx - dx, p.cx + dx, p.cy + dy
-        self.cadran = {"rayon": max(12, round(rayon * e)), "vue": None}
-        t.create_image(round(self.ox + gauche * e), round(self.oy + bas * e), anchor="sw", tags="cadran_el")
+            self.bouton_rond(x + 12, y + 224, 46, 36, "−", pas(-1), taille=18)
+            self.bouton_rond(x + 154, y + 224, 64, 36, "GO", self.elever_saisie, "or", 15)
+            self.bouton_rond(x + 226, y + 224, 46, 36, "+", pas(1), taille=18)
+            cx, cy, large, haut = 106, 242, 66, 26
+        self.champ_el.config(font=(POLICE_TEXTE, -max(9, round((17 if grand else 15) * self.e)), "bold"))
+        self.toile.create_window(self.ox + (x + cx) * self.e, self.oy + (y + cy) * self.e, window=self.champ_el,
+                                 width=round(large * self.e), height=round(haut * self.e))
+
+    def poser_cadran(self, rayon, reglages):
+        """Garde le decor d'un dessin a l'autre s'il n'a pas change."""
+        cle = max(12, round(rayon * self.e)), reglages["el_min"], reglages["el_max"], self.config_["style"]
+        if self.ecran_el is None or self.ecran_el[0] != cle:
+            self.ecran_el = cle, CadranElevation(cle[0], reglages, self.T)
+        self.cadran = self.ecran_el[1]
+        self.cadran.vue = None
+        return self.cadran
+
+    def placer_cadran(self, x, y):
+        """Le pivot du cadran en (x, y)."""
+        t, c = self.toile, self.cadran
+        t.create_image(round(self.ox + x * self.e) - c.px, round(self.oy + y * self.e) - c.py, anchor="nw",
+                       tags="cadran_el")
         t.tag_bind("cadran_el", "<Button-1>", lambda ev: self.clic_elevation(ev, False))
         t.tag_bind("cadran_el", "<Double-Button-1>", lambda ev: self.clic_elevation(ev, True))
-        for x, texte, sens in ((droite - 2 * bl - 4, "▼", -1), (droite - bl, "▲", 1)):
-            self.bouton_rond(x, bas - bh, bl, bh, texte,
-                             lambda s=sens: self.rotors[self.actif].pas_elevation(s), taille=min(14, bh * 0.45))
-        self.texte(droite, bas - bh - 4 - taille * 0.6, "", taille, self.T["accent"], True, "e", "elevation")
-        if p.a:
-            self.texte(droite, bas - bh - 14 - taille * 1.2, tr("Élévation"), 13, self.T["discret"], ancre="e")
+
+    def elever_saisie(self):
+        """Bouton GO : l'elevation tapee dans la case."""
+        texte = self.champ_el.get().replace("°", "").strip()
+        if re.fullmatch(r"\d{1,3}", texte):
+            self.rotors[self.actif].elever(int(texte))
+        else:
+            self.rotors[self.actif].dire(tr("Tape une élévation en degrés, par exemple 45"))
 
     def clic_elevation(self, ev, double):
         """Clic sur le cadran d'elevation, comme sur la carte."""
         if self.config_["double_clic"] and not double:
             return
-        x0, y0, _, y1 = self.toile.bbox("cadran_el")
-        x, y = ev.x - x0 - self.cadran["pivot"], y1 - self.cadran["marge"] - ev.y
-        if math.hypot(x, y) > self.cadran["rayon"] * 0.2:
-            fin = 180 if self.rotors[self.actif].reglages["el_max"] > 90 else 90
+        c = self.cadran
+        x0, y0 = self.toile.coords("cadran_el")
+        x, y = ev.x - x0 - c.px, y0 + c.py - ev.y
+        if 0.1 * c.rayon < math.hypot(x, y) <= c.rayon + c.marge:
             self.focus_set()
-            self.rotors[self.actif].elever(min(fin, max(0, math.degrees(math.atan2(max(0, y), x)))))
+            self.rotors[self.actif].elever(min(c.fin, max(0, math.degrees(math.atan2(max(0, y), x)))))
 
     def rafraichir_elevation(self, p, couleur):
         el = None if p.el is None else round(p.el)
         vue = el, p.el_vise, couleur
-        if self.cadran["vue"] == vue:
+        if self.cadran.vue == vue:
             return
-        self.cadran["vue"] = vue
-        im, self.cadran["pivot"] = dessiner_cadran_elevation(self.cadran["rayon"], p.reglages, el, p.el_vise,
-                                                             couleur, self.T)
-        self.cadran["marge"] = max(3, self.cadran["rayon"] // 12)
-        self.images["elevation"] = ImageTk.PhotoImage(im)
+        self.cadran.vue = vue
+        self.images["elevation"] = ImageTk.PhotoImage(self.cadran.dessiner(el, p.el_vise, couleur))
         self.toile.itemconfig("cadran_el", image=self.images["elevation"])
         self.toile.itemconfig("elevation", text="--°" if el is None else "%d°" % el, fill=couleur)
 
     def dessiner_entete(self):
-        fin = self.plan.l - 28 if self.plan is LARGE else self.plan.l - 20
+        fin = self.plan.l - 28 if self.plan.nom == "large" else self.plan.l - 20
         x = self.t_fin(self.texte(28, 37, "AxeRotor ", 21, self.T["texte"], True))
         self.texte(x, 37, self.config_["indicatif"] or "F4GOP", 21, self.T["accent"], True)
         if self.simulation:
             self.texte(28, 62, tr("SIMULATION : aucune antenne ne bouge"), 12, self.T["accent"], True)
-        if self.plan is LARGE:
+        if self.plan.nom == "large":
             self.texte(fin, 37, "", 14, self.T["discret"], ancre="e", marque="heure")
             fin -= 116
         bord = self.toile.bbox(self.lien(fin, 37, tr("Journal"), self.ouvrir_journal))[0]
         self.lien((bord - self.ox) / self.e - 20, 37, tr("Réglages"), self.ouvrir_reglages)
-        large = 170 if self.plan is LARGE else 150
+        large = 170 if self.plan.nom == "large" else 150
         if len(self.visibles) > 1:
             for k, i in enumerate(self.visibles):
                 self.bouton_rond(250 + k * (large + 8), 18, large, 38, "", lambda n=i: self.choisir(n),
                                  "choisi" if i == self.actif else "normal", 13, marque="onglet%d" % i)
         if self.udp_bloque:
-            x, y = (614, 18) if self.plan is LARGE else (28, 66)
-            self.bouton_rond(x, y, 226 if self.plan is LARGE else 150, 38,
-                             tr("Ferme PstRotator, puis clique ici") if self.plan is LARGE
+            x, y = (614, 18) if self.plan.nom == "large" else (28, 66)
+            self.bouton_rond(x, y, 226 if self.plan.nom == "large" else 150, 38,
+                             tr("Ferme PstRotator, puis clique ici") if self.plan.nom == "large"
                              else tr("Ferme PstRotator"), self.demarrer_udp, "attention", 12)
 
     def dessiner_bloc_a(self, x0, y0):
@@ -3948,7 +4041,22 @@ class Appli(tk.Tk):
                          if self.simulation or est_configure(r)] or [0]
         if self.actif not in self.visibles:
             self.actif = self.visibles[0]
+        self.faire_place()
         self.redimensionner()
+
+    def faire_place(self):
+        """Elevation mise ou enlevee dans les reglages : la fenetre s'agrandit ou se reduit d'autant."""
+        avant, self.avec_el = self.avec_el, any(self.rotors[i].reglages["elevation"] for i in self.visibles)
+        if avant in (None, self.avec_el) or self.state() != "normal" or not hasattr(self, "e"):
+            return
+        plus = {"large": (398, 0), "bandeau": (300, 0), "colonne": (0, 288)}.get(self.plan.nom, (0, 0))
+        sens = self.e if self.avec_el else -self.e if self.plan.el else 0
+        l, h = (round(v + p * sens) for v, p in zip((self.winfo_width(), self.winfo_height()), plus))
+        l, h = min(l, self.winfo_screenwidth()), min(h, round(self.winfo_screenheight() * 0.92))
+        self.geometry("%dx%d" % (l, h))
+        x = self.winfo_x()
+        if 0 <= x < self.winfo_screenwidth() < x + l:       # ne pas depasser a droite de l'ecran
+            self.geometry("+%d+%d" % (self.winfo_screenwidth() - l, self.winfo_y()))
 
     def demarrer_udp(self):
         """Ecoute les autres logiciels sur les ports de PstRotator."""
@@ -4700,11 +4808,21 @@ def autotest(rapport):
         dire("STOP (simulation)", a.rotors[0].moteur.cible is None)
         a.config_["rotors"][0].update(elevation=True, el_max=180)
         a.demarrer_mode()
-        for taille in ("1180x780", "760x1160", "805x250", "440x848", "240x260"):
+        for taille in ("1578x780", "1180x780", "760x1160", "1050x250", "440x1136", "240x260"):
             a.geometry(taille)
             laisser(0.3)
         a.rotors[0].aller(320, 60)
         laisser(1.5)
+        if os.environ.get("AXEROTOR_CAPTURE"):
+            from PIL import ImageGrab
+            for k, taille in enumerate(("1500x741", "1050x250")):
+                a.geometry(taille + "+0+0")
+                laisser(0.8)
+                x, y = a.winfo_rootx(), a.winfo_rooty()
+                ImageGrab.grab((x, y, x + a.winfo_width(), y + a.winfo_height())).save(
+                    os.path.join(os.environ["AXEROTOR_CAPTURE"], "elevation%d.png" % k))
+            a.rotors[0].aller(100, 60)
+            laisser(0.3)
         dire("rotation azimut et elevation (simulation)", a.rotors[0].moteur.cible_el == 60 and a.rotors[0].el > 5)
         a.rotors[0].stop()
         laisser(0.3)
