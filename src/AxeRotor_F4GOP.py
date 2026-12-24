@@ -2471,7 +2471,7 @@ class AlerteVent:
         """Les lignes de la meteo locale : cinq (texte, vrai pour attirer l'oeil)."""
         if not self.appli.config_["meteo"]:
             return [("", False)] * 5
-        titre, vide = (tr("MÉTÉO LOCALE"), False), ("", False)
+        titre, vide = (tr("MÉTÉO LOCALE") + "  ·  " + self.appli.config_["locator"], False), ("", False)
         if not self.valable():
             return [titre, vide, (tr("Météo injoignable") if self.panne else "...", self.panne), vide, vide]
         p, t = self.prevision, time.time()

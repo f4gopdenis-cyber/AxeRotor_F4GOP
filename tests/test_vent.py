@@ -143,6 +143,7 @@ class Alerte(unittest.TestCase):
         self.telecharger.assert_called_once()
         self.assertIsNone(self.a.barre)             # la meteo affichee n'alerte pas
         self.assertEqual(self.a.vent.texte(), ("", False))
+        self.assertIn(self.a.config_["locator"], self.a.vent.meteo()[0][0])
         self.assertFalse(axe.CONFIG_DEFAUT["meteo"])
 
     def test_previent_sans_bouger(self):
