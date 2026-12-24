@@ -1,5 +1,11 @@
 # Nouveautés
 
+## Version 0.35
+- **Nouvelle vue du ciel en radar** pour les satellites : faisceau de l'antenne avec sa traînée, trajectoire en couleur, satellite dessiné. Heures du lever, du maximum et du coucher à droite, compte à rebours en grand. Elle prend les couleurs de votre style.
+- Rotor azimut + élévation : l'élévation de l'antenne a sa propre case. Azimut seul : l'élévation du satellite s'affiche pendant le passage, et plus d'élévation négative avant le lever.
+
+*New radar-style sky view for satellites: antenna beam with its sweep, coloured track, drawn satellite; rise, maximum and set times on the right and a large countdown. It follows your colour style. With an elevation rotator, the antenna elevation has its own box; with azimuth only, the satellite elevation is shown during the pass.*
+
 ## Version 0.34
 - **Poursuite de satellites** : bouton **Satellites**. Une vue du ciel montre le passage, le satellite et l'antenne ; la carte montre le satellite, sa trace et la zone qu'il couvre. Un clic sur **SUIVRE** et l'antenne se place avant le lever, suit le satellite, puis va au parking.
 - Fenêtre **Satellites** (« Tout voir ») : ISS, SO-50, RS-44, AO-7, FO-29, JO-97, AO-123, AO-73, AO-91, et tous ceux que vous ajoutez ; passages des 24 heures, élévation minimale, avance et position de fin au choix.
