@@ -1,5 +1,12 @@
 # Nouveautés
 
+## Version 0.44
+- **Rafales à votre locator** : la valeur sous l'heure porte maintenant votre locator (par exemple « JN18DU : rafales 41 km/h »). C'est elle qui sert à l'alerte de vent fort ; la case météo, elle, donne le temps de la ville choisie.
+- **Ces rafales se voient aussi dans les petites fenêtres**, quand l'alerte de vent est activée : dans la barre de titre du bandeau, à la suite de la version, à côté des liens dans la colonne, et sur la ligne du bas dans la toute petite fenêtre.
+- En fenêtre haute, la case météo ne se met plus sur les commandes au départ.
+
+*Gusts at your locator: the value below the clock now shows your locator (for example “JN18DU: gusts 41 km/h”). It is the one used by the strong wind warning, while the weather box shows the city you chose. These gusts are now shown in small windows too, when the wind warning is on: in the title bar of the wide window, next to the links in the tall one, and on the bottom line of the very small one. In the tall large window, the weather box no longer starts on top of the controls.*
+
 ## Version 0.43
 - **La météo locale s'affiche dans toutes les tailles de fenêtre.** En 0.42, elle n'apparaissait qu'en grande fenêtre. Dans le bandeau et la colonne, elle se met sous les boutons de direction ; s'il n'y a pas la place, elle tient sur une ligne en bas.
 - **Déplacez-la à la souris** où vous voulez : sa place est gardée pour chaque disposition de la fenêtre, et elle ne cache jamais STOP. Un clic droit dessus permet de la mettre en ligne, de la remettre à sa place ou de la cacher.
