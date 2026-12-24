@@ -243,6 +243,10 @@ class Serveur(socketserver.ThreadingMixIn, HTTPServer):
                 valeur, bon = ordre["azimut"], (0, 360)
             elif ordre["ordre"] == "pas":
                 valeur, bon = ordre["sens"], (-1, 1)
+            elif ordre["ordre"] == "garder":        # position actuelle, pour descendre le mat
+                valeur, bon = ordre["azimut"], (0, 359)
+            elif ordre["ordre"] == "descente":      # y aller
+                valeur, bon = 0, (0, 0)
             else:
                 return None
         except (KeyError, TypeError, ValueError):
@@ -330,6 +334,10 @@ TEXTES = {
     "envoi": "STOP : envoi...", "parti": "STOP envoyé", "rate": "STOP NON CONFIRMÉ : arrête au boîtier !",
     "non": "STOP NON ENVOYÉ : ", "retard": "Ordre arrivé trop tard, recommence", "pas_parti": "Ordre non reçu par le PC",
     "code": "Code affiché par AxeRotor sur le PC", "ok": "OK", "faux": "Code refusé",
+    "mat": "Descente du mât", "vide": "à enregistrer", "garder": "Enregistrer cette position",
+    "garder2": "Enregistrer %d° pour descendre le mât ?", "ancien": "Remplace %d°.", "oui": "Enregistrer", "annuler": "Annuler",
+    "garde": "Position enregistrée : %d°", "bouge": "Attends que l'antenne soit arrêtée",
+    "arrive": "En place : coupe le boîtier avant de toucher au mât",
     "trop": "Trop d'essais : attends une minute", "chiffres": "Un azimut de 0 à 360",
 }
 
@@ -360,13 +368,19 @@ button,input{font:inherit;color:inherit;border-radius:12px;border:0;margin:0;min
 .b:active{transform:translateY(2px)}.b.or{background:%(or)s;color:%(sur_or)s}
 .perdu .b{opacity:.4}
 #az{flex:1;width:50%%;height:50px;text-align:center;font-size:20px;background:%(champ)s;border:1.5px solid %(champ_bord)s;-webkit-user-select:text;user-select:text}
-#stop{flex:none;height:min(19vh,140px);min-height:76px;width:100%%;border-radius:22px;background:linear-gradient(#ffffff40,transparent 40%%,#00000038),%(stop)s;
+#stop{position:relative;z-index:2;flex:none;height:min(19vh,140px);min-height:76px;width:100%%;border-radius:22px;background:linear-gradient(#ffffff40,transparent 40%%,#00000038),%(stop)s;
  color:#fff;font-size:50px;font-weight:800;line-height:1.05;box-shadow:0 5px 0 #00000066}
 #stop small{display:block;font-size:14px;font-weight:500}#stop:active{transform:translateY(3px)}
-#porte{position:fixed;top:0;right:0;bottom:0;left:0;background:%(ciel1)s;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;font-size:18px}
+#mat{flex:1.5;font-size:15px;line-height:1.15;padding:0 6px}#mat small{display:block;font-size:14px;font-weight:600;color:%(accent)s}#garder{font-size:15px;line-height:1.15;padding:0 6px}
+#mat:disabled,#garder:disabled{opacity:.45}
+#question{position:fixed;left:0;right:0;bottom:0;top:0;background:#000000b0;z-index:1;display:none;align-items:center;justify-content:center;padding:20px}
+#question>div{background:%(carte)s;border:1.5px solid %(accent)s;border-radius:18px;padding:22px 18px;max-width:400px;width:100%%;text-align:center;font-size:19px;line-height:1.35}
+#question p{margin:0 0 6px;font-weight:700}#question small{display:block;min-height:1.4em;margin-bottom:14px;font-size:15px;color:%(discret)s}
+#porte{position:fixed;z-index:3;top:0;right:0;bottom:0;left:0;background:%(ciel1)s;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;font-size:18px}
 #porte input{width:220px;height:60px;text-align:center;font-size:30px;letter-spacing:4px;background:%(champ)s;border:1.5px solid %(champ_bord)s}
 #porte .b{flex:none;width:220px}#refus{color:%(alerte)s;min-height:1.3em}
-.court #cadran,.court #deg,.court #simu{display:none}.court #stop{height:76px}
+.court #cadran,.court #deg,.court #simu,.court #descente{display:none}.court #stop{height:76px}
+@media (max-height:600px){.b,#az{height:42px}#stop{height:84px}}
 </style></head><body><div id="tout">
 <div class="ligne tete"><span>AxeRotor <i id="moi"></i></span><span id="lien"></span></div>
 <div id="simu" hidden></div><div class="ligne" id="onglets"></div>
@@ -382,17 +396,20 @@ button,input{font:inherit;color:inherit;border-radius:12px;border:0;margin:0;min
 <div id="deg">---°</div><div id="info"></div>
 <div class="ligne"><button class="b" id="moins">◀ 10°</button><button class="b" id="plus">10° ▶</button></div>
 <div class="ligne"><input id="az" inputmode="numeric" maxlength="3" autocomplete="off"><button class="b or" id="tourner"></button></div>
+<div class="ligne" id="descente"><button class="b" id="mat"><span></span><small></small></button><button class="b" id="garder"></button></div>
+<div id="question"><div><p></p><small></small><div class="ligne"><button class="b" id="annuler"></button><button class="b or" id="oui"></button></div></div></div>
 <button id="stop">STOP<small></small></button></div>
 <form id="porte"><div></div><input id="code" inputmode="numeric" maxlength="7" autocomplete="off"><button class="b or"></button><div id="refus"></div></form>
 <script>
 "use strict";
 var T=%(textes)s, N="%(cardinaux)s", $=function(i){return document.getElementById(i)};
-var code="", rotor=null, etat=null, recu=0, bloque=true, mot="", motCouleur="", motFin=0, essaiStop=0, carteLue=false, tour=0;
+var code="", rotor=null, etat=null, recu=0, bloque=true, mot="", motCouleur="", motFin=0, essaiStop=0, carteLue=false, tour=0, versMat=null, propose=null;
 var C={ok:"%(ok)s",ko:"%(alerte)s",attention:"%(attente)s"};
 $("moi").textContent=%(indicatif)s; $("tourner").textContent=T.tourner; $("az").placeholder=T.azimut;
 document.querySelector("#alerte b").textContent=T.perdu; document.querySelector("#alerte span").textContent=T.perdu2;
 document.querySelector("#porte div").textContent=T.code; document.querySelector("#porte button").textContent=T.ok;
 $("lien").textContent="● "+T.attente;
+document.querySelector("#mat span").textContent=T.mat;$("garder").textContent=T.garder;$("oui").textContent=T.oui;$("annuler").textContent=T.annuler;
 function svg(n,a,t){var e=document.createElementNS("http://www.w3.org/2000/svg",n);for(var k in a)e.setAttribute(k,a[k]);if(t)e.textContent=t;$("grad").appendChild(e)}
 for(var a=0;a<360;a+=10){var g=a%%30===0;svg("line",{x1:166,y1:32,x2:166,y2:g?22:27,stroke:g?"%(grad)s":"%(petit_grad)s","stroke-width":g?2:1.2,transform:"rotate("+a+" 166 166)"})}
 [[166,17],[320,172],[166,328],[12,172]].forEach(function(p,i){svg("text",{x:p[0],y:p[1],"text-anchor":"middle",fill:"%(accent)s","font-size":17,"font-weight":700},N[i])});
@@ -430,7 +447,7 @@ function montrer(){
   var o=$("onglets"),cle=etat.rotors.map(function(x){return x.n+x.nom}).join("|");
   if(o.dataset.cle!==cle){o.dataset.cle=cle;o.textContent="";
     etat.rotors.forEach(function(x){var b=document.createElement("button"),s=document.createElement("span");s.textContent=x.nom;
-      b.appendChild(s);b.appendChild(document.createElement("b"));b.onclick=function(){rotor=x.n;$("az").value="";montrer()};o.appendChild(b)})}
+      b.appendChild(s);b.appendChild(document.createElement("b"));b.onclick=function(){rotor=x.n;$("az").value="";versMat=null;fermer();montrer()};o.appendChild(b)})}
   etat.rotors.forEach(function(x,i){o.children[i].className="onglet"+(x.n===rotor?" actif":"");o.children[i].lastChild.textContent=x.texte_az});
   document.querySelector("#stop small").textContent=etat.rotors.length>1?T.deux:"";
   $("deg").textContent=r.texte_az;
@@ -438,17 +455,24 @@ function montrer(){
   if(r.az!==null)$("aig").setAttribute("transform","rotate("+r.az+" 166 166)");
   $("but").setAttribute("visibility",r.cible===null?"hidden":"visible");
   if(r.cible!==null)$("but").setAttribute("transform","rotate("+r.cible+" 166 166)");
+  if(propose!==null&&(perdu||!r.arretee||r.az===null||Math.round(r.az)%%360!==propose)){fermer();dire(T.bouge,"attention",3)}
+  document.querySelector("#mat small").textContent=r.descente===null?T.vide:r.descente+"°";$("mat").disabled=r.descente===null;
+  var place=versMat===r.n&&r.arretee&&r.descente!==null&&r.az!==null&&Math.abs((r.az-r.descente+540)%%360-180)<=3;
   var i=$("info");
   if(performance.now()<motFin){i.textContent=mot;i.style.color=motCouleur}
   else if(perdu){i.textContent=T.age.replace("%%d",Math.round(age()));i.style.color=C.ko}
+  else if(place){i.textContent=T.arrive;i.style.color=C.ok}
   else{i.textContent=(r.el===null?"":"EL "+r.el+"°   ")+r.info;i.style.color=r.couleur}
 }
 function ordre(o){
+  versMat=o.ordre==="descente"?rotor:null;
   if(!etat||age()>2.5){dire(T.pas_parti,"ko",3);return}
   o.rotor=rotor;o.heure=etat.heure+(performance.now()-recu)/1000;
-  demander("/ordre",o).then(function(r){if(!r.ok)dire(r.raison==="retard"?T.retard:r.raison,"ko",3)},function(){dire(T.pas_parti,"ko",4)});
+  demander("/ordre",o).then(function(r){
+    if(!r.ok)dire(r.raison==="retard"?T.retard:r.raison,"ko",4);else if(o.ordre==="garder")dire(T.garde.replace("%%d",o.azimut),"ok",4)},function(){dire(T.pas_parti,"ko",4)});
 }
 function stop(){
+  fermer();
   var n=++essaiStop, fin=performance.now()+15000;
   dire(T.envoi,"attention",20);
   (function encore(){
@@ -462,6 +486,14 @@ function stop(){
       if(performance.now()<fin){dire(T.rate,"ko",20);setTimeout(encore,200)}else dire(T.rate,"ko",30)});
   })();
 }
+function fermer(){propose=null;$("question").style.display="none"}
+$("mat").onclick=function(){ordre({ordre:"descente"})};
+$("garder").onclick=function(){     // l'azimut montre dans la question est celui qui sera garde
+  var r=choisi();if(!r||age()>2.5||!r.arretee||r.az===null){dire(T.bouge,"attention",3);return}
+  propose=Math.round(r.az)%%360;document.querySelector("#question p").textContent=T.garder2.replace("%%d",propose);
+  document.querySelector("#question small").textContent=r.descente===null?r.nom:r.nom+" : "+T.ancien.replace("%%d",r.descente);
+  $("question").style.display="flex"};
+$("annuler").onclick=fermer;$("oui").onclick=function(){var a=propose;fermer();if(a!==null)ordre({ordre:"garder",azimut:a})};
 function azimut(){var v=$("az").value.trim();if(!/^\d{1,3}$/.test(v)||+v>360){dire(T.chiffres,"attention",3);return}
   $("az").blur();$("az").value="";ordre({ordre:"tourner",azimut:+v})}
 var touche=0;               // STOP part des que le doigt touche, sans attendre qu'il se leve
