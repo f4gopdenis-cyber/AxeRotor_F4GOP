@@ -23,10 +23,10 @@ from axerotor_maj import ouvrir
 ADRESSE = "https://celestrak.org/NORAD/elements/gp.php?%s&FORMAT=csv"
 COLONNES = ("OBJECT_NAME", "EPOCH", "MEAN_MOTION", "ECCENTRICITY", "INCLINATION", "RA_OF_ASC_NODE",
             "ARG_OF_PERICENTER", "MEAN_ANOMALY", "NORAD_CAT_ID", "BSTAR")
-# Numero de catalogue, nom, coche au depart. IO-86 ne passe que pres de l'equateur.
+# Numero de catalogue, nom, coche au depart
 CONNUS = ((25544, "ISS", True), (27607, "SO-50", True), (44909, "RS-44", True), (7530, "AO-7", True),
           (24278, "FO-29", True), (43803, "JO-97", True), (61781, "AO-123", True), (39444, "AO-73", True),
-          (43017, "AO-91", True), (40931, "IO-86", False))
+          (43017, "AO-91", True))
 FRAICHES, PERIMEES = 24 * 3600, 30 * 86400      # age des orbites : a renouveler, inutilisables
 
 # Constantes WGS-72, celles des orbites publiees

@@ -5753,6 +5753,8 @@ def autotest(rapport):
         o.ligne = ligne
         satellites.ecrire(FICHIER_ORBITES, {25544: o})
         a.orbites, a.t_orbites = satellites.relire(FICHIER_ORBITES)
+        a.geometry("1500x741+0+0")              # en tout petit, il n'y a pas de place pour le ciel
+        laisser(0.5)
         a.basculer_satellites()
         a.ouvrir_satellites()
         laisser(3)
