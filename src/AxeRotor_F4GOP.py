@@ -7647,7 +7647,7 @@ def autotest(rapport):
             ligne = a.bas_meteo["text"] if a.bas_meteo.winfo_ismapped() else ""
             boite, stop = a.toile.bbox("meteo"), a.toile.bbox("stop")
             dire("meteo locale en %s, boutons %s : %s" % (taille, boutons, dit or ligne),
-                 "10 °C" in (dit if place == "case" else ligne) and not (ligne if place == "case" else dit))
+                 ("⚡" if taille == "240x260" else "10 °C") in (dit if place == "case" else ligne) and not (ligne if place == "case" else dit))
             dire("meteo locale : STOP libre", bool(stop) and (not boite or boite[0] >= stop[2] or boite[2] <= stop[0]
                                                                or boite[1] >= stop[3] or boite[3] <= stop[1]))
         a.regler("taille_boutons", "Grand")
