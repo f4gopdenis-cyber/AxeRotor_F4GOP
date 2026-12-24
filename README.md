@@ -58,7 +58,7 @@ AxeRotor écoute sur les mêmes ports UDP que PstRotator : 12000 et 12040 pour l
 - Carte dessinée ou **photo satellite** de la Terre (clic droit → Fond), avec la ligne grise en temps réel, ou votre logo à la place.
 - Deuxième antenne décalée sur le même mât.
 - Fenêtre réductible jusqu'à un bandeau avec toutes les commandes.
-- 14 styles (dont 8 néon), 7 aiguilles, boutons et polices au choix.
+- 14 styles (dont 8 néon), 7 aiguilles, 5 formes et 3 tailles de boutons, couleurs et polices au choix.
 - Français, anglais, allemand, espagnol, italien, russe, chinois. Les traductions sont automatiques : corrections bienvenues.
 
 ![Bandeau](docs/bandeau.png)
