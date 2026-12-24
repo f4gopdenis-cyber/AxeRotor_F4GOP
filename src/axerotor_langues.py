@@ -183,6 +183,8 @@ _T = {
                                "Anche intorno al quadrante", "Также вокруг шкалы", "同时应用于刻度盘"),
     "Fond": ("Background", "Hintergrund", "Fondo", "Sfondo", "Фон", "背景"),
     "Carte du monde": ("World map", "Weltkarte", "Mapamundi", "Mappa del mondo", "Карта мира", "世界地图"),
+    "Photo satellite": ("Satellite photo", "Satellitenfoto", "Foto satélite", "Foto satellitare", "Спутниковый снимок",
+                        "卫星照片"),
     "Mon logo": ("My logo", "Mein Logo", "Mi logo", "Il mio logo", "Мой логотип", "我的标志"),
     "Choisir une image...": ("Choose a picture...", "Bild auswählen...", "Elegir una imagen...", "Scegli un'immagine...",
                              "Выбрать изображение...", "选择图片..."),

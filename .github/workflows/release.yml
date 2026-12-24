@@ -31,7 +31,7 @@ jobs:
         working-directory: src
         shell: bash
         run: |
-          pyinstaller --noconfirm --clean --windowed --hidden-import PIL._tkinter_finder --add-data "axerotor.png;." --icon axerotor.ico --name AxeRotor_F4GOP AxeRotor_F4GOP.py
+          pyinstaller --noconfirm --clean --windowed --hidden-import PIL._tkinter_finder --add-data "axerotor.png;." --add-data "terre_*.jpg;." --icon axerotor.ico --name AxeRotor_F4GOP AxeRotor_F4GOP.py
           cp -r hamlib dist/AxeRotor_F4GOP/
           cp ../LICENSE dist/AxeRotor_F4GOP/LICENSE.txt
           cp ../THIRD_PARTY.md dist/AxeRotor_F4GOP/THIRD_PARTY.txt
@@ -88,7 +88,7 @@ jobs:
         working-directory: src
         shell: bash
         run: |
-          pyinstaller --noconfirm --clean --onefile --windowed --hidden-import PIL._tkinter_finder --add-data "axerotor.png;." --add-binary "ucrt/*.dll;." \
+          pyinstaller --noconfirm --clean --onefile --windowed --hidden-import PIL._tkinter_finder --add-data "axerotor.png;." --add-data "terre_*.jpg;." --add-binary "ucrt/*.dll;." \
             --icon axerotor.ico --distpath dist/AxeRotor_F4GOP --name AxeRotor_F4GOP AxeRotor_F4GOP.py
           cp -r hamlib dist/AxeRotor_F4GOP/
           cp ../LICENSE dist/AxeRotor_F4GOP/LICENSE.txt
@@ -133,7 +133,7 @@ jobs:
       - name: Fabrication
         working-directory: src
         run: |
-          pyinstaller --noconfirm --clean --hidden-import PIL._tkinter_finder --add-data "axerotor.png:." --name AxeRotor_F4GOP AxeRotor_F4GOP.py
+          pyinstaller --noconfirm --clean --hidden-import PIL._tkinter_finder --add-data "axerotor.png:." --add-data "terre_*.jpg:." --name AxeRotor_F4GOP AxeRotor_F4GOP.py
           cp axerotor.png installer_menu.sh dist/AxeRotor_F4GOP/
           cp ../LICENSE dist/AxeRotor_F4GOP/LICENSE.txt
           cp ../THIRD_PARTY.md dist/AxeRotor_F4GOP/THIRD_PARTY.txt

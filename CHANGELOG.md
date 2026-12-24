@@ -1,5 +1,10 @@
 # Nouveautés
 
+## Version 0.32
+- **Photo satellite** : la carte peut montrer la vraie Terre vue de l'espace, avec le relief, les fonds marins et les villes allumées du côté de la nuit. Clic droit dans la fenêtre → **Fond → Photo satellite**. Fonctionne avec tous les styles, sans Internet.
+
+*Satellite photo: the map can show the real Earth from space, with relief, sea floor and city lights on the night side. Right-click in the window → Background → Satellite photo. Works with every style, no Internet needed.*
+
 ## Version 0.31
 - Rotors azimut + élévation : un **grand écran d'élévation** à côté de la carte remplace le petit cadran. Cadran de 0 à 90° ou de 0 à 180° selon le réglage du rotor, valeur en grand, case **EL** avec **GO**, − 5° / + 5°, et 0°, 45°, 90° en un clic.
 - La fenêtre s'élargit quand on choisit l'élévation dans les réglages. Rien ne change pour un rotor en azimut seul.

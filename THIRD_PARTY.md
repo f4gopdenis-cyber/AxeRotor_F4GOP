@@ -4,6 +4,7 @@
 |---|---|---|
 | [Hamlib 4.7.2](https://github.com/Hamlib/Hamlib/releases/tag/4.7.2) (`rotctld.exe`, DLL, non modifié / unmodified) | Boîtiers autres que GS-232 et Prosistel | GPL v2+ / LGPL v2.1+ (`src/hamlib/`) |
 | [Natural Earth](https://www.naturalearthdata.com/) via [world-atlas](https://github.com/topojson/world-atlas) | Contours du monde | Domaine public / public domain |
+| [NASA](https://visibleearth.nasa.gov/) (Blue Marble, lumières des villes / city lights), images modifiées / modified, via [three-globe](https://github.com/vasturiano/three-globe) (MIT) | Photo satellite | Domaine public / public domain |
 | [Pillow](https://python-pillow.org/) | Dessin | MIT-CMU |
 | [pyserial](https://github.com/pyserial/pyserial) | Ports COM | BSD-3-Clause |
 | [certifi](https://github.com/certifi/python-certifi) | Certificats HTTPS | MPL 2.0 |

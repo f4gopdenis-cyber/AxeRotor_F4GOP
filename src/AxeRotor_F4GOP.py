@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AxeRotor F4GOP - pilotage de deux rotors - version 0.31
+AxeRotor F4GOP - pilotage de deux rotors - version 0.32
 
 Lancement :  py AxeRotor_F4GOP.py
 Les modules Pillow (dessin) et pyserial (port COM) s'installent au premier lancement.
@@ -19,9 +19,11 @@ comme PstRotator. Rotor 1 : ports 12000 et 12040. Rotor 2 : ports 12002 et 12041
 La position est renvoyee sur le port + 1.
 
 Contours du monde : Natural Earth (domaine public), via world-atlas.
+Photos de la Terre (terre_jour.jpg, terre_villes.jpg) : NASA (domaine public), via three-globe.
 """
 import base64
 import datetime
+import functools
 import json
 import locale
 import math
@@ -57,7 +59,7 @@ try:                                # dessin de la fenetre
 except ImportError:
     Image = None
 
-VERSION = "0.31"
+VERSION = "0.32"
 DOSSIER = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else sys.argv[0]))
 FICHIER_CONFIG = os.path.join(DOSSIER, "axerotor_f4gop.json")
 # Reglages des versions 0.1 a 0.16, quand le programme s'appelait Rotors F4GOP
@@ -1170,7 +1172,7 @@ def verifier_config(c):
     if c["aiguille"] not in AIGUILLES or c["couleur"] not in COULEURS \
             or c["couleur2"] not in COULEURS:
         raise ValueError(tr("Aiguille ou couleur inconnue."))
-    if c["fond"] not in ("Carte", "Logo") or c["actif"] not in (0, 1) \
+    if c["fond"] not in ("Carte", "Photo", "Logo") or c["actif"] not in (0, 1) \
             or any(r["antenne"] not in (1, 2) for r in c["rotors"]):
         raise ValueError(tr("Fond, rotor ou antenne inconnus."))
     if c["style"] not in THEMES or c["boutons"] not in BOUTONS or c["marque"] not in MARQUES:
@@ -2303,23 +2305,122 @@ def relief(l, h, rayon, couleur, enfonce, epaisseur, bord=None):
     return im.resize((l, h), Image.LANCZOS)
 
 
-def dessiner_terre(rayon, lat0, lon0, terres, frontieres, teinte, theme):
-    """Le disque de la carte, sans aiguille."""
+def lire_image(nom, mode):
+    """Image livree avec le programme. None si elle manque : rien de grave."""
+    dossier = getattr(sys, "_MEIPASS", None) or os.path.dirname(os.path.abspath(__file__))
+    try:
+        with Image.open(os.path.join(dossier, nom)) as im:
+            return im.convert(mode)
+    except (OSError, ValueError):
+        return None
+
+
+def maillage(n, lat0, lon0, large, haut):
+    """Carrelage d'un carre de n pixels pour Image.transform : pour chaque carreau, les coins
+    correspondants dans une photo longitude / latitude de large x haut, repetee d'un demi-tour
+    de chaque cote. Les carreaux sont plus petits la ou la carte se deforme (poles, antipodes)."""
+    a, c, coins, resultat = math.radians(lat0), n / 2, {}, []
+    sin0, cos0 = math.sin(a), math.cos(a)
+
+    def source(x, y):
+        """(x, y) du dessin -> pixel de la photo."""
+        if (x, y) not in coins:
+            dx, dy = (x - c) / c, (c - y) / c
+            q = math.hypot(dx, dy)
+            d = q * math.pi
+            u, v = (math.sin(d) * dy / q, math.sin(d) * dx / q) if q else (0.0, 0.0)
+            k = math.cos(d)
+            lat = math.asin(max(-1.0, min(1.0, k * sin0 + u * cos0)))
+            lon = (lon0 + math.degrees(math.atan2(v, k * cos0 - u * sin0)) + 180) % 360 - 180
+            coins[x, y] = ((lon / 360 + 1) * large,
+                           max(1.0, min(haut - 2.0, (0.5 - lat / math.pi) * haut)))
+        return coins[x, y]
+
+    def pres(p, x):
+        """Le meme point, a moins d'un demi-tour de x."""
+        return p[0] + large * round((x - p[0]) / large), p[1]
+
+    def carreau(x, y, t):
+        if math.hypot(max(x - c, c - x - t, 0), max(y - c, c - y - t, 0)) > c:
+            return                          # hors du disque
+        no = source(x, y)
+        so, se, ne = (pres(source(*p), no[0]) for p in ((x, y + t), (x + t, y + t), (x + t, y)))
+        if t > 2:
+            vrai = pres(source(x + t / 2, y + t / 2), no[0])
+            if max(abs(vrai[i] - (no[i] + so[i] + se[i] + ne[i]) / 4) for i in (0, 1)) > 0.7:
+                for i, j in ((0, 0), (1, 0), (0, 1), (1, 1)):
+                    carreau(x + i * t // 2, y + j * t // 2, t // 2)
+                return
+        resultat.append(((x, y, x + t, y + t), no + so + se + ne))
+
+    for y in range(0, n, 32):
+        for x in range(0, n, 32):
+            carreau(x, y, 32)
+    return resultat
+
+
+@functools.lru_cache(maxsize=1)
+def projeter_photo(n, lat0, lon0):
+    """La Terre vue de l'espace et les lumieres des villes, sur la carte. None sans les photos."""
+    photos = lire_image("terre_jour.jpg", "RGB"), lire_image("terre_villes.jpg", "L")
+    if None in photos:
+        return None
+    large = max(512, min(photos[0].width, n * 5 // 4 // 4 * 4))
+    haut, cote = large // 2, (n + 31) // 32 * 32
+    # Le carrelage deborde a droite et en bas : le centre du disque reste a n / 2.
+    mailles, resultat = maillage(n, lat0, lon0, large, haut), []
+    for photo in photos:
+        photo = photo.resize((large, haut), Image.LANCZOS)
+        tour = Image.new(photo.mode, (2 * large, haut))
+        for x in (-large // 2, large // 2, large * 3 // 2):
+            tour.paste(photo, (x, 0))
+        resultat.append(tour.transform((cote, cote), Image.MESH, mailles, Image.BILINEAR).crop((0, 0, n, n)))
+    return resultat
+
+
+def photo_terre(n, lat0, lon0, teinte, theme):
+    """La photo satellite dans un carre de n pixels, de jour ou de nuit. None sans les photos."""
+    photos = projeter_photo(n, lat0, lon0)
+    if photos is None:
+        return None
+    im, villes = photos
+    # Un peu plus clair que la photo : les oceans y sont presque noirs.
+    clair = [round(255 * (v / 255) ** 0.72) for v in range(256)]
+    if teinte == "nuit":
+        im = im.point([round(v * k) for k in (0.25, 0.30, 0.44) for v in clair])
+        halo = villes.filter(ImageFilter.GaussianBlur(n / 400)).point([min(255, round(v * 2.2)) for v in range(256)])
+        villes = villes.point([min(255, round(v * 1.6)) for v in range(256)])
+        im.paste(Image.new("RGB", (n, n), "#ff9d3c"), (0, 0), halo)
+        im.paste(Image.new("RGB", (n, n), "#ffe9b8"), (0, 0), villes)
+    else:
+        im = im.point(clair * 3)
+    if theme is THEMES["Rouge nuit"]:       # ce style garde les yeux habitues au noir
+        im = ImageOps.colorize(im.convert("L"), "#0b0303", "#ff7a66", "#7a2620")
+    return im
+
+
+def dessiner_terre(rayon, lat0, lon0, terres, frontieres, teinte, theme, photo=False):
+    """Le disque de la carte, sans aiguille. photo : vue satellite au lieu du dessin."""
     mer1, mer2, mer3, terre1, terre2, cotes, villes = theme["terre"][teinte]
     n = 2 * rayon * 2
     c, m = n / 2, n / 600               # m : un pixel du dessin d'origine
     degrade = Image.radial_gradient("L")
     bord = max(1, degrade.getpixel((1, 128)))       # 0 au centre, 255 au bord du disque
     degrade = degrade.point([min(255, v * 255 // bord) for v in range(256)]).resize((n, n), Image.BILINEAR)
-    im = ImageOps.colorize(degrade, mer1, mer3, mer2, midpoint=150)
-    masque = Image.new("L", (n, n), 0)
-    d = ImageDraw.Draw(masque)
-    for couleur, pts, inverse in terres:
-        if inverse:
-            d.rectangle((0, 0, n, n), fill=255)
-        d.polygon([(c + c * x, c + c * y) for x, y in pts], fill=255 if couleur == TERRE else 0)
-    sol = ImageOps.colorize(Image.linear_gradient("L").resize((n, n)), terre1, terre2)
-    im.paste(sol, (0, 0), masque)
+    im = photo_terre(n, lat0, lon0, teinte, theme) if photo else None
+    photo = im is not None
+    if photo:
+        cotes, villes = "#ffffff", False
+    else:
+        im = ImageOps.colorize(degrade, mer1, mer3, mer2, midpoint=150)
+        masque = Image.new("L", (n, n), 0)
+        d = ImageDraw.Draw(masque)
+        for couleur, pts, inverse in terres:
+            if inverse:
+                d.rectangle((0, 0, n, n), fill=255)
+            d.polygon([(c + c * x, c + c * y) for x, y in pts], fill=255 if couleur == TERRE else 0)
+        sol = ImageOps.colorize(Image.linear_gradient("L").resize((n, n)), terre1, terre2)
+        im.paste(sol, (0, 0), masque)
 
     def calque(couleur, dessin, flou=0):
         q = Image.new("L", (n, n), 0)
@@ -2329,7 +2430,8 @@ def dessiner_terre(rayon, lat0, lon0, terres, frontieres, teinte, theme):
 
     def traits(q):
         for t in frontieres:
-            q.line([(c + c * x, c + c * y) for x, y in t], fill=135, width=max(1, round(m * 0.8)))
+            q.line([(c + c * x, c + c * y) for x, y in t], fill=(45 if teinte == "nuit" else 75) if photo else 135,
+                   width=max(1, round(m * 0.8)))
 
     points = []
     for lat, lon in VILLES:
@@ -2352,9 +2454,9 @@ def dessiner_terre(rayon, lat0, lon0, terres, frontieres, teinte, theme):
     if villes:
         calque("#ffc760", disques(6 * m, 105), 2.6 * m)
         calque("#ffe7ae", disques(1.6 * m, 255))
-    calque(theme["grad"] if not theme["metal"] else "#5b4625", grille)
+    calque("#ffffff" if photo else theme["grad"] if not theme["metal"] else "#5b4625", grille)
     im.paste(Image.new("RGB", (n, n), "#000000"), (0, 0),
-             degrade.point([int(max(0, v - 184) * (0.4 if theme["metal"] or theme is THEMES["Clair"] else
+             degrade.point([int(max(0, v - 184) * (0.4 if photo or theme["metal"] or theme is THEMES["Clair"] else
                                                       1 if teinte == "jour" else 2)) for v in range(256)]))
     return im.resize((2 * rayon, 2 * rayon), Image.LANCZOS)
 
@@ -2397,10 +2499,10 @@ class LigneGrise:
     """Jour et nuit sur la carte. Les images sont faites une fois, puis melangees."""
     MAILLE = 160
 
-    def __init__(self, rayon, lat0, lon0, terres, frontieres, theme):
+    def __init__(self, rayon, lat0, lon0, terres, frontieres, theme, photo=False):
         self.rayon, self.lat0, self.lon0 = rayon, lat0, lon0
-        self.jour = dessiner_terre(rayon, lat0, lon0, terres, frontieres, "jour", theme)
-        self.nuit = dessiner_terre(rayon, lat0, lon0, terres, frontieres, "nuit", theme)
+        self.jour = dessiner_terre(rayon, lat0, lon0, terres, frontieres, "jour", theme, photo)
+        self.nuit = dessiner_terre(rayon, lat0, lon0, terres, frontieres, "nuit", theme, photo)
         self.disque = disque_lisse(rayon)
         # Direction de chaque maille de la carte dans l'espace
         a, b = math.radians(lat0), math.radians(lon0)
@@ -2472,7 +2574,7 @@ def roue(cote, couleurs):
     return im.resize((cote, cote), Image.BICUBIC)
 
 
-def dessiner_fond(plan, l, h, e, ox, oy, lat0, lon0, terres, frontieres, theme):
+def dessiner_fond(plan, l, h, e, ox, oy, lat0, lon0, terres, frontieres, theme, photo=False):
     """Tout ce qui ne bouge pas : ciel, Terre, graduations, cadres de droite."""
     g = Image.radial_gradient("L").resize((int(l * 2.2), int(h * 2.2)), Image.BILINEAR)
     x, y = int(l * (1.1 - 0.33)), int(h * (1.1 - 0.55))
@@ -2492,7 +2594,7 @@ def dessiner_fond(plan, l, h, e, ox, oy, lat0, lon0, terres, frontieres, theme):
     arc = theme.get("arc")
     im.paste(roue(2 * b, arc) if arc else Image.new("RGB", q.size, theme["lueur"]), (cx - b, cy - b),
              q.filter(ImageFilter.GaussianBlur(15 * e)))
-    im.paste(dessiner_terre(rayon, lat0, lon0, terres, frontieres, "seule", theme), (cx - rayon, cy - rayon),
+    im.paste(dessiner_terre(rayon, lat0, lon0, terres, frontieres, "seule", theme, photo), (cx - rayon, cy - rayon),
              disque_lisse(rayon))
     if theme["metal"]:                      # couronne de metal brosse, comme un vrai cadran
         b = round((plan.rayon + 19 * (0.6 if plan.compact else 1)) * e)
@@ -3195,8 +3297,9 @@ class Appli(tk.Tk):
         m.add_cascade(label=tr("Degrés"), menu=sous)
         sous = self.nouveau_menu(m)
         logo = self.logo_actif()
-        for nom, v in ((tr("Carte du monde"), "Carte"), (tr("Mon logo"), "Logo")):
-            sous.add_command(label=("✓  " if (v == "Logo") == logo else "     ") + tr(nom),
+        actuel = "Logo" if logo else "Photo" if self.config_["fond"] == "Photo" else "Carte"
+        for nom, v in ((tr("Carte du monde"), "Carte"), (tr("Photo satellite"), "Photo"), (tr("Mon logo"), "Logo")):
+            sous.add_command(label=("✓  " if v == actuel else "     ") + tr(nom),
                              command=lambda k=v: self.choisir_fond(k))
         sous.add_command(label="     " + tr("Choisir une image..."), command=self.choisir_logo)
         if logo:
@@ -3304,12 +3407,7 @@ class Appli(tk.Tk):
     @staticmethod
     def lire_logo():
         """Logo d'AxeRotor, livre avec le programme. None s'il manque : rien de grave."""
-        dossier = getattr(sys, "_MEIPASS", None) or os.path.dirname(os.path.abspath(__file__))
-        try:
-            with Image.open(os.path.join(dossier, "axerotor.png")) as im:
-                return im.convert("RGBA")
-        except (OSError, ValueError):
-            return None
+        return lire_image("axerotor.png", "RGBA")
 
     def dessiner_icones(self):
         """Le logo, et une simple aiguille pour les tailles ou il serait illisible."""
@@ -3349,11 +3447,11 @@ class Appli(tk.Tk):
         e = self.e = plan.echelle(l, h)
         self.ox, self.oy = (l - plan.l * e) / 2, (h - plan.h * e) / 2
         cle = (l, h, self.config_["locator"], self.config_["ligne_grise"],
-               self.logo_actif(), self.config_["taille_logo"], self.version_logo,
+               self.logo_actif(), self.config_["fond"], self.config_["taille_logo"], self.version_logo,
                self.config_["style"], self.config_["boutons"], plan.l, plan.h)
         if self.images.get("cle") != cle:
             fond = dessiner_fond(plan, l, h, e, self.ox, self.oy, *self.centre, self.terres,
-                                 self.frontieres, self.T)
+                                 self.frontieres, self.T, self.config_["fond"] == "Photo")
             b = round(plan.rayon * e) + MARGE
             cx, cy = round(self.ox + plan.cx * e), round(self.oy + plan.cy * e)
             haut = fond.resize((1, 1), Image.BOX, (0, 0, l, min(h, 6))).getpixel((0, 0))
@@ -3365,7 +3463,7 @@ class Appli(tk.Tk):
                                     disque_lisse(rayon))
             elif self.config_["ligne_grise"]:
                 self.gris, self.minute = LigneGrise(round(plan.rayon * e), *self.centre, self.terres,
-                                                    self.frontieres, self.T), 0
+                                                    self.frontieres, self.T, self.config_["fond"] == "Photo"), 0
             self.images = {"cle": cle, "fond": ImageTk.PhotoImage(fond),
                            "disque": ImageTk.PhotoImage(self.base), "coin": (cx - b, cy - b)}
         t.delete("all")
@@ -4796,6 +4894,23 @@ def autotest(rapport):
             vu = [ImageGrab.grab((x, y + k, x + 1, y + k + 1)).getpixel((0, 0))[:3] for k in (-12, 1)]
             dire("barre de titre (Windows %d) : %s, couleurs vues %s" % (
                 numero, "coloree" if a.titre_colore else "d'origine", vu), a.titre_colore or numero < 22000)
+        dire("photos de la Terre", projeter_photo(200, 48.7, -0.6) is not None)
+        a.regler("fond", "Photo")
+        for style in ("Néon trio", "Clair", "Rouge nuit", "Satellite"):
+            a.regler("style", style)
+            for taille in ("1180x780", "805x250", "240x260"):
+                a.geometry(taille)
+                laisser(0.2)
+        if os.environ.get("AXEROTOR_CAPTURE"):
+            from PIL import ImageGrab
+            for k, style in enumerate(("Néon trio", "Satellite")):
+                a.regler("style", style)
+                a.geometry("1180x780+0+0")
+                laisser(1)
+                x, y = a.winfo_rootx(), a.winfo_rooty()
+                ImageGrab.grab((x, y, x + a.winfo_width(), y + a.winfo_height())).save(
+                    os.path.join(os.environ["AXEROTOR_CAPTURE"], "photo%d.png" % k))
+        a.regler("fond", "Carte")
         dire("%d langues, %d styles, 3 tailles" % (len(LANGUES), len(THEMES)), True)
         a.config_["simulation"] = a.simulation = True
         a.demarrer_mode()
