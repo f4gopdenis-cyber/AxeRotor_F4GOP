@@ -1,5 +1,12 @@
 # Nouveautés
 
+## Version 0.41
+- **Doppler : huit radios de plus**, dans **Radio et Doppler** → **Modèle** : Icom IC-9100, IC-910H, IC-7110, IC-7100, IC-7000 et IC-905, Yaesu FT-991A et FTX-1.
+- Les IC-7000, IC-7100, IC-7110, FT-991A et FTX-1 passent en split : elles n'écoutent pas pendant que vous parlez, vous n'entendrez donc pas votre retour. Pour l'IC-905, seule la réception est corrigée.
+- **Ces huit radios n'ont été essayées qu'avec des radios fictives.** Commencez par **Essayer la radio**, qui n'émet pas, et vérifiez la fréquence affichée avant d'émettre. Vos retours sont les bienvenus.
+
+*Doppler: eight more radios, in Radio and Doppler → Model: Icom IC-9100, IC-910H, IC-7110, IC-7100, IC-7000 and IC-905, Yaesu FT-991A and FTX-1. The IC-7000, IC-7100, IC-7110, FT-991A and FTX-1 use split: they cannot listen while you talk, so you will not hear your own signal. On the IC-905, only reception is corrected. These eight radios were tested with simulated radios only: start with Test the radio, which does not transmit, and check the displayed frequency before transmitting. Reports are welcome.*
+
 ## Version 0.40
 - **Descente du mât**, sur la page du téléphone : tournez l'antenne au bon endroit, attendez l'arrêt, puis **Enregistrer cette position** et confirmez. Ensuite, un appui sur **Descente du mât** y ramène l'antenne. Une position par rotor, gardée à part du parking.
 - Une fois l'antenne en place, la page rappelle de couper le boîtier avant de toucher au mât. Sur le PC : clic droit dans la fenêtre → **Descente du mât**.

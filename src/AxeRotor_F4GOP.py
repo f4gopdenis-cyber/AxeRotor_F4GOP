@@ -5373,7 +5373,8 @@ class Appli(tk.Tk, DessinRadio):
         while not self.lignes_radio.empty():
             etat, detail = self.lignes_radio.get()
             texte = {"actif": tr("Doppler actif"), "fini": tr("passage terminé"),
-                     "coupe": tr("Mode satellite coupé sur la radio : Doppler arrêté")}.get(etat) or tr(self.ETATS_RADIO.get(etat, ""))
+                     "coupe": tr("Mode satellite coupé sur la radio : Doppler arrêté") if radio.MODELES[self.config_["radio"]["modele"]].DUPLEX
+                     else tr("Split coupé sur la radio : Doppler arrêté")}.get(etat) or tr(self.ETATS_RADIO.get(etat, ""))
             self.noter_radio(texte)
             if detail:
                 self.noter_radio(detail)
@@ -6313,7 +6314,7 @@ class FenetreSatellites(tk.Toplevel, Dessin):
 class FenetreRadio(tk.Toplevel, DessinRadio):
     """La radio, les frequences des satellites et la correction Doppler."""
     L, H, LIGNES = 1084, 640, 9
-    MARQUES = {"IC-9700": "Icom IC-9700", "TS-2000": "Kenwood TS-2000"}
+    MARQUES = {n: {"I": "Icom ", "T": "Kenwood ", "F": "Yaesu "}[n[0]] + n for n in radio.MODELES}
 
     def __init__(self, appli):
         super().__init__(appli, bg=appli.T["ciel"][1])
@@ -6388,9 +6389,12 @@ class FenetreRadio(tk.Toplevel, DessinRadio):
             self.au_clic(cle, action)
         self.bouton_rond(44, 226, 348, 38, tr("Essai en cours...") if self.essai else tr("Essayer la radio"), self.essayer, "or", 14, cle="essai")
         texte, bon = self.message
-        aide = tr("L'essai vérifie que MAIN reçoit et que SUB émet, puis remet la radio comme avant. Il n'émet pas.")
-        if q["modele"] == "TS-2000":
-            aide += "\n" + tr("TS-2000 : pas encore essayé sur une vraie radio.")
+        genre = radio.MODELES[q["modele"]]
+        aide = tr("Cette radio ne peut corriger que la réception.") if genre.RECEPTION_SEULE else \
+            tr("L'essai vérifie que %s reçoit et que %s émet, puis remet la radio comme avant. Il n'émet pas.") % genre.NOMS \
+            if genre.DUPLEX else tr("%s reçoit, %s émet. Cette radio n'écoute pas pendant qu'elle émet.") % genre.NOMS
+        if q["modele"] != "IC-9700":
+            aide += "\n" + tr("%s : pas encore essayé sur une vraie radio.") % q["modele"]
         self.texte(44, 304, texte or aide,
                    12.5, T["discret"] if not texte else T["ok"] if bon else T["attente"], bool(texte), largeur=344)
         # --- la correction
@@ -6508,18 +6512,22 @@ class FenetreRadio(tk.Toplevel, DessinRadio):
 
     def essai_fini(self, port, etapes, souci):
         self.essai = False
-        note = self.appli.noter_radio
+        note, modele = self.appli.noter_radio, self.config_["radio"]["modele"]
+        genre = radio.MODELES[modele]
         if souci:
             bon, texte = False, tr("%s est occupé : ferme l'autre logiciel radio.") % port if "PermissionError" in souci or "Access" in souci \
                 else tr("Pas de réponse sur %s. Vérifie le câble (RTS et CTS compris) et la vitesse, menu 56 de la radio.") % port \
-                if self.config_["radio"]["modele"] == "TS-2000" else tr("Pas de réponse sur %s. Essaie l'autre port de la radio, et vérifie son adresse CI-V : A2.") % port
+                if modele == "TS-2000" else tr("Pas de réponse sur %s. Choisis le port « Enhanced » de la radio, et vérifie sa vitesse CAT.") % port \
+                if issubclass(genre, radio.FT991) else \
+                tr("Pas de réponse sur %s. Essaie l'autre port de la radio, et vérifie son adresse CI-V : %s.") % (port, "%02X" % genre.ADRESSE)
             note(souci)
         elif etapes[0][0] == "emission":
             bon, texte = False, tr("En émission : relâche le micro")
         else:
             bon = all(v[1] for v in etapes)
-            texte = tr("Tout est bon : MAIN reçoit, SUB émet. La radio est remise comme avant.") if bon else \
-                tr("MAIN et SUB ne réagissent pas comme prévu. N'utilise pas le Doppler, et copie le Journal.")
+            texte = tr("La radio ne réagit pas comme prévu. N'utilise pas le Doppler, et copie le Journal.") if not bon else \
+                tr("Tout est bon en réception. La radio est remise comme avant.") if genre.RECEPTION_SEULE else \
+                tr("Tout est bon : %s reçoit, %s émet. La radio est remise comme avant.") % genre.NOMS
         for nom, ok, detail in etapes:
             note("%s : %s %s" % (nom, "OK" if ok else "ECHEC", detail))
         note(texte)

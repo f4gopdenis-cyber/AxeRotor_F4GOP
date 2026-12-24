@@ -847,9 +847,34 @@ _T = {
         "Nessuna risposta su %s. Controlla il cavo (RTS e CTS compresi) e la velocità, menu 56 della radio.",
         "Нет ответа на %s. Проверьте кабель (включая RTS и CTS) и скорость, меню 56 радио.",
         "%s 无响应。请检查线缆（包括 RTS 和 CTS）以及电台菜单 56 的速率。"),
-    "TS-2000 : pas encore essayé sur une vraie radio.": (
-        "TS-2000: not yet tested on a real radio.", "TS-2000: noch nicht an einem echten Gerät getestet.", "TS-2000: aún no probado en una radio real.",
-        "TS-2000: non ancora provato su una radio vera.", "TS-2000: ещё не проверено на реальном радио.", "TS-2000：尚未在真实电台上测试。"),
+    "%s : pas encore essayé sur une vraie radio.": (
+        "%s: not yet tested on a real radio.", "%s: noch nicht an einem echten Gerät getestet.", "%s: aún no probado en una radio real.",
+        "%s: non ancora provato su una radio vera.", "%s: ещё не проверено на реальном радио.", "%s：尚未在真实电台上测试。"),
+    "%s reçoit, %s émet. Cette radio n'écoute pas pendant qu'elle émet.": (
+        "%s receives, %s transmits. This radio cannot listen while it transmits.",
+        "%s empfängt, %s sendet. Dieses Gerät kann beim Senden nicht hören.",
+        "%s recibe, %s emite. Esta radio no escucha mientras emite.",
+        "%s riceve, %s trasmette. Questa radio non ascolta mentre trasmette.",
+        "%s принимает, %s передаёт. Во время передачи это радио не принимает.",
+        "%s 接收，%s 发射。此电台发射时无法接收。"),
+    "Cette radio ne peut corriger que la réception.": (
+        "This radio can only correct reception.", "Dieses Gerät kann nur den Empfang korrigieren.", "Esta radio solo puede corregir la recepción.",
+        "Questa radio può correggere solo la ricezione.", "Это радио может корректировать только приём.", "此电台只能修正接收频率。"),
+    "Tout est bon en réception. La radio est remise comme avant.": (
+        "Reception is good. The radio is back as it was.", "Empfang in Ordnung. Das Gerät ist wie vorher eingestellt.",
+        "La recepción funciona bien. La radio está como antes.", "Ricezione a posto. La radio è come prima.",
+        "Приём в порядке. Радио возвращено в прежнее состояние.", "接收正常。电台已恢复原状。"),
+    "Split coupé sur la radio : Doppler arrêté": (
+        "Split turned off on the radio: Doppler stopped", "Split am Gerät ausgeschaltet: Doppler beendet",
+        "Split apagado en la radio: Doppler detenido", "Split spento sulla radio: Doppler fermato",
+        "Сплит выключен на радио: Доплер остановлен", "电台已关闭异频模式：多普勒已停止"),
+    "Pas de réponse sur %s. Choisis le port « Enhanced » de la radio, et vérifie sa vitesse CAT.": (
+        "No answer on %s. Choose the radio's “Enhanced” port, and check its CAT speed.",
+        "Keine Antwort auf %s. Den Port „Enhanced“ des Geräts wählen und die CAT-Baudrate prüfen.",
+        "Sin respuesta en %s. Elige el puerto «Enhanced» de la radio y comprueba su velocidad CAT.",
+        "Nessuna risposta su %s. Scegli la porta «Enhanced» della radio e controlla la velocità CAT.",
+        "Нет ответа на %s. Выберите порт «Enhanced» радио и проверьте скорость CAT.",
+        "%s 无响应。请选择电台的“Enhanced”端口，并检查 CAT 速率。"),
     "au satellite": ("at the satellite", "am Satelliten", "en el satélite", "al satellite", "на спутнике", "卫星处"),
     "à remplir": ("to fill in", "ausfüllen", "por rellenar", "da compilare", "заполните", "待填写"),
     "Choisir...": ("Choose...", "Wählen...", "Elegir...", "Scegli...", "Выбрать...", "选择..."),
@@ -878,13 +903,13 @@ _T = {
                                         "Correggi a partire da uno scarto di", "Исправлять при отклонении от", "偏差达到此值时修正"),
     "Fréquences des satellites (MHz)": ("Satellite frequencies (MHz)", "Satellitenfrequenzen (MHz)", "Frecuencias de los satélites (MHz)",
                                         "Frequenze dei satelliti (MHz)", "Частоты спутников (МГц)", "卫星频率 (MHz)"),
-    "L'essai vérifie que MAIN reçoit et que SUB émet, puis remet la radio comme avant. Il n'émet pas.": (
-        "The test checks that MAIN receives and SUB transmits, then puts the radio back as it was. It does not transmit.",
-        "Der Test prüft, ob MAIN empfängt und SUB sendet, und stellt das Gerät zurück. Es wird nicht gesendet.",
-        "La prueba comprueba que MAIN recibe y SUB emite, y deja la radio como estaba. No emite.",
-        "La prova verifica che MAIN riceva e SUB trasmetta, poi ripristina la radio. Non trasmette.",
-        "Проверка: MAIN принимает, SUB передаёт; затем всё возвращается. Передачи нет.",
-        "测试会确认 MAIN 接收、SUB 发射，然后恢复电台设置。不会发射。"),
+    "L'essai vérifie que %s reçoit et que %s émet, puis remet la radio comme avant. Il n'émet pas.": (
+        "The test checks that %s receives and %s transmits, then puts the radio back as it was. It does not transmit.",
+        "Der Test prüft, ob %s empfängt und %s sendet, und stellt das Gerät zurück. Es wird nicht gesendet.",
+        "La prueba comprueba que %s recibe y %s emite, y deja la radio como estaba. No emite.",
+        "La prova verifica che %s riceva e %s trasmetta, poi ripristina la radio. Non trasmette.",
+        "Проверка: %s принимает, %s передаёт; затем всё возвращается. Передачи нет.",
+        "测试会确认 %s 接收、%s 发射，然后恢复电台设置。不会发射。"),
     "Tourne le bouton de réception : l'émission suit. AxeRotor ne passe jamais la radio en émission.": (
         "Turn the receive dial: the transmit frequency follows. AxeRotor never keys the transmitter.",
         "Am Empfangsknopf drehen: die Sendefrequenz folgt. AxeRotor schaltet nie auf Senden.",
@@ -895,24 +920,24 @@ _T = {
     "%s est occupé : ferme l'autre logiciel radio.": (
         "%s is busy: close the other radio software.", "%s ist belegt: das andere Funkprogramm schließen.", "%s está ocupado: cierra el otro programa de radio.",
         "%s è occupata: chiudi l'altro programma radio.", "%s занят: закройте другую программу.", "%s 被占用：请关闭其他电台软件。"),
-    "Pas de réponse sur %s. Essaie l'autre port de la radio, et vérifie son adresse CI-V : A2.": (
-        "No answer on %s. Try the radio's other port, and check its CI-V address: A2.",
-        "Keine Antwort auf %s. Den anderen Port des Geräts versuchen und die CI-V-Adresse prüfen: A2.",
-        "Sin respuesta en %s. Prueba el otro puerto de la radio y comprueba su dirección CI-V: A2.",
-        "Nessuna risposta su %s. Prova l'altra porta della radio e controlla l'indirizzo CI-V: A2.",
-        "Нет ответа на %s. Попробуйте другой порт радио и проверьте адрес CI-V: A2.",
-        "%s 无响应。请尝试电台的另一个端口，并检查 CI-V 地址：A2。"),
-    "Tout est bon : MAIN reçoit, SUB émet. La radio est remise comme avant.": (
-        "All good: MAIN receives, SUB transmits. The radio is back as it was.", "Alles gut: MAIN empfängt, SUB sendet. Das Gerät ist wie vorher eingestellt.",
-        "Todo bien: MAIN recibe, SUB emite. La radio está como antes.", "Tutto bene: MAIN riceve, SUB trasmette. La radio è come prima.",
-        "Всё в порядке: MAIN принимает, SUB передаёт. Радио возвращено в прежнее состояние.", "一切正常：MAIN 接收，SUB 发射。电台已恢复原状。"),
-    "MAIN et SUB ne réagissent pas comme prévu. N'utilise pas le Doppler, et copie le Journal.": (
-        "MAIN and SUB do not react as expected. Do not use Doppler, and copy the Log.",
-        "MAIN und SUB reagieren nicht wie erwartet. Doppler nicht benutzen und das Protokoll kopieren.",
-        "MAIN y SUB no reaccionan como se esperaba. No uses el Doppler y copia el Registro.",
-        "MAIN e SUB non reagiscono come previsto. Non usare il Doppler e copia il Registro.",
-        "MAIN и SUB реагируют не так, как ожидалось. Не используйте Доплер и скопируйте Журнал.",
-        "MAIN 和 SUB 的反应不符合预期。请勿使用多普勒，并复制日志。"),
+    "Pas de réponse sur %s. Essaie l'autre port de la radio, et vérifie son adresse CI-V : %s.": (
+        "No answer on %s. Try the radio's other port, and check its CI-V address: %s.",
+        "Keine Antwort auf %s. Den anderen Port des Geräts versuchen und die CI-V-Adresse prüfen: %s.",
+        "Sin respuesta en %s. Prueba el otro puerto de la radio y comprueba su dirección CI-V: %s.",
+        "Nessuna risposta su %s. Prova l'altra porta della radio e controlla l'indirizzo CI-V: %s.",
+        "Нет ответа на %s. Попробуйте другой порт радио и проверьте адрес CI-V: %s.",
+        "%s 无响应。请尝试电台的另一个端口，并检查 CI-V 地址：%s。"),
+    "Tout est bon : %s reçoit, %s émet. La radio est remise comme avant.": (
+        "All good: %s receives, %s transmits. The radio is back as it was.", "Alles gut: %s empfängt, %s sendet. Das Gerät ist wie vorher eingestellt.",
+        "Todo bien: %s recibe, %s emite. La radio está como antes.", "Tutto bene: %s riceve, %s trasmette. La radio è come prima.",
+        "Всё в порядке: %s принимает, %s передаёт. Радио возвращено в прежнее состояние.", "一切正常：%s 接收，%s 发射。电台已恢复原状。"),
+    "La radio ne réagit pas comme prévu. N'utilise pas le Doppler, et copie le Journal.": (
+        "The radio does not react as expected. Do not use Doppler, and copy the Log.",
+        "Das Gerät reagiert nicht wie erwartet. Doppler nicht benutzen und das Protokoll kopieren.",
+        "La radio no reacciona como se esperaba. No uses el Doppler y copia el Registro.",
+        "La radio non reagisce come previsto. Non usare il Doppler e copia il Registro.",
+        "Радио реагирует не так, как ожидалось. Не используйте Доплер и скопируйте Журнал.",
+        "电台的反应不符合预期。请勿使用多普勒，并复制日志。"),
     "Une fréquence, ou une bande : 145.935 - 145.995\nSans émission : laisse vide.": (
         "One frequency, or a band: 145.935 - 145.995\nReceive only: leave empty.", "Eine Frequenz oder ein Bereich: 145.935 - 145.995\nNur Empfang: leer lassen.",
         "Una frecuencia o una banda: 145.935 - 145.995\nSin emisión: déjalo vacío.", "Una frequenza o una banda: 145.935 - 145.995\nSolo ricezione: lascia vuoto.",
