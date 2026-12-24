@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AxeRotor F4GOP - pilotage de deux rotors - version 0.34
+AxeRotor F4GOP - pilotage de deux rotors - version 0.35
 
 Lancement :  py AxeRotor_F4GOP.py
 Les modules Pillow (dessin) et pyserial (port COM) s'installent au premier lancement.
@@ -60,7 +60,7 @@ try:                                # dessin de la fenetre
 except ImportError:
     Image = None
 
-VERSION = "0.34"
+VERSION = "0.35"
 DOSSIER = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else sys.argv[0]))
 FICHIER_CONFIG = os.path.join(DOSSIER, "axerotor_f4gop.json")
 # Reglages des versions 0.1 a 0.16, quand le programme s'appelait Rotors F4GOP
@@ -4636,37 +4636,35 @@ class Appli(tk.Tk, Dessin):
         self.fen_satellites, self.t_satellites = FenetreSatellites(self), 0
 
     def dessiner_ciel(self):
-        """Ce qui ne bouge pas dans la vue du ciel. rafraichir_ciel() y met le satellite."""
+        """Ce qui ne bouge pas dans la vue du ciel : le radar, les cases, les boutons.
+        rafraichir_ciel() y met le satellite, l'antenne et les heures."""
         (x, y), grand, T, t = self.plan.el, bool(self.plan.a), self.T, self.toile
-        rayon, cx, cy, o = (142, x + 192, y + 222, 15) if grand else (88, x + 142, y + 122, 12)
-        n = 2 * round((rayon + 8) * self.e)
-        im = Image.new("RGBA", (2 * n, 2 * n), (0, 0, 0, 0))
-        d, r_ = ImageDraw.Draw(im), rayon * 2 * self.e
-        d.ellipse(rond(n, r_), fill=rvb(T["champ"], 255))
-        fin = max(2, round(1.2 * 2 * self.e))
-        for k in (1 / 3, 2 / 3):
-            d.ellipse(rond(n, r_ * k), outline=rvb(T["petit_grad"], 255), width=fin)
-        d.line((n - r_, n, n + r_, n), fill=rvb(T["petit_grad"], 255), width=fin)
-        d.line((n, n - r_, n, n + r_), fill=rvb(T["petit_grad"], 255), width=fin)
-        d.ellipse(rond(n, r_), outline=rvb(T["cercle"], 255), width=2 * fin)
-        self.decor_ciel = im, rayon
-        for nom, a in zip(CARDINAUX[LANGUE], (0, 90, 180, 270)):
-            dx, dy = polaire(0, a, rayon + (16 if grand else 11))
-            self.texte(cx + dx, cy + dy, nom, o, T["accent"], True, "center")
-        t.create_image(round(self.ox + cx * self.e), round(self.oy + cy * self.e), tags="ciel")
+        # radar ; cases : coin, taille, pas ; tailles du titre et de la valeur
+        rayon, cx, cy, o = (102, x + 140, y + 196, 14) if grand else (66, x + 95, y + 120, 10)
+        quatre = self.rotors[self.actif].reglages["elevation"]
         if grand:
-            for h in (30, 60):
-                self.texte(cx + 4, cy + rayon * (90 - h) / 90 - 9, "%d°" % h, 11, T["discret"])
+            bx, by, bl, bh, pas, petit, gros = x + 272, y + 62, 96, 60, 69, 10, 20
+        else:
+            bx, by, bl, bh, pas, petit, gros = (x + 184, y + 42, 88, 40, 44, 8, 15) if quatre else (
+                x + 184, y + 48, 88, 43, 50, 8, 17)
+        self.decor_ciel = self.decor_radar(rayon), rayon
+        for nom, a in zip(CARDINAUX[LANGUE], (0, 90, 180, 270)):
+            dx, dy = polaire(0, a, rayon + (18 if grand else 13))
+            self.texte(cx + dx, cy + dy, nom, o, T["accent" if a == 0 else "texte"], True, "center")
+        t.create_image(round(self.ox + cx * self.e), round(self.oy + cy * self.e), tags="ciel")
+        clair = "#%02x%02x%02x" % nuance(rvb(T["carte"]), -0.05 if sum(rvb(T["carte"])) > 600 else 0.09)
+        for k, marque in enumerate(("lever", "maxi", "coucher") + (("el",) if quatre else ())):
+            self.cadre(bx, by + k * pas, bl, bh, clair, None, 9)
+            self.texte(bx + bl / 2, by + k * pas + bh * 0.28, "", petit, T["discret"], True, "center", marque + "_titre")
+            self.texte(bx + bl / 2, by + k * pas + bh * 0.66, "", gros, T["accent" if marque == "el" else "texte"], True,
+                       "center", marque + "_sat")
+        self.place_case = bl - 8, petit
+        if grand:
             self.texte(x + 20, y + 25, tr("Ciel"), 16, T["texte"], True)
-            legende = "○ %s   ● %s" % (tr("antenne"), tr("satellite"))
+            legende = "━ %s   ● %s" % (tr("antenne"), tr("satellite"))
             self.texte(x + 364, y + 25, legende, self.tenir(legende, 12, 250), T["discret"], ancre="e")
-            for marque in ("lever", "coucher"):
-                self.texte(x + 20, y + 62, "", 12, T["discret"], True, marque=marque)
-            titre = tr("Élévation") if self.rotors[self.actif].reglages["elevation"] else tr("Satellite")
-            self.texte(x + 20, y + 419, titre, self.tenir(titre, 14, 84), T["discret"], True)
-            self.texte(x + 110, y + 414, "", 44, T["accent"], True, marque="el_sat")
-            self.texte(x + 364, y + 408, "", 13, T["texte"], True, "e", "maxi_sat")
-            self.texte(x + 364, y + 428, "", 13, T["discret"], True, "e", "reste_sat")
+            self.texte(x + 20, y + 366, "", 13, T["discret"], True, marque="reste_titre")
+            self.texte(x + 20, y + 401, "", 40, T["grad"], True, marque="reste_sat")
             self.texte(x + 32, y + 497, "", 18, T["texte"], True, marque=("choix_sat", "nom_sat"))
             self.texte(x + 170, y + 497, "▼", 12, T["accent"], True, "e", "choix_sat")
             self.bouton_rond(x + 196, y + 473, 172, 48, tr("SUIVI EN COURS"), self.bouton_suivre, "or", 14,
@@ -4679,18 +4677,48 @@ class Appli(tk.Tk, Dessin):
                     self.texte(x + dx, y + 588 + 25 * k, "", 14, T["discret" if j == 3 else "accent" if j == 1 else "texte"],
                                True, ancre, "passage%d%d" % (k, j))
         else:
-            self.texte(x + 12, y + 16, "", 15, T["texte"], True, marque=("choix_sat", "nom_sat"))
-            self.texte(x + 272, y + 14, "", 12, T["texte"], True, "e", "maxi_sat")
-            self.texte(x + 272, y + 30, "", 11, T["discret"], True, "e", "reste_sat")
-            self.texte(x + 12, y + 246, "", 32, T["accent"], True, marque="el_sat")
-            self.texte(x + 12, y + 214, tr("Tout voir") + "  ▸", 11, T["accent"], True, marque="tout_sat")
-            self.bouton_rond(x + 132, y + 230, 140, 34, tr("SUIVI EN COURS"), self.bouton_suivre, "or", 12.5,
+            self.cadre(x + 12, y + 8, 94, 23, clair, T["accent"], 11, "choix_sat")
+            self.texte(x + 22, y + 19.5, "", 12.5, T["texte"], True, marque=("choix_sat", "nom_sat"))
+            self.texte(x + 98, y + 19.5, "▼", 8, T["accent"], True, "e", "choix_sat")
+            self.texte(x + 272, y + 19.5, tr("Tout voir"), 11, T["accent"], True, "e", "tout_sat")
+            self.texte(x + 12, y + 230, "", 8.5, T["discret"], True, marque="reste_titre")
+            self.texte(x + 12, y + 249, "", 21, T["grad"], True, marque="reste_sat")
+            self.bouton_rond(x + 146, y + 230, 126, 33, tr("SUIVI EN COURS"), self.bouton_suivre, "or", 12.5,
                              marque="suivre_sat", cle="suivre")
         self.au_clic("choix_sat", self.menu_satellites)
         self.au_clic("tout_sat", self.ouvrir_satellites)
         if not self.logo_actif():               # sur la carte : trace, zone couverte, satellite
             t.create_image(round(self.ox + self.plan.cx * self.e), round(self.oy + self.plan.cy * self.e), tags="carte_sat")
         self.vue_ciel = None
+
+    def decor_radar(self, rayon):
+        """L'ecran radar : disque, cercles a 30 et 60 degres, graduations. En double taille."""
+        T, u = self.T, 2 * self.e
+        n = round((rayon + 9) * self.e) * 2
+        im, r_ = Image.new("RGBA", (2 * n, 2 * n), (0, 0, 0, 0)), rayon * u
+        vif, fond = rvb(T["grad"]), rvb(T["champ"])
+        centre, bord = (tuple(round(b + (a - b) * k) for a, b in zip(vif, fond)) for k in (0.28, 0.07))
+        g = Image.radial_gradient("L").resize((round(2 * r_),) * 2, Image.BILINEAR)
+        disque = Image.new("L", im.size, 0)
+        ImageDraw.Draw(disque).ellipse(rond(n, r_), fill=255)
+        lueur = Image.new("L", (n // 2, n // 2), 0)     # halo autour du cercle, fait en petit
+        ImageDraw.Draw(lueur).ellipse(rond(n / 4, r_ / 4), outline=170, width=max(1, round(u)))
+        lueur = lueur.filter(ImageFilter.GaussianBlur(u * 0.8)).resize(im.size, Image.BILINEAR)
+        im = Image.composite(Image.new("RGBA", im.size, vif + (255,)), Image.new("RGBA", im.size, vif + (0,)), lueur)
+        plein = Image.new("RGBA", im.size, bord + (255,))
+        plein.paste(ImageOps.colorize(g, centre, bord, blackpoint=0, whitepoint=181), (round(n - r_), round(n - r_)))
+        im.paste(plein, (0, 0), disque)
+        traits = Image.new("RGBA", im.size, vif + (0,))
+        d, fin = ImageDraw.Draw(traits), max(2, round(0.8 * u))
+        d.line((n - r_, n, n + r_, n), fill=vif + (75,), width=fin)
+        d.line((n, n - r_, n, n + r_), fill=vif + (75,), width=fin)
+        for k in (1 / 3, 2 / 3):
+            d.ellipse(rond(n, r_ * k), outline=vif + (115,), width=fin)
+        for a in range(0, 360, 10):
+            d.line(polaire(n, a, r_ + 2 * u) + polaire(n, a, r_ + (6 if a % 30 == 0 else 4) * u),
+                   fill=vif + (210 if a % 30 == 0 else 110,), width=max(2, round(0.9 * u)))
+        d.ellipse(rond(n, r_), outline=vif + (255,), width=max(2, round(1.7 * u)))
+        return Image.alpha_composite(im, traits)
 
     def rafraichir_ciel(self, p, couleur):
         """Une fois par seconde, ou des que l'antenne bouge."""
@@ -4712,20 +4740,38 @@ class Appli(tk.Tk, Dessin):
             ici = orbite = None
         texte = lambda marque, v, **options: t.itemconfig(marque, text=v, **options)
         nom = self.nom_satellite(numero)
-        texte("nom_sat", nom if self.plan.a else nom + "  ▼", font=self.police(18 if len(nom) < 9 and self.plan.a else 14, True))
+        texte("nom_sat", nom, font=self.police(self.tenir(nom, *((18, 118) if self.plan.a else (12.5, 62))), True))
         texte("suivre_sat", tr("SUIVRE") if not suivi else tr("SUIVI EN COURS") if h >= suivi.passage.lever
               else tr("EN ATTENTE"))
-        el = p.el if p.reglages["elevation"] else ici and ici[1]
-        texte("el_sat", "--°" if el is None else "%d°" % round(el), fill=couleur)
+
+        def case(marque, titre, v):
+            titre = str(titre).upper()
+            texte(marque + "_titre", titre, font=self.police(self.tenir(titre, self.place_case[1], self.place_case[0]), True))
+            texte(marque + "_sat", v)
+
+        def reste(titre, v, taille):
+            titre = str(titre).upper()
+            texte("reste_titre", titre, font=self.police(self.tenir(titre, 13 if grand else 8.5, 340 if grand else 128), True))
+            texte("reste_sat", v, font=self.police(taille if titre else min(taille, 15 if grand else 10), True),
+                  width=round((340 if grand else 128) * self.e))
+
+        grand = bool(self.plan.a)
+        case("lever", tr("Lever"), heure_utc(passage.lever) if passage else "--")
+        case("coucher", tr("Coucher"), heure_utc(passage.coucher) if passage else "--")
+        if passage and ici and ici[1] > 0 and p.el is None:         # azimut seul : l'elevation du satellite
+            case("maxi", tr("Élévation"), "%d°" % round(ici[1]))
+        else:
+            case("maxi", tr("maxi à %s") % heure_utc(passage.t_maxi) if passage else tr("Élévation maxi"),
+                 "%d°" % round(passage.maxi) if passage else "--")
+        case("el", tr("Antenne"), "--°" if p.el is None else "%d°" % round(p.el))
+        t.itemconfig("el_sat", fill=couleur)
         if passage:
-            texte("maxi_sat", tr("maxi %d° à %s") % (round(passage.maxi), heure_utc(passage.t_maxi)))
-            reste, quoi = (passage.coucher, tr("coucher dans %s")) if h >= passage.lever else (passage.lever, tr("lever dans %s"))
-            texte("reste_sat", quoi % duree(reste - h))
+            fin, titre = (passage.coucher, tr("coucher dans")) if h >= passage.lever else (passage.lever, tr("lever dans"))
+            v = duree(fin - h)
+            reste(titre, v, self.tenir(v, 40 if grand else 21, 340 if grand else 128))
         else:
             souci, grave = self.age_orbites()
-            texte("maxi_sat", "")
-            texte("reste_sat", souci if grave or self.cherche_orbites or not orbite else tr("pas de passage dans les 24 h"))
-        t.itemconfig("reste_sat", width=0)
+            reste("", souci if grave or self.cherche_orbites or not orbite else tr("pas de passage dans les 24 h"), 15)
         if self.plan.a:
             suivants = [q for q in self.passages if q.lever > h and q is not passage or q is passage and h < q.lever][:3]
             for k in range(3):
@@ -4734,7 +4780,7 @@ class Appli(tk.Tk, Dessin):
                                        "%03d° → %03d°" % (round(q.points[0][1]) % 360, round(q.points[-1][1]) % 360))
                                       if q else ("",) * 4):
                     texte("passage%d%d" % (k, j), v)
-        self.images["ciel"] = ImageTk.PhotoImage(self.image_ciel(p, passage, ici, h, couleur))
+        self.images["ciel"] = ImageTk.PhotoImage(self.image_ciel(p, passage, ici, h))
         t.itemconfig("ciel", image=self.images["ciel"])
         if carte and t.find_withtag("carte_sat"):
             self.images["carte_sat"] = ImageTk.PhotoImage(self.image_trace(orbite, nom, h))
@@ -4749,46 +4795,51 @@ class Appli(tk.Tk, Dessin):
                 t.tag_raise(n, self.cadre((a - m - self.ox) / self.e, (b - m / 3 - self.oy) / self.e, (c - a + 2 * m) / self.e,
                                           (d - b + 2 * m / 3) / self.e, "#05050f", T["cercle"], 8, "etiquette_sat"))
 
-    def image_ciel(self, p, passage, ici, h, couleur):
-        """Le decor, la trajectoire du passage, l'antenne et le satellite."""
-        im, T, u = self.decor_ciel[0].copy(), self.T, 2 * self.e
-        d, c, rayon = ImageDraw.Draw(im), im.width / 2, self.decor_ciel[1] * 2 * self.e
+    def image_ciel(self, p, passage, ici, h):
+        """Le radar, le faisceau de l'antenne, la trajectoire du passage et le satellite."""
+        T, u, (im, rayon) = self.T, 2 * self.e, self.decor_ciel
+        c, r_, vif, accent = im.width / 2, rayon * u, rvb(T["grad"]), rvb(T["accent"])
 
         def lieu(az, el):
-            return polaire(c, az, rayon * (90 - max(0, el)) / 90)
+            return polaire(c, az, r_ * (90 - max(0, el)) / 90)
 
-        def point(q, r_, **traits):
-            d.ellipse((q[0] - r_ * u, q[1] - r_ * u, q[0] + r_ * u, q[1] + r_ * u), **traits)
+        def point(d, q, k, **traits):
+            d.ellipse((q[0] - k * u, q[1] - k * u, q[0] + k * u, q[1] + k * u), **traits)
 
+        if p.az is not None:                    # la trainee du radar suit l'azimut de l'antenne
+            calque = Image.new("RGBA", im.size, vif + (0,))
+            d = ImageDraw.Draw(calque)
+            for k in range(0, 60, 2):
+                d.pieslice(rond(c, r_ - u), p.az - 90 - k - 2, p.az - 90 - k, fill=vif + (round(150 * (1 - k / 60) ** 1.6),))
+            d.line((c, c) + lieu(p.az, 0), fill=rvb(T["ok"], 255), width=round(2 * u))
+            im = Image.alpha_composite(im, calque)
+        calque = Image.new("RGBA", im.size, vif + (0,))
+        d = ImageDraw.Draw(calque)
         if passage:
-            pts = [lieu(*q[1:]) for q in passage.points]
-            d.line(pts, fill=rvb(T["grad"], 255), width=round(2.4 * u), joint="curve")
-            fait = [lieu(*q[1:]) for q in passage.points if q[0] <= h]
-            if len(fait) > 1:
-                d.line(fait, fill=rvb(couleur, 255), width=round(4.5 * u), joint="curve")
-            avant = None
-            for marque, q, nom in (("lever", passage.points[0], tr("Lever %s")), ("coucher", passage.points[-1], tr("Coucher %s"))):
-                point(lieu(*q[1:]), 4.5, fill=rvb(T["grad"], 255))
-                if self.plan.a:
-                    a = math.radians(q[1])
-                    gauche, haut = math.sin(a) < 0, math.cos(a) > 0
-                    if marque == "coucher" and (gauche, haut) == avant:
-                        haut = not haut                 # jamais l'un sur l'autre
-                    avant = gauche, haut
-                    x, y = self.plan.el
-                    self.toile.coords(marque, self.ox + (x + (20 if gauche else 364)) * self.e,
-                                      self.oy + (y + (62 if haut else 384)) * self.e)
-                    self.toile.itemconfig(marque, text=nom % heure_utc(q[0]), anchor="w" if gauche else "e")
-        elif self.plan.a:
-            for marque in ("lever", "coucher"):
-                self.toile.itemconfig(marque, text="")
-        if p.az is not None and p.el is None:           # azimut seul : une ligne
-            d.line((c, c) + lieu(p.az, 0), fill=rvb(T["ok"], 255), width=round(2.6 * u))
-        elif p.az is not None:
+            pts = [(q[0], lieu(*q[1:])) for q in passage.points]
+            for k, ((_, a), (heure, b)) in enumerate(zip(pts, pts[1:])):
+                x = k / max(1, len(pts) - 2)
+                teinte = tuple(round(v + (w - v) * x) for v, w in zip(vif, accent)) + (255,)
+                large = 2.2 if heure <= h else 1.4         # deja parcouru : plus epais
+                d.line(a + b, fill=teinte, width=round(2 * large * u))
+                point(d, b, large * 0.98, fill=teinte)
+            petit = calque.resize((im.width // 4, im.height // 4), Image.BILINEAR).filter(ImageFilter.GaussianBlur(u * 0.7))
+            im = Image.alpha_composite(im, petit.resize(im.size, Image.BILINEAR))
+            im = Image.alpha_composite(im, calque)
+        d = ImageDraw.Draw(im)
+        if p.az is not None and p.el is not None:
             az, el = satellites.retourner(p.az, p.el) if p.el > 90 else (p.az, p.el)
-            point(lieu(az, el), 13, outline=rvb(T["ok"], 255), width=round(2.6 * u))
-        if ici and ici[1] > 0:
-            point(lieu(*ici), 6.5, fill=rvb(T["texte"], 255), outline=rvb(T["champ"], 255), width=max(1, round(u)))
+            point(d, lieu(az, el), 10 if self.plan.a else 8, outline=rvb(T["ok"], 255), width=round(2.2 * u))
+        visible = ici and ici[1] > 0
+        if visible or passage and h < passage.lever:        # avant le lever : la ou il apparaitra
+            x, y = lieu(*ici) if visible else pts[0][1]
+            k = u * (1.15 if self.plan.a else 0.95)
+            for a in (-1, 1):
+                g, q = sorted((x + a * 4 * k, x + a * 10 * k))
+                d.rectangle((g, y - 3 * k, q, y + 3 * k), fill=(77, 141, 255, 255), outline=(255, 255, 255, 255),
+                            width=max(1, round(0.7 * k)))
+            d.rectangle((x - 3.4 * k, y - 4.2 * k, x + 3.4 * k, y + 4.2 * k), fill=(255, 255, 255, 255),
+                        outline=(10, 12, 26, 255), width=max(1, round(0.6 * k)))
         return im.resize((im.width // 2, im.height // 2), Image.LANCZOS)
 
     def image_trace(self, orbite, nom, h):
