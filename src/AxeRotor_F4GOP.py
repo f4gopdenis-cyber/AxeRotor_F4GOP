@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AxeRotor F4GOP - pilotage de deux rotors - version 0.35
+AxeRotor F4GOP - pilotage de deux rotors - version 0.36
 
 Lancement :  py AxeRotor_F4GOP.py
 Les modules Pillow (dessin) et pyserial (port COM) s'installent au premier lancement.
@@ -24,6 +24,7 @@ Photos de la Terre (terre_jour.jpg, terre_villes.jpg) : NASA (domaine public), v
 import base64
 import datetime
 import functools
+import io
 import json
 import locale
 import math
@@ -33,6 +34,7 @@ import re
 import shutil
 import socket
 import random
+import secrets
 import struct
 import subprocess
 import sys
@@ -48,6 +50,7 @@ from tkinter import colorchooser, filedialog, messagebox, ttk
 import axerotor_annuaire as annuaire
 import axerotor_maj as maj
 import axerotor_satellites as satellites
+import axerotor_telephone as telephone
 from axerotor_langues import CARDINAUX, LANGUES, TRADUCTIONS
 
 try:                                # utile seulement pour les ports COM
@@ -60,7 +63,7 @@ try:                                # dessin de la fenetre
 except ImportError:
     Image = None
 
-VERSION = "0.35"
+VERSION = "0.36"
 DOSSIER = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else sys.argv[0]))
 FICHIER_CONFIG = os.path.join(DOSSIER, "axerotor_f4gop.json")
 # Reglages des versions 0.1 a 0.16, quand le programme s'appelait Rotors F4GOP
@@ -117,6 +120,7 @@ CONFIG_DEFAUT = {
     "annuaires": {"HamQTH": ["", ""], "QRZ.com": ["", ""]},     # nom, mot de passe protege
     "langue": "", "indicatif": "", "fenetre": "", "locator": "IN98QR", "double_clic": False, "unite": "km", "dessus": False,
     "simulation": False, "reseau_local": False,
+    "telephone": False, "tel_code": "",                 # page web pour le telephone, et son code
     "ligne_grise": True, "aiguille": "Lumineuse", "couleur": "Or", "couleur2": "Bleu",
     "style": "Satellite", "boutons": "Relief 3D", "couleurs_boutons": {},
     "forme_boutons": "Arrondi", "taille_boutons": "Grand",
@@ -1204,6 +1208,9 @@ def verifier_config(c):
             or type(c["sat_choisi"]) is not int or not isinstance(c["vue_satellites"], bool) \
             or c["sat_mini"] not in SAT_MINI or c["sat_avance"] not in SAT_AVANCE or c["sat_fin"] not in SAT_FIN:
         raise ValueError("Satellites.")
+    if not isinstance(c["telephone"], bool) or not isinstance(c["tel_code"], str) \
+            or not re.fullmatch(r"([0-9]{6})?", c["tel_code"]) or c["telephone"] and not c["tel_code"]:
+        raise ValueError(tr("Téléphone"))
     if c["unite"] not in ("km", "miles"):
         raise ValueError(tr("Unité inconnue."))
 
@@ -2149,6 +2156,9 @@ class Rotor:
     def ordre_logiciel(self, ordre):
         """Ordre d'OpsLog, Log4OM, etc."""
         if self.moteur is None:
+            return
+        if "pas" in ordre:              # bouton du telephone
+            self.pas(ordre["pas"])
             return
         if "stop" in ordre:
             self.stop()
@@ -3198,7 +3208,8 @@ class Appli(tk.Tk, Dessin):
         self.dx, self.simulation = None, self.config_["simulation"]
         self.ordres, self.etat_udp, self.ecoutes = queue.Queue(), [(None, None, None)] * 2, []
         self.journal, self.lignes = queue.Queue(), deque(maxlen=500)
-        self.fen_journal = self.fen_reglages = None
+        self.fen_journal = self.fen_reglages = self.fen_telephone = None
+        self.serveur_tel, self.panne_tel, self.etat_tel, self.carte_tel = None, "", None, (None, b"")
         self.attributes("-topmost", self.config_["dessus"])
         self.style_ttk()
         self.long, self.texte_dx, self.udp_bloque = False, "", False
@@ -3241,6 +3252,7 @@ class Appli(tk.Tk, Dessin):
         self.protocol("WM_DELETE_WINDOW", self.quitter)
         self.demarrer_mode()
         self.demarrer_udp()
+        self.demarrer_telephone()
         self.boucle()
         if not self.config_["accueil"]:
             self.after(300, self.bienvenue)
@@ -3600,6 +3612,7 @@ class Appli(tk.Tk, Dessin):
                              command=lambda k=code: self.choisir_la_langue(k))
         m.add_cascade(label=tr("Langue") + ("" if LANGUE == "en" else " / Language"), menu=sous)
         m.add_command(label=tr("Réglages"), command=self.ouvrir_reglages)
+        m.add_command(label=tr("Téléphone"), command=self.ouvrir_telephone)
         m.add_command(label=tr("Journal"), command=self.ouvrir_journal)
         m.add_command(label=tr("Rechercher une mise à jour"), command=lambda: self.chercher_maj(True))
         m.add_command(label="♥  " + tr("Faire un don"), command=self.faire_un_don)
@@ -4272,6 +4285,9 @@ class Appli(tk.Tk, Dessin):
         choisir_langue(code)
         self.enregistrer()
         self.dessiner()
+        if self.fen_telephone and self.fen_telephone.winfo_exists():
+            self.fen_telephone.destroy()
+            self.ouvrir_telephone()
 
     def habiller(self):
         """Donne aux autres fenetres les couleurs du style neon, ou celles d'origine."""
@@ -4312,7 +4328,7 @@ class Appli(tk.Tk, Dessin):
                 lu = json.load(f)
             # Les reglages absents (fichier de la 0.1) gardent leur valeur d'origine.
             cfg["accueil"] = lu.get("accueil", True)        # deja utilise : pas de bienvenue
-            for cle in ("chercher_maj", "annuaires", "langue", "indicatif", "fenetre", "locator", "double_clic", "unite", "dessus", "simulation", "reseau_local",
+            for cle in ("chercher_maj", "annuaires", "langue", "indicatif", "fenetre", "locator", "double_clic", "unite", "dessus", "simulation", "reseau_local", "telephone", "tel_code",
                         "ligne_grise", "aiguille", "couleur", "couleur2",
                         "fond", "taille_logo", "actif", "style", "boutons", "couleurs_boutons", "forme_boutons", "taille_boutons",
                         "police_degres", "couleur_degres", "degres_cadran", "marque",
@@ -4397,6 +4413,157 @@ class Appli(tk.Tk, Dessin):
     def stop_tout(self):
         for p in self.rotors:
             p.stop()
+
+    # --- telephone (axerotor_telephone.py)
+    def demarrer_telephone(self):
+        """Ouvre ou ferme la page du telephone, selon les reglages."""
+        if self.serveur_tel:
+            self.serveur_tel.fermer()
+        self.serveur_tel, self.panne_tel = None, ""
+        if not self.config_["telephone"]:
+            return
+        self.photographier_etat()
+        try:
+            self.serveur_tel = telephone.Serveur(PourTelephone(self), self.config_["tel_code"])
+        except OSError as e:
+            self.panne_tel = str(e)
+            self.noter_telephone(tr("page impossible à ouvrir : %s") % e)
+
+    def noter_telephone(self, texte):
+        self.journal.put(Texte.de("%s  %-10s %s", "%s  %-10s %s") % (time.strftime("%H:%M:%S"), tr("Téléphone"), texte))
+
+    def photographier_etat(self):
+        """Ce que le telephone montrera. Fait ici, car il lit depuis un autre fil."""
+        couleurs = {VERT: self.T["ok"], ROUGE: self.T["alerte"], ORANGE: self.T["attente"]}
+        self.etat_tel = time.monotonic(), {
+            "actif": self.actif,
+            "simulation": tr("SIMULATION : aucune antenne ne bouge") if self.simulation else "",
+            "rotors": [{"n": i, "nom": (p.reglages["nom"] or tr("Rotor %d") % (i + 1))
+                         + ("" if p.reglages["decalage2"] is None else " · %d" % p.antenne), "texte_az": p.texte_az,
+                        "az": None if p.az is None else round(p.az, 1), "cible": p.cap_vise,
+                        "el": None if p.el is None else round(p.el), "info": p.texte_info,
+                        "couleur": couleurs.get(p.couleur, self.T["discret"])}
+                       for i, p in enumerate(self.rotors) if i in self.visibles]}
+
+    def ouvrir_telephone(self):
+        """Fenetre du QR code."""
+        if self.fen_telephone and self.fen_telephone.winfo_exists():
+            self.fen_telephone.lift()
+            return
+        f = self.fen_telephone = tk.Toplevel(self, bg=PANNEAU, padx=20, pady=16)
+        f.title(tr("Téléphone"))
+        f.transient(self)
+        f.attributes("-topmost", self.config_["dessus"])
+        f.resizable(False, False)
+        taille = min(self.winfo_fpixels("1i") / 96, 1.6)
+        large = round(400 * taille)
+
+        def ligne(parent, texte="", taille_=10, couleur=TEXTE, gras=False, **options):
+            return tk.Label(parent, text=texte, bg=parent["bg"], fg=couleur,
+                            font=(POLICE_TEXTE, taille_, "bold" if gras else "normal"), **options)
+
+        haut = tk.Frame(f, bg=PANNEAU)
+        haut.pack(fill="x")
+        ligne(haut, tr("Azimut, STOP et Tourner sur le téléphone")).pack(side="left", padx=(0, 16))
+        f.choix = Choix(haut, values=("Non", "Oui"), state="readonly", width=6, justify="center", font=(POLICE_TEXTE, 10))
+        f.choix.set("Oui" if self.config_["telephone"] else "Non")
+        f.choix.pack(side="right")
+        f.corps = None
+
+        def remplir():
+            if f.corps:
+                f.corps.destroy()
+            c = f.corps = tk.Frame(f, bg=PANNEAU)
+            c.pack(fill="x", pady=(14, 0))
+            f.compte, f.adresse = None, ""
+            if not self.config_["telephone"]:
+                ligne(c, tr("Choisis « Oui » pour afficher le QR code."), couleur=DISCRET, wraplength=large).pack(anchor="w")
+                return
+            adresses = telephone.adresses()
+            if not self.serveur_tel or not adresses:
+                ligne(c, tr("page impossible à ouvrir : %s") % (self.panne_tel or tr("pas de réseau")), couleur="#ff7a7a",
+                      wraplength=large, justify="left").pack(anchor="w")
+                return
+            f.image = tk.Label(c, bg=PANNEAU, bd=0)
+            f.image.pack()
+            ligne(c, tr("Scanne ce code avec ton téléphone"), 13, gras=True, wraplength=large).pack(pady=(10, 2))
+            ligne(c, tr("Téléphone en Wi-Fi sur la même box que ce PC.\nLe PC peut rester en Ethernet."),
+                  couleur=DISCRET, wraplength=large).pack()
+            boite = tk.Frame(c, bg=CHAMP, padx=14, pady=8, highlightthickness=1, highlightbackground=GRILLE)
+            boite.pack(fill="x", pady=(12, 10))
+            boite.columnconfigure(0, weight=1)
+            code = self.config_["tel_code"]
+            ligne(boite, tr("Ou tape cette adresse"), 9, DISCRET).grid(row=0, column=0, sticky="w")
+            ligne(boite, tr("Code"), 9, DISCRET).grid(row=0, column=1, sticky="w")
+            ligne(boite, code[:3] + " " + code[3:], 14, AIGUILLE, True).grid(row=1, column=1, sticky="w")
+
+            def montrer(adresse):
+                f.adresse = "http://%s:%d/#%s" % (adresse, self.serveur_tel.port, code)
+                qr = telephone.qr_code(f.adresse)
+                n, pas = len(qr) + 8, max(4, round(260 * taille / (len(qr) + 8)))       # 4 cases de marge
+                im = Image.new("L", (n, n), 255)
+                im.putdata([0 if 4 <= l < n - 4 and 4 <= k < n - 4 and qr[l - 4][k - 4] else 255
+                            for l in range(n) for k in range(n)])
+                f.photo = ImageTk.PhotoImage(im.resize((n * pas, n * pas), Image.NEAREST), master=f)
+                f.image["image"] = f.photo
+
+            if len(adresses) > 1:       # plusieurs cartes reseau : laisser choisir
+                a = ttk.Combobox(boite, values=["%s:%d" % (v, self.serveur_tel.port) for v in adresses],
+                                 state="readonly", width=20, font=(POLICE_TEXTE, 11))
+                a.current(0)
+                a.bind("<<ComboboxSelected>>", lambda ev: montrer(adresses[a.current()]))
+                a.grid(row=1, column=0, sticky="w")
+                ligne(c, tr("Si la page ne s'ouvre pas, essaie l'autre adresse."), 9, DISCRET, wraplength=large).pack(anchor="w")
+            else:
+                ligne(boite, "%s:%d" % (adresses[0], self.serveur_tel.port), 14, gras=True).grid(row=1, column=0, sticky="w")
+            montrer(adresses[0])
+            f.compte = ligne(c, "", 11, VERT)
+            f.compte.pack(anchor="w")
+            if os.name == "nt":
+                ligne(c, tr("La première fois, Windows demande une autorisation : clique sur « Autoriser l'accès »."), 9,
+                      ORANGE, wraplength=large, justify="left").pack(anchor="w", pady=(6, 0))
+            ligne(c, tr("Avant de tourner, vérifie que personne n'est sur le pylône. "
+                        "Pour une urgence, l'arrêt du boîtier reste le plus sûr."), 9,
+                  ORANGE, wraplength=large, justify="left").pack(anchor="w", pady=(6, 0))
+            compter()
+
+        def compter():
+            """Une fois par seconde, tant que cette partie de la fenetre existe."""
+            if f.compte is None or not f.compte.winfo_exists():
+                return
+            n = self.serveur_tel.telephones() if self.serveur_tel else 0
+            f.compte["text"] = "● " + (tr("Téléphones connectés : %d") % n if n else tr("Aucun téléphone connecté"))
+            f.compte["fg"] = VERT if n else DISCRET
+            f.minuterie = f.after(1000, compter)
+
+        def relancer():
+            if getattr(f, "minuterie", None):
+                f.after_cancel(f.minuterie)
+                f.minuterie = None
+            self.enregistrer(f)
+            self.demarrer_telephone()
+            remplir()
+
+        def changer(ev=None):
+            oui = f.choix.get() == "Oui"
+            if oui != self.config_["telephone"]:
+                if oui and not self.config_["tel_code"]:
+                    self.config_["tel_code"] = "%06d" % secrets.randbelow(10 ** 6)
+                self.config_["telephone"] = oui
+                relancer()
+
+        def nouveau_code():
+            """Les telephones deja connectes devront scanner a nouveau."""
+            self.config_["tel_code"] = "%06d" % secrets.randbelow(10 ** 6)
+            relancer()
+
+        f.changer, f.nouveau_code = changer, nouveau_code
+        f.choix.bind("<<ComboboxSelected>>", changer)
+        bas = tk.Frame(f, bg=PANNEAU)
+        bas.pack(side="bottom", fill="x", pady=(16, 0))
+        self.bouton(bas, "Changer le code", nouveau_code).pack(side="left")
+        self.bouton(bas, "Fermer", f.destroy).pack(side="right")
+        remplir()
 
     # --- correspondant
     def calculer_dx(self):
@@ -4930,6 +5097,7 @@ class Appli(tk.Tk, Dessin):
 
         f.langue.bind("<<ComboboxSelected>>", changer_langue)
         f.changer_langue = changer_langue
+        self.bouton(c, "Téléphone", self.ouvrir_telephone).grid(row=2, column=3, sticky="e", pady=(10, 0))
         f.erreur = tk.Label(c, bg=PANNEAU, fg="#ff7a7a", font=(POLICE_TEXTE, 10))
         f.cartes = [self.carte_rotor(f, i, ports) for i in range(2)]
 
@@ -5281,7 +5449,7 @@ class Appli(tk.Tk, Dessin):
                  "reseau_local": autres.get() == "Oui",
                  "aiguille": aiguille.get(), "couleur": couleur.get(),
                  "couleur2": couleur2.get(), "style": style.get(),
-                 **{k: c[k] for k in ("vue_satellites", "sat_choisi", "satellites", "sat_mini", "sat_avance", "sat_fin")},
+                 **{k: c[k] for k in ("telephone", "tel_code", "vue_satellites", "sat_choisi", "satellites", "sat_mini", "sat_avance", "sat_fin")},
                  "boutons": boutons.get(), "forme_boutons": forme.get(), "taille_boutons": taille.get(),
                  "ligne_grise": gris.get() == "Oui", "rotors": [], "memoires": []}
             for i, ch in enumerate(rotors, 1):
@@ -5371,6 +5539,8 @@ class Appli(tk.Tk, Dessin):
             self.rotors[numero].ordre_logiciel(ordre)
         for p in self.rotors:
             p.rafraichir()
+        if self.serveur_tel:
+            self.photographier_etat()
         if "disque" in self.images and not self.attente:
             self.rafraichir_ecran()
         self.veiller_satellites()
@@ -5387,10 +5557,69 @@ class Appli(tk.Tk, Dessin):
         self.enregistrer()
         for e in self.ecoutes:
             e.fin.set()
+        if self.serveur_tel:
+            self.serveur_tel.fermer()
         for p in self.rotors:
             if p.moteur:
                 p.moteur.fermer()
         self.destroy()
+
+
+class PourTelephone:
+    """Ce que la page du telephone peut lire et demander. Appele depuis d'autres fils : ne touche
+    jamais a l'ecran, et passe les ordres par la meme file que les autres logiciels."""
+
+    def __init__(self, appli):
+        self.appli, self.verrou = appli, threading.Lock()
+
+    def etat(self):
+        quand, etat = self.appli.etat_tel
+        return dict(etat, age=round(time.monotonic() - quand, 2))
+
+    def ordre(self, ordre, ip):
+        a = self.appli
+        if ordre["ordre"] != "stop":
+            i, v = ordre["rotor"], ordre["valeur"]
+            if a.rotors[i].moteur is None:
+                return {"ok": False, "raison": tr("pas de liaison")}
+            tourner = ordre["ordre"] == "tourner"
+            a.noter_telephone((tr("%s : rotor %d, tourner à %d°") if tourner else tr("%s : rotor %d, %+d°"))
+                              % (ip, i + 1, v if tourner else 10 * v))
+            a.ordres.put((i, {"azimut": v} if tourner else {"pas": v}))
+            return {"ok": True}
+        # STOP : tout de suite ici, puis encore une fois par la file (qui arrete aussi un suivi de satellite).
+        a.noter_telephone(tr("%s : STOP") % ip)
+        rates, partis = [], 0
+        for i, p in enumerate(a.rotors):
+            moteur = p.moteur
+            if moteur is None:
+                continue
+            a.ordres.put((i, {"stop": True}))
+            raison = moteur.stop()
+            if raison:
+                rates.append("%s, %s" % (p.reglages["nom"] or tr("Rotor %d") % (i + 1), raison))
+            else:
+                partis += 1
+        if rates or not partis:
+            return {"ok": False, "raison": " ; ".join(rates) or tr("pas de liaison")}
+        return {"ok": True}
+
+    def page(self):
+        a = self.appli
+        return telephone.fabriquer_page(a.T, LANGUE, CARDINAUX[LANGUE], a.config_["indicatif"] or "F4GOP", tr,
+                                        lisible_sur(rvb(a.T["or"])))
+
+    def carte(self):
+        a = self.appli
+        photo = a.config_["fond"] == "Photo"
+        cle = a.config_["locator"], a.config_["style"], photo
+        with self.verrou:
+            if a.carte_tel[0] != cle:
+                im = dessiner_terre(300, *a.centre, a.terres, a.frontieres, "jour", a.T, photo)
+                sortie = io.BytesIO()
+                im.convert("RGB").save(sortie, "JPEG", quality=88)
+                a.carte_tel = cle, sortie.getvalue()
+            return a.carte_tel[1]
 
 
 class FenetreSatellites(tk.Toplevel, Dessin):
@@ -5839,6 +6068,49 @@ def autotest(rapport):
         a.stop_tout()
         laisser(1)
         dire("STOP coupe le suivi", p.suivi is None and not p.moteur.tourne)
+        a.ouvrir_telephone()
+        for oui in ("Non", "Oui"):
+            a.fen_telephone.choix.set(oui)
+            a.fen_telephone.changer()
+            laisser(0.3)
+        for code in LANGUES:
+            a.choisir_la_langue(code)
+            laisser(0.2)
+        a.choisir_la_langue("fr")
+        laisser(1)
+        if os.environ.get("AXEROTOR_CAPTURE"):
+            from PIL import ImageGrab
+            f = a.fen_telephone
+            f.lift()
+            laisser(0.8)
+            x, y = f.winfo_rootx(), f.winfo_rooty()
+            ImageGrab.grab((x, y, x + f.winfo_width(), y + f.winfo_height())).save(
+                os.path.join(os.environ["AXEROTOR_CAPTURE"], "telephone.png"))
+        reponses = queue.Queue()
+
+        def demander(corps=None):
+            import urllib.request
+            try:
+                with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(urllib.request.Request(
+                        "http://127.0.0.1:%d/%s" % (a.serveur_tel.port, "ordre" if corps else "etat"),
+                        json.dumps(corps).encode() if corps else None, {"X-Code": a.config_["tel_code"]}), timeout=5) as r:
+                    reponses.put(json.loads(r.read().decode()))
+            except Exception as e:
+                reponses.put({"erreur": str(e)})
+
+        def telephoner(corps=None):
+            threading.Thread(target=demander, args=(corps,), daemon=True).start()
+            while reponses.empty():
+                laisser(0.02)
+            return reponses.get()
+
+        etat = telephoner()
+        r = telephoner({"ordre": "tourner", "rotor": 0, "azimut": 200, "heure": etat.get("heure")})
+        laisser(0.5)
+        dire("telephone : tourner (simulation) %s" % (r if not r.get("ok") else ""), p.cap_vise == 200)
+        r = telephoner({"ordre": "stop"})
+        laisser(0.3)
+        dire("telephone : STOP (simulation) %s" % (r if not r.get("ok") else ""), r.get("ok") and not p.moteur.tourne)
         a.quitter()
         dire("fermeture", True)
         dire("reglages gardes", os.path.getsize(FICHIER_CONFIG) > 500)
