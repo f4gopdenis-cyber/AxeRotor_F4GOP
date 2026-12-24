@@ -6914,6 +6914,8 @@ def autotest(rapport):
                 laisser(0.02)
             return reponses.get()
 
+        p.moteur.az = 100.0                     # loin de 200, ou que le satellite ait laisse l'antenne
+        laisser(0.3)
         etat = telephoner()
         r = telephoner({"ordre": "tourner", "rotor": 0, "azimut": 200, "heure": etat.get("heure")})
         laisser(0.5)
