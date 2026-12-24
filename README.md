@@ -4,7 +4,7 @@
 
 **Programme Windows et Linux pour piloter un ou deux rotors d'antenne.** — [English below](#english)
 
-📘 **[Notice d'utilisation (PDF, 19 pages)](docs/AxeRotor_F4GOP_Notice.pdf)** · [Nouveautés](CHANGELOG.md)
+📘 **[Notice d'utilisation (PDF, 20 pages)](docs/AxeRotor_F4GOP_Notice.pdf)** · [Nouveautés](CHANGELOG.md)
 
 ![Fenêtre principale](docs/fenetre.png)
 
@@ -63,7 +63,7 @@ AxeRotor écoute sur les mêmes ports UDP que PstRotator : 12000 et 12040 pour l
 - **Poursuite de satellites** radioamateurs et de l'ISS : prochains passages, vue du ciel et suivi automatique, en azimut et élévation ou en azimut seul (essayé seulement en simulation).
 - **Correction Doppler** pendant un passage, avec 10 modèles Icom, Kenwood et Yaesu (pas encore essayé sur un vrai passage).
 - **Suivi de la Lune** pour l'EME, sans Internet (essayé seulement en simulation).
-- **Alerte de vent fort** avec parking en un clic, et **météo locale** (pas encore essayées avec de vraies prévisions).
+- **Météo locale** de votre locator ou d'une ville, dans toutes les tailles de fenêtre, et **alerte de vent fort** avec parking en un clic (alerte pas encore essayée avec de vraies prévisions).
 - Deuxième antenne décalée sur le même mât.
 - Fenêtre réductible jusqu'à un bandeau avec toutes les commandes.
 - 14 styles (dont 8 néon), 7 aiguilles, 5 formes et 3 tailles de boutons, couleurs et polices au choix. Tout se règle par un clic droit dans la fenêtre.
@@ -132,13 +132,26 @@ Coupé par défaut, protégé par un code. Essayé seulement en simulation. Vér
 
 ![Alerte de vent fort et météo locale](docs/vent.png)
 
-**Réglages → Options avancées → Vent et météo.** Les deux fonctions sont éteintes au départ.
+Les deux fonctions sont éteintes au départ. Elles s'allument dans **Réglages → Options avancées**, onglets **Vent** et **Météo**.
 
-- **Alerte de vent fort** : un bandeau et un bip préviennent quand les rafales prévues atteignent votre seuil (60 km/h au départ). Cliquez sur **Mettre au parking** ou **Plus tard** : l'antenne ne part jamais toute seule.
-- **Météo locale**, sous la carte en grande fenêtre : température, vent, rafales, pluie des 3 heures et risque d'orage des 6 heures.
-- **Position envoyée** : seulement une position arrondie à 0,1 degré (10 km environ), à [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0), toutes les 30 minutes. Ni indicatif, ni locator, et rien si les deux fonctions sont éteintes.
+**Alerte de vent fort** : un bandeau et un bip préviennent quand les rafales prévues atteignent votre seuil (60 km/h au départ). Cliquez sur **Mettre au parking** ou **Plus tard** : l'antenne ne part jamais toute seule. L'alerte est toujours celle de votre locator.
 
-**Pas encore essayé avec de vraies prévisions**, seulement avec des valeurs inventées. Ce sont des prévisions pour votre secteur, pas des mesures sur le pylône : ne comptez pas sur l'alerte seule pour protéger l'antenne.
+**Météo locale**, dans toutes les tailles de fenêtre :
+
+- Celle de votre locator ou d'une ville : tapez son nom, cliquez sur **Rechercher**, puis choisissez-la dans la liste.
+- Déplacez-la à la souris ; elle ne cache jamais STOP. Un clic droit dessus la met sur une ligne en bas, la remet à sa place ou la cache.
+- À votre choix : icône du temps, température, vent, pression, humidité, pluie, orage, opacité du fond et couleur de l'écriture.
+
+![Réglages de la météo](docs/meteo.png)
+![La météo dans le bandeau](docs/meteo_bandeau.png)
+
+**Ce qui est envoyé** à [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0, villes de GeoNames) :
+
+- Pour la météo et l'alerte, seulement une position arrondie à 0,1 degré (10 km environ), toutes les 15 minutes. Rien si les deux sont éteintes.
+- Pour chercher une ville, le nom tapé et la langue du programme, quand vous lancez la recherche.
+- Jamais votre indicatif ni votre locator.
+
+La météo locale a été essayée avec le vrai service. **La recherche de ville et l'alerte de vent, pas encore**, seulement avec des réponses inventées. Ce sont des prévisions pour votre secteur, pas des mesures sur le pylône : ne comptez pas sur l'alerte seule pour protéger l'antenne.
 
 ## Sécurité
 
@@ -254,13 +267,15 @@ AxeRotor never keys the transmitter. Start with receive only, and always check t
 
 ### Strong wind and weather
 
-**Settings → Advanced options → Wind and weather.** Both are off by default.
+Both are off by default. Turn them on in **Settings → Advanced options**, tabs **Wind** and **Weather**.
 
-- **Strong wind warning**: a banner and a beep warn you when the forecast gusts reach your limit (60 km/h by default). Click **Park the antenna** or **Later**: the antenna never moves on its own.
-- **Local weather**, below the map in a large window: temperature, wind, gusts, rain within 3 hours and thunderstorm risk within 6 hours.
-- **Position sent**: only a position rounded to 0.1 degree (about 10 km), to [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0), every 30 minutes. No callsign, no locator, and nothing at all when both are off.
+**Strong wind warning**: a banner and a beep warn you when the forecast gusts reach your limit (60 km/h by default). Click **Park the antenna** or **Later**: the antenna never moves on its own. The warning always uses your own locator.
 
-**Not yet tested with real forecasts**, only with made-up values. These are forecasts for your area, not measurements on your tower: do not rely on the warning alone to protect your antenna.
+**Local weather**, in every window size: for your locator or a city (type its name, click **Search**, then pick it in the list). Drag it anywhere with the mouse; it never covers STOP. Right-click it to put it on one line at the bottom, back in its place, or to hide it. You choose what it shows, the background opacity and the text colour.
+
+**What is sent** to [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0, GeoNames cities): for the weather and the warning, only a position rounded to 0.1 degree (about 10 km), every 15 minutes, and nothing when both are off. For a city search, the name you type and the program's language, when you start the search. Never your callsign or your locator.
+
+Local weather has been tried with the real service. **The city search and the wind warning have not yet**, only with made-up answers. These are forecasts for your area, not measurements on your tower: do not rely on the warning alone to protect your antenna.
 
 ### Safety
 
