@@ -1,5 +1,11 @@
 # Nouveautés
 
+## Prochaine version
+- **Alerte de vent fort** : AxeRotor lit les rafales prévues pour votre région et vous prévient par un bandeau et un bip. **Mettre au parking** en un clic ; l'antenne ne part jamais toute seule. À activer dans **Options avancées → Vent** (seuil, heures d'avance, rappel, bip).
+- Prévisions d'Open-Meteo.com (CC BY 4.0) : seule une position arrondie à 10 km environ est envoyée, et seulement si l'alerte est activée. C'est une prévision à 10 m du sol, pas une mesure sur le pylône.
+
+*Strong wind warning: AxeRotor reads the forecast gusts for your area and warns you with a banner and a beep. Park with one click; the antenna never moves on its own. Turn it on in Advanced options → Wind. Forecasts come from Open-Meteo.com (CC BY 4.0); only a position rounded to about 10 km is sent, and only when the warning is on. This is a forecast at 10 m above ground, not a measurement on your tower.*
+
 ## Version 0.35
 - **Nouvelle vue du ciel en radar** pour les satellites : faisceau de l'antenne avec sa traînée, trajectoire en couleur, satellite dessiné. Heures du lever, du maximum et du coucher à droite, compte à rebours en grand. Elle prend les couleurs de votre style.
 - Rotor azimut + élévation : l'élévation de l'antenne a sa propre case. Azimut seul : l'élévation du satellite s'affiche pendant le passage, et plus d'élévation négative avant le lever.

@@ -128,6 +128,15 @@ class Alerte(unittest.TestCase):
         self.assertIsNotNone(self.a.barre)
         self.biper.assert_not_called()
 
+    def test_alarme_antenne_d_abord(self):
+        self.a.fen_alarme = object()
+        self.a.tour()
+        self.assertIsNotNone(self.a.barre)
+        self.biper.assert_not_called()
+        self.a.fen_alarme = None
+        self.a.tour()
+        self.biper.assert_called_once()
+
     def test_deja_au_parking(self):
         self.a.rotors[0].az = 356
         self.a.tour()

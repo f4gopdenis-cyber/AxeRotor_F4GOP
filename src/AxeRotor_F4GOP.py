@@ -2383,7 +2383,7 @@ class AlerteVent:
             a.montrer_barre(texte, ((parking, self.parquer, "#2fa860"), (tr("Plus tard"), self.plus_tard, "#5a2a10")))
             a.barre.vent = cle
             a.barre["bg"] = a.barre.texte["bg"] = "#b8500f"
-        if not self.sonnee:
+        if not self.sonnee and getattr(a, "fen_alarme", None) is None:      # l'alarme d'antenne passe d'abord
             self.sonnee = True
             a.journal.put("%s  %s" % (time.strftime("%H:%M:%S"), texte))
             if a.config_["vent_bip"]:
