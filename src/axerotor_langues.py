@@ -385,6 +385,25 @@ _T = {
         "相对天线 1 的偏移（度）。\n+90 = 向右 90°。  -90 = 向左 90°。  留空 = 仅一副天线。"),
     "Journal de la liaison": ("Connection log", "Verbindungsprotokoll", "Registro de la conexión", "Registro del collegamento",
                               "Журнал связи", "连接日志"),
+    "Jours précédents": ("Previous days", "Frühere Tage", "Días anteriores", "Giorni precedenti", "Предыдущие дни", "前几天"),
+    # --- alarme
+    "ALARME": ("ALARM", "ALARM", "ALARMA", "ALLARME", "ТРЕВОГА", "警报"),
+    "J'ai vu": ("Got it", "Gesehen", "Visto", "Ho visto", "Понятно", "知道了"),
+    "LIAISON PERDUE : le boîtier ne répond plus": (
+        "CONNECTION LOST: the controller no longer answers", "VERBINDUNG VERLOREN: Steuergerät antwortet nicht mehr",
+        "CONEXIÓN PERDIDA: el controlador ya no responde", "COLLEGAMENTO PERSO: la centralina non risponde più",
+        "СВЯЗЬ ПОТЕРЯНА: контроллер не отвечает", "连接中断：控制器无响应"),
+    "La liaison est revenue": ("The connection is back", "Die Verbindung ist wieder da", "La conexión ha vuelto",
+                               "Il collegamento è tornato", "Связь восстановлена", "连接已恢复"),
+    "Alarme sonore": ("Audible alarm", "Alarmton", "Alarma sonora", "Allarme sonoro", "Звуковой сигнал", "声音警报"),
+    "antenne bloquée ou liaison perdue": (
+        "antenna stuck or connection lost", "Antenne blockiert oder Verbindung verloren", "antena bloqueada o conexión perdida",
+        "antenna bloccata o collegamento perso", "антенна застряла или связь потеряна", "天线卡住或连接中断"),
+    "Essayer le son": ("Test the sound", "Ton testen", "Probar el sonido", "Prova il suono", "Проверить звук", "试听声音"),
+    "Réglages abîmés : la copie de secours a été reprise": (
+        "Damaged settings: the backup copy was restored", "Einstellungen beschädigt: Sicherungskopie wiederhergestellt",
+        "Ajustes dañados: se ha recuperado la copia de seguridad", "Impostazioni danneggiate: ripristinata la copia di sicurezza",
+        "Настройки повреждены: восстановлена резервная копия", "设置已损坏：已恢复备份"),
     "Copier tout": ("Copy all", "Alles kopieren", "Copiar todo", "Copia tutto", "Копировать всё", "全部复制"),
     "Réglages non enregistrés :\n%s": ("Settings not saved:\n%s", "Einstellungen nicht gespeichert:\n%s", "Ajustes no guardados:\n%s",
                                        "Impostazioni non salvate:\n%s", "Настройки не сохранены:\n%s", "设置未保存：\n%s"),
