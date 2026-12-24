@@ -1,5 +1,13 @@
 # Nouveautés
 
+## Version 0.42
+- **Alerte de vent fort** : AxeRotor lit les rafales prévues pour votre région et vous prévient par un bandeau et un bip. **Mettre au parking** en un clic ; l'antenne ne part jamais toute seule. À activer dans **Options avancées → Vent et météo** (seuil, heures d'avance, rappel, bip).
+- **Météo locale**, en option dans le même onglet : température, vent, rafales et direction, pluie des 3 heures et risque d'orage des 6 heures, sous la carte, en grande fenêtre. Le lieu est celui de votre locator (**Réglages → Mon locator**).
+- Prévisions d'Open-Meteo.com (CC BY 4.0) : seule une position arrondie à 10 km environ est envoyée, et seulement si l'alerte ou la météo est activée. Ce sont des prévisions pour votre secteur, pas des mesures sur le pylône.
+- **Pas encore essayé avec de vraies prévisions**, seulement avec des valeurs inventées. Les deux fonctions sont éteintes au départ : ne comptez pas sur l'alerte seule pour protéger l'antenne. Vos retours sont les bienvenus.
+
+*Strong wind warning: AxeRotor reads the forecast gusts for your area and warns you with a banner and a beep. Park with one click; the antenna never moves on its own. Turn it on in Advanced options → Wind and weather. Local weather, optional, in the same tab: temperature, wind, gusts and direction, rain within 3 hours and thunderstorm risk within 6 hours, shown below the map in a large window, for the locator set in Settings. Forecasts come from Open-Meteo.com (CC BY 4.0); only a position rounded to about 10 km is sent, and only when the warning or the weather is on. These are forecasts for your area, not measurements on your tower. Not yet tested with real forecasts, only with made-up values: both are off by default, so do not rely on the warning alone to protect your antenna. Reports are welcome.*
+
 ## Version 0.41
 - **Doppler : huit radios de plus**, dans **Radio et Doppler** → **Modèle** : Icom IC-9100, IC-910H, IC-7110, IC-7100, IC-7000 et IC-905, Yaesu FT-991A et FTX-1.
 - Les IC-7000, IC-7100, IC-7110, FT-991A et FTX-1 passent en split : elles n'écoutent pas pendant que vous parlez, vous n'entendrez donc pas votre retour. Pour l'IC-905, seule la réception est corrigée.
