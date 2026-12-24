@@ -4,7 +4,7 @@
 
 **Programme Windows et Linux pour piloter un ou deux rotors d'antenne.** — [English below](#english)
 
-📘 **[Notice d'utilisation (PDF, 18 pages)](docs/AxeRotor_F4GOP_Notice.pdf)** · [Nouveautés](CHANGELOG.md)
+📘 **[Notice d'utilisation (PDF, 19 pages)](docs/AxeRotor_F4GOP_Notice.pdf)** · [Nouveautés](CHANGELOG.md)
 
 ![Fenêtre principale](docs/fenetre.png)
 
@@ -63,6 +63,7 @@ AxeRotor écoute sur les mêmes ports UDP que PstRotator : 12000 et 12040 pour l
 - **Poursuite de satellites** radioamateurs et de l'ISS : prochains passages, vue du ciel et suivi automatique, en azimut et élévation ou en azimut seul (essayé seulement en simulation).
 - **Correction Doppler** pendant un passage, avec 10 modèles Icom, Kenwood et Yaesu (pas encore essayé sur un vrai passage).
 - **Suivi de la Lune** pour l'EME, sans Internet (essayé seulement en simulation).
+- **Alerte de vent fort** avec parking en un clic, et **météo locale** (pas encore essayées avec de vraies prévisions).
 - Deuxième antenne décalée sur le même mât.
 - Fenêtre réductible jusqu'à un bandeau avec toutes les commandes.
 - 14 styles (dont 8 néon), 7 aiguilles, 5 formes et 3 tailles de boutons, couleurs et polices au choix. Tout se règle par un clic droit dans la fenêtre.
@@ -126,6 +127,18 @@ Coupé par défaut, protégé par un code. Essayé seulement en simulation. Vér
 3. **Coupez le boîtier avant de toucher au mât.**
 
 ![Descente du mât](docs/descente.jpg)
+
+## Vent fort et météo
+
+![Alerte de vent fort et météo locale](docs/vent.png)
+
+**Réglages → Options avancées → Vent et météo.** Les deux fonctions sont éteintes au départ.
+
+- **Alerte de vent fort** : un bandeau et un bip préviennent quand les rafales prévues atteignent votre seuil (60 km/h au départ). Cliquez sur **Mettre au parking** ou **Plus tard** : l'antenne ne part jamais toute seule.
+- **Météo locale**, sous la carte en grande fenêtre : température, vent, rafales, pluie des 3 heures et risque d'orage des 6 heures.
+- **Position envoyée** : seulement une position arrondie à 0,1 degré (10 km environ), à [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0), toutes les 30 minutes. Ni indicatif, ni locator, et rien si les deux fonctions sont éteintes.
+
+**Pas encore essayé avec de vraies prévisions**, seulement avec des valeurs inventées. Ce sont des prévisions pour votre secteur, pas des mesures sur le pylône : ne comptez pas sur l'alerte seule pour protéger l'antenne.
 
 ## Sécurité
 
@@ -238,6 +251,16 @@ AxeRotor never keys the transmitter. Start with receive only, and always check t
 **Settings → Phone**, choose **Yes**, then scan the QR code: a page shows the live azimuth, **STOP**, 10° left or right and **Rotate**. Nothing to install. Accept the network permission Windows asks for the first time. The phone must be on the Wi-Fi of the same router as the PC (which can stay on Ethernet), and AxeRotor must stay open. Off by default, protected by a code. Tested in simulation only. Check that nobody is on the tower before rotating; the controller's own stop remains the real safety.
 
 **Lower the mast** (tested in simulation only): turn the antenna to the right place, wait until it stops, then tap **Save this position** and confirm. After that, one tap on **Lower the mast** brings the antenna back there; on the PC, right-click in the window → **Lower the mast**. One position per rotator, separate from parking. **Switch off the controller before touching the mast.**
+
+### Strong wind and weather
+
+**Settings → Advanced options → Wind and weather.** Both are off by default.
+
+- **Strong wind warning**: a banner and a beep warn you when the forecast gusts reach your limit (60 km/h by default). Click **Park the antenna** or **Later**: the antenna never moves on its own.
+- **Local weather**, below the map in a large window: temperature, wind, gusts, rain within 3 hours and thunderstorm risk within 6 hours.
+- **Position sent**: only a position rounded to 0.1 degree (about 10 km), to [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0), every 30 minutes. No callsign, no locator, and nothing at all when both are off.
+
+**Not yet tested with real forecasts**, only with made-up values. These are forecasts for your area, not measurements on your tower: do not rely on the warning alone to protect your antenna.
 
 ### Safety
 
