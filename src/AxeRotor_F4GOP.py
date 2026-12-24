@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AxeRotor F4GOP - pilotage de deux rotors - version 0.37
+AxeRotor F4GOP - pilotage de deux rotors - version 0.38
 
 Lancement :  py AxeRotor_F4GOP.py
 Les modules Pillow (dessin) et pyserial (port COM) s'installent au premier lancement.
@@ -41,6 +41,7 @@ import sys
 import threading
 import time
 import tkinter as tk
+import traceback
 import webbrowser
 import zlib
 from collections import deque
@@ -52,7 +53,9 @@ import axerotor_lune as lune
 import axerotor_maj as maj
 import axerotor_radio as radio
 import axerotor_satellites as satellites
+import axerotor_son as son
 import axerotor_telephone as telephone
+import axerotor_veille as veille
 from axerotor_langues import CARDINAUX, LANGUES, TRADUCTIONS
 
 try:                                # utile seulement pour les ports COM
@@ -118,7 +121,7 @@ ROTOR_DEFAUT = {
     "derniere": None,   # derniere position recue, reprise au lancement suivant
 }
 CONFIG_DEFAUT = {
-    "accueil": False, "chercher_maj": True,
+    "accueil": False, "chercher_maj": True, "alarme": True,     # alarme : le son
     "annuaires": {"HamQTH": ["", ""], "QRZ.com": ["", ""]},     # nom, mot de passe protege
     "langue": "", "indicatif": "", "fenetre": "", "locator": "IN98QR", "double_clic": False, "unite": "km", "dessus": False,
     "simulation": False, "reseau_local": False,
@@ -1226,6 +1229,8 @@ def verifier_config(c):
     for k, f in c["frequences"].items():
         int(k)
         radio.verifier(f)
+    if not isinstance(c["alarme"], bool):
+        raise ValueError(tr("Alarme sonore"))
     if not isinstance(c["telephone"], bool) or not isinstance(c["tel_code"], str) \
             or not re.fullmatch(r"([0-9]{6})?", c["tel_code"]) or c["telephone"] and not c["tel_code"]:
         raise ValueError(tr("Téléphone"))
@@ -3290,12 +3295,15 @@ class DessinRadio(Dessin):
 
 
 class Appli(tk.Tk, DessinRadio):
+    derniere_erreur = ""
+
     def __init__(self):
         super().__init__()
         self.title("AxeRotor F4GOP %s" % VERSION)
         self.configure(bg=FOND)
         self.minsize(230, 250)
         choisir_langue("")
+        self.reprise = ""                       # pourquoi la copie de secours a servi
         self.config_ = self.charger()
         choisir_langue(self.config_["langue"])
         zoom = max(0.7, min(self.winfo_fpixels("1i") / 96, 0.92 * self.winfo_screenwidth() / LARGE.l,
@@ -3306,6 +3314,10 @@ class Appli(tk.Tk, DessinRadio):
         self.dx, self.simulation = None, self.config_["simulation"]
         self.ordres, self.etat_udp, self.ecoutes = queue.Queue(), [(None, None, None)] * 2, []
         self.journal, self.lignes = queue.Queue(), deque(maxlen=500)
+        self.fichier_journal = veille.JournalFichier(os.path.join(os.path.dirname(FICHIER_CONFIG), "journaux"))
+        self.veilleurs, self.sonnerie = [veille.Veilleur(), veille.Veilleur()], son.Sonnerie()
+        self.fen_alarme = None
+        self.journal.put("%s  AxeRotor F4GOP %s" % (time.strftime("%H:%M:%S"), VERSION))
         self.fen_journal = self.fen_reglages = self.fen_telephone = None
         self.serveur_tel, self.panne_tel, self.etat_tel, self.carte_tel = None, "", None, (None, b"")
         self.attributes("-topmost", self.config_["dessus"])
@@ -3364,6 +3376,10 @@ class Appli(tk.Tk, DessinRadio):
                                tr("La mise à jour n'a pas réussi, la version %s est gardée") % VERSION,
                                (("♥  " + tr("Faire un don"), self.faire_un_don, "#b8325a"),) if fait == "ok" else (),
                                duree=12)
+        if self.reprise:
+            texte = tr("Réglages abîmés : la copie de secours a été reprise")
+            self.journal.put("%s  %s (%s)" % (time.strftime("%H:%M:%S"), fr(texte), self.reprise))
+            self.montrer_barre(texte, ((tr("Fermer"), self.fermer_barre, BOUTON),))
         if not os.environ.get("AXEROTOR_SANS_MAJ"):
             self.after(5000, self.veiller_maj)
 
@@ -4429,8 +4445,11 @@ class Appli(tk.Tk, DessinRadio):
     # --- configuration
     def charger(self):
         cfg = json.loads(json.dumps(CONFIG_DEFAUT))
+        secours = veille.fichier_secours(FICHIER_CONFIG)
         try:
             source = FICHIER_CONFIG
+            if self.reprise or not os.path.exists(source) and os.path.exists(secours):
+                source, self.reprise = secours, self.reprise or "axerotor_f4gop.json absent"
             if not os.path.exists(source):
                 source = next((a for a in ANCIENS if os.path.exists(a)), source)
                 logo = os.path.join(os.path.dirname(source), "logo_perso.png")
@@ -4440,7 +4459,7 @@ class Appli(tk.Tk, DessinRadio):
                 lu = json.load(f)
             # Les reglages absents (fichier de la 0.1) gardent leur valeur d'origine.
             cfg["accueil"] = lu.get("accueil", True)        # deja utilise : pas de bienvenue
-            for cle in ("chercher_maj", "annuaires", "langue", "indicatif", "fenetre", "locator", "double_clic", "unite", "dessus", "simulation", "reseau_local", "telephone", "tel_code",
+            for cle in ("chercher_maj", "annuaires", "langue", "indicatif", "fenetre", "locator", "double_clic", "unite", "dessus", "simulation", "reseau_local", "alarme", "telephone", "tel_code",
                         "ligne_grise", "aiguille", "couleur", "couleur2",
                         "fond", "taille_logo", "actif", "style", "boutons", "couleurs_boutons", "forme_boutons", "taille_boutons",
                         "police_degres", "couleur_degres", "degres_cadran", "marque",
@@ -4455,16 +4474,20 @@ class Appli(tk.Tk, DessinRadio):
         except FileNotFoundError:
             pass
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+            if not isinstance(e, OSError):
+                veille.mettre_de_cote(source)
+            if source == FICHIER_CONFIG and os.path.exists(secours):
+                self.reprise = str(e) or type(e).__name__
+                return self.charger()
+            self.reprise = ""
             messagebox.showwarning(tr("Réglages"), tr("Le fichier de réglages n'est pas valable :\n%s\n\n"
                                    "Le programme démarre avec les réglages d'origine.") % e)
         return json.loads(json.dumps(CONFIG_DEFAUT))
 
     def enregistrer(self, parent=None):
         try:
-            with open(FICHIER_CONFIG, "w", encoding="utf-8") as fic:
-                json.dump(self.config_, fic, ensure_ascii=False, indent=2)
-            if os.name != "nt" and any(v[1] for v in self.config_["annuaires"].values()):
-                os.chmod(FICHIER_CONFIG, 0o600)
+            veille.enregistrer(FICHIER_CONFIG, json.dumps(self.config_, ensure_ascii=False, indent=2),
+                               any(v[1] for v in self.config_["annuaires"].values()))
         except OSError as e:
             messagebox.showwarning(tr("Réglages"), tr("Réglages non enregistrés :\n%s") % e,
                                    parent=parent or self)
@@ -5674,6 +5697,10 @@ class Appli(tk.Tk, DessinRadio):
         taille = liste(p, 13, tr("Taille des directions"), c["taille_boutons"], TAILLES, tr("STOP reste toujours grand"))
         cherche = liste(p, 14, tr("Chercher les mises à jour"), "Oui" if c["chercher_maj"] else "Non",
                         ("Oui", "Non"), tr("au démarrage et toutes les 6 heures"))
+        alarme = liste(p, 15, tr("Alarme sonore"), "Oui" if c["alarme"] else "Non", ("Oui", "Non"),
+                       tr("antenne bloquée ou liaison perdue"))
+        self.bouton(p, tr("Essayer le son"), lambda: self.sonnerie.sonner(repeter=False), taille=9).grid(
+            row=16, column=1, sticky="w", pady=(4, 0))
         p = page(tr("Annuaires"))
         tk.Label(p, text=tr("Pour trouver un OM par son indicatif.\n"
                             "Sans compte : position du pays seulement."), bg=PANNEAU, fg=TEXTE, justify="left",
@@ -5716,7 +5743,7 @@ class Appli(tk.Tk, DessinRadio):
                  "annuaires": {site: [a.get().strip(), annuaire.proteger(b.get()) if b.get() !=
                                       annuaire.retrouver(c["annuaires"][site][1]) else c["annuaires"][site][1]]
                                for site, (a, b) in comptes.items()},
-                 "chercher_maj": cherche.get() == "Oui",
+                 "chercher_maj": cherche.get() == "Oui", "alarme": alarme.get() == "Oui",
                  "langue": c["langue"], "indicatif": c["indicatif"], "fenetre": c["fenetre"], "fond": c["fond"], "couleurs_boutons": c["couleurs_boutons"],
                  "police_degres": c["police_degres"], "couleur_degres": c["couleur_degres"],
                  "degres_cadran": c["degres_cadran"], "marque": c["marque"],
@@ -5798,25 +5825,77 @@ class Appli(tk.Tk, DessinRadio):
             self.clipboard_clear()
             self.clipboard_append("\n".join(fr(l) for l in self.lignes))
 
-        self.bouton(f, tr("Copier tout"), copier).pack(side="bottom", anchor="e", pady=(8, 0))
+        bas = tk.Frame(f, bg=PANNEAU)
+        bas.pack(side="bottom", fill="x", pady=(8, 0))
+        self.bouton(bas, tr("Copier tout"), copier).pack(side="right")
+        self.bouton(bas, tr("Jours précédents"), self.ouvrir_dossier_journal).pack(side="right", padx=8)
         self.texte_journal = tk.Text(f, bg=CHAMP, fg=TEXTE, relief="flat", font=(POLICE_FIXE, 10))
         self.texte_journal.pack(fill="both", expand=True)
         self.texte_journal.insert("end", "".join(l + "\n" for l in self.lignes))
         self.texte_journal.see("end")
 
+    def ouvrir_dossier_journal(self):
+        """Le dossier des journaux des derniers jours, dans l'explorateur de fichiers."""
+        dossier = self.fichier_journal.dossier
+        try:
+            if os.name == "nt":
+                os.startfile(dossier)
+            else:
+                subprocess.Popen(["xdg-open", dossier], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:
+            messagebox.showinfo(tr("Journal"), dossier, parent=self.fen_journal)
+
+    def report_callback_exception(self, *erreur):
+        """Erreur du programme : gardee dans le journal, sinon elle serait perdue."""
+        texte = "".join(traceback.format_exception(*erreur))
+        if texte != self.derniere_erreur:       # la meme peut revenir a chaque image
+            self.derniere_erreur = texte
+            self.journal.put("%s  %s" % (time.strftime("%H:%M:%S"), texte.rstrip()))
+        super().report_callback_exception(*erreur)
+
+    # --- alarme
+    def veiller_alarmes(self):
+        """Appele par boucle() : antenne bloquee, ou liaison perdue."""
+        if self.sonnerie.bip:                   # pas de carte son : le bip du systeme
+            self.sonnerie.bip = False
+            self.bell()
+        for p, v in zip(self.rotors, self.veilleurs):
+            nouvelle = v.observer(p.moteur, time.monotonic())
+            if nouvelle == "perdue":
+                texte = tr("LIAISON PERDUE : le boîtier ne répond plus")
+                p.moteur.note(texte)
+                self.alerter(p, texte, "perdue")
+            elif nouvelle == "revenue":
+                p.moteur.note(tr("La liaison est revenue"))
+                if self.fen_alarme:
+                    self.fen_alarme.liaison_revenue(p)
+            elif nouvelle:
+                self.alerter(p, nouvelle)
+
+    def alerter(self, p, texte, genre=""):
+        if not self.fen_alarme:
+            self.fen_alarme = FenetreAlarme(self)
+        self.fen_alarme.ajouter(p, texte, genre)
+        if self.config_["alarme"]:
+            self.sonnerie.sonner()
+
     # --- rafraichissement
     def boucle(self):
+        neuves = []
         while not self.journal.empty():
             l = self.journal.get()
             self.lignes.append(l)
+            neuves.append(fr(l))
             if self.fen_journal and self.fen_journal.winfo_exists():
                 self.texte_journal.insert("end", l + "\n")
                 self.texte_journal.see("end")
+        self.fichier_journal.ecrire(neuves)
         while not self.ordres.empty():
             numero, ordre = self.ordres.get()
             self.rotors[numero].ordre_logiciel(ordre)
         for p in self.rotors:
             p.rafraichir()
+        self.veiller_alarmes()
         if self.serveur_tel:
             self.photographier_etat()
         if "disque" in self.images and not self.attente:
@@ -5844,6 +5923,63 @@ class Appli(tk.Tk, DessinRadio):
         for p in self.rotors:
             if p.moteur:
                 p.moteur.fermer()
+        self.sonnerie.taire()
+        self.journal.put("%s  AxeRotor F4GOP : fermé" % time.strftime("%H:%M:%S"))
+        self.fichier_journal.ecrire([fr(self.journal.get()) for _ in range(self.journal.qsize())])
+        self.destroy()
+
+
+class FenetreAlarme(tk.Toplevel):
+    """Passe devant tout le reste, meme si AxeRotor est reduit dans la barre des taches."""
+    FOND = "#7d1024"
+
+    def __init__(self, appli):
+        super().__init__(appli, bg=self.FOND, padx=26, pady=18)
+        self.appli, self.lignes = appli, []
+        self.title("AxeRotor F4GOP - " + tr("ALARME"))
+        self.resizable(False, False)
+        self.attributes("-topmost", True)
+        tk.Label(self, text="⚠  " + tr("ALARME"), bg=self.FOND, fg="#ffd866", font=(POLICE_TEXTE, 22, "bold")).pack(anchor="w")
+        self.texte = tk.Label(self, bg=self.FOND, fg="white", font=(POLICE_TEXTE, 13, "bold"), justify="left",
+                              wraplength=560)
+        self.texte.pack(anchor="w", pady=(8, 4))
+        self.suite = tk.Label(self, bg=self.FOND, fg="#ffd866", font=(POLICE_TEXTE, 11), justify="left", wraplength=560)
+        self.suite.pack(anchor="w")
+        bas = tk.Frame(self, bg=self.FOND)
+        bas.pack(fill="x", pady=(14, 0))
+        self.vu = appli.bouton(bas, tr("J'ai vu"), self.fermer, taille=13, gras=True)
+        self.vu.pack(side="right")
+        self.stop = appli.bouton(bas, "STOP", self.stopper, fond="#e0203c", taille=13, gras=True)
+        self.stop.pack(side="left", ipadx=24)
+        self.bind("<Escape>", lambda ev: self.stopper())
+        self.protocol("WM_DELETE_WINDOW", self.fermer)
+
+    def ajouter(self, p, texte, genre=""):
+        heure = time.strftime("%H:%M")
+        self.lignes = (self.lignes + [(p, genre, "%s   %s : %s" % (heure, p.reglages["nom"], texte))])[-4:]
+        self.texte["text"] = "\n".join(l[2] for l in self.lignes)
+        self.suite["text"] = ""
+        self.update_idletasks()
+        l, h = self.winfo_reqwidth(), self.winfo_reqheight()
+        self.geometry("+%d+%d" % ((self.winfo_screenwidth() - l) // 2, (self.winfo_screenheight() - h) // 3))
+        self.deiconify()
+        self.lift()
+
+    def liaison_revenue(self, p):
+        """Le son s'arrete si rien d'autre n'est a signaler ; la fenetre reste, pour l'OM absent."""
+        self.suite["text"] = "%s   %s : %s" % (time.strftime("%H:%M"), p.reglages["nom"], tr("La liaison est revenue"))
+        if all(q is p and genre == "perdue" for q, genre, _ in self.lignes):
+            self.appli.sonnerie.taire()
+
+    def stopper(self):
+        self.appli.sonnerie.taire()
+        self.appli.stop_tout()
+        self.suite["text"] = "\n".join("%s : %s" % (self.appli.rotors[i].reglages["nom"], self.appli.rotors[i].alerte[0])
+                                       for i in self.appli.visibles if self.appli.rotors[i].moteur)
+
+    def fermer(self):
+        self.appli.sonnerie.taire()
+        self.appli.fen_alarme = None
         self.destroy()
 
 
@@ -6446,7 +6582,6 @@ def autotest(rapport):
     dossier provisoire et en simulation. Rien n'est envoye a un rotor."""
     global FICHIER_CONFIG, FICHIER_LOGO, FICHIER_ORBITES, ANCIENS
     import tempfile
-    import traceback
     lignes, hamlib = [], chercher_rotctld()
     provisoire = tempfile.mkdtemp()
     FICHIER_CONFIG, FICHIER_LOGO, ANCIENS = (os.path.join(provisoire, "axerotor_f4gop.json"),
@@ -6657,6 +6792,23 @@ def autotest(rapport):
         a.stop_tout()
         laisser(1)
         dire("STOP coupe le suivi", p.suivi is None and not p.moteur.tourne)
+        for code in LANGUES:
+            a.choisir_la_langue(code)
+            a.alerter(p, tr("NE BOUGE PLUS à %d° (demandé %d°)") % (120, 290))
+            laisser(0.3)
+            if code != "fr":
+                a.fen_alarme.fermer()
+        a.choisir_la_langue("fr")
+        a.alerter(p, tr("NE BOUGE PLUS à %d° (demandé %d°)") % (120, 290))
+        laisser(1)
+        if os.environ.get("AXEROTOR_CAPTURE"):
+            from PIL import ImageGrab
+            f = a.fen_alarme
+            x, y = f.winfo_rootx(), f.winfo_rooty()
+            ImageGrab.grab((x, y, x + f.winfo_width(), y + f.winfo_height())).save(
+                os.path.join(os.environ["AXEROTOR_CAPTURE"], "alarme.png"))
+        dire("alarme : fenetre et son", bool(a.fen_alarme) and a.fen_alarme.winfo_viewable() == 1)
+        a.fen_alarme.fermer()
         a.basculer_lune()                       # la Lune, levee ou non a cette heure
         for code in LANGUES:
             a.choisir_la_langue(code)
@@ -6723,7 +6875,9 @@ def autotest(rapport):
         dire("telephone : STOP (simulation) %s" % (r if not r.get("ok") else ""), r.get("ok") and not p.moteur.tourne)
         a.quitter()
         dire("fermeture", True)
-        dire("reglages gardes", os.path.getsize(FICHIER_CONFIG) > 500)
+        dire("reglages gardes, avec leur copie", all(
+            os.path.getsize(f) > 500 for f in (FICHIER_CONFIG, veille.fichier_secours(FICHIER_CONFIG))))
+        dire("journal du jour", os.listdir(os.path.join(provisoire, "journaux")) != [])
         if serial is not None:
             dire("ports COM : %d" % len(list(list_ports.comports())), True)
         else:

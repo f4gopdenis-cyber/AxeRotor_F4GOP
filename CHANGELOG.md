@@ -9,6 +9,13 @@
 
 *Doppler correction for satellites with an Icom IC-9700 or a Kenwood TS-2000: right-click in the window → Radio and Doppler, choose the radio and its port, then Test the radio. During the pass, click DOPPLER OFF to turn it ON. Turn the receive dial and the transmit frequency follows, on inverting transponders too; − and + shift the transmit frequency by 100 Hz. AxeRotor never keys the transmitter. Frequencies of 9 satellites are included (AMSAT lists) and can be changed. Not yet tested on a real pass: commands were tested on a real IC-9700, the TS-2000 with a simulated radio only. Start with receive only, and always check the frequency on the radio before transmitting. Reports are welcome.*
 
+## Version 0.38
+- **Alarme** : si l'antenne se bloque ou si la liaison tombe, trois bips et une fenêtre rouge qui passe devant tout, même si AxeRotor est réduit. Les bips se répètent 2 minutes au plus, jusqu'à **J'ai vu** ou **STOP**. Antenne arrêtée, une coupure de moins de 10 secondes ne sonne pas. Le son se coupe et s'essaie dans **Options avancées → Général**.
+- **Réglages protégés** : une coupure de courant ne peut plus les effacer. Une copie de secours est gardée à côté, et reprise toute seule si le fichier est abîmé.
+- **Journal gardé 7 jours** dans le dossier `journaux`, à côté du programme : **Journal → Jours précédents**.
+
+*Alarm: if the antenna gets stuck or the connection drops, three beeps and a red window in front of everything. Beeps repeat for up to 2 minutes, until "Got it" or STOP; the sound can be turned off in Advanced options → General. Settings survive a power cut: a backup copy is kept and restored automatically. The log is kept for 7 days in the "journaux" folder (Log → Previous days).*
+
 ## Version 0.37
 - **Suivi de la Lune** pour l'EME : bouton **Lune**, puis **SUIVRE**. L'antenne attend le lever, suit la Lune degré par degré jusqu'au coucher, puis va au parking. Le radar montre la Lune et sa phase ; la carte montre les pays qui la voient en même temps que vous.
 - Distance, perte due à la distance et lever suivant affichés. Pas besoin d'Internet.
