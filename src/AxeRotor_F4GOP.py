@@ -6709,6 +6709,21 @@ def autotest(rapport):
             vu = [ImageGrab.grab((x, y + k, x + 1, y + k + 1)).getpixel((0, 0))[:3] for k in (-12, 1)]
             dire("barre de titre (Windows %d) : %s, couleurs vues %s" % (
                 numero, "coloree" if a.titre_colore else "d'origine", vu), a.titre_colore or numero < 22000)
+        ouvrir, tk.Menu.tk_popup = tk.Menu.tk_popup, lambda *_: None    # sous Windows, il attend un clic
+        try:
+            for taille, attendu in (("1180x780", False), ("805x250", False), ("240x260", True)):
+                a.geometry(taille)
+                laisser(0.3)
+                a.toile.dtag("current", "bouton")       # la souris peut etre sur un bouton
+                clic = tk.Event()
+                clic.x_root = clic.y_root = 0
+                a.menu(clic)
+                noms = [a.menu_.entrycget(i, "label") for i in range(a.menu_.index("end") + 1)
+                        if a.menu_.type(i) != "separator"]
+                dire("menu du clic droit en %s : %d lignes" % (taille, len(noms)),
+                     (tr("Park") in noms) == attendu and tr("Réglages") in noms)
+        finally:
+            tk.Menu.tk_popup = ouvrir
         dire("photos de la Terre", projeter_photo(200, 48.7, -0.6) is not None)
         a.regler("fond", "Photo")
         for style in ("Néon trio", "Clair", "Rouge nuit", "Satellite"):
