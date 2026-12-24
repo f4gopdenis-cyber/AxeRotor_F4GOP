@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AxeRotor F4GOP - pilotage de deux rotors - version 0.42
+AxeRotor F4GOP - pilotage de deux rotors - version 0.43
 
 Lancement :  py AxeRotor_F4GOP.py
 Les modules Pillow (dessin) et pyserial (port COM) s'installent au premier lancement.
@@ -69,7 +69,7 @@ try:                                # dessin de la fenetre
 except ImportError:
     Image = None
 
-VERSION = "0.42"
+VERSION = "0.43"
 DOSSIER = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else sys.argv[0]))
 FICHIER_CONFIG = os.path.join(DOSSIER, "axerotor_f4gop.json")
 # Reglages des versions 0.1 a 0.16, quand le programme s'appelait Rotors F4GOP
@@ -2408,6 +2408,7 @@ class AlerteVent:
         if t - self.t_tour < 1:
             return
         self.t_tour, c = t, self.appli.config_
+        self.appli.ligne_meteo(self.resume())
         if not c["vent_alerte"]:
             self.trouvee, self.silence, self.sonnee, self.va_au_parking = None, 0, False, False
             self.cacher()
@@ -2489,6 +2490,14 @@ class AlerteVent:
             lignes[4] = (tr("Pas d'orage prévu d'ici 6 h"), False) if not orage else (
                 tr("⚡ Orage possible maintenant") if orage <= t else tr("⚡ Orage possible vers %s UTC") % heure_utc(orage), True)
         return lignes
+
+    def resume(self):
+        """La meteo en morceaux, pour la ligne des petites fenetres -> [(rang, texte)], souci.
+        rang : du plus important (0) au premier enleve si la place manque."""
+        titre, degres, souffle, pluie, orage = self.meteo()
+        lieu = str(self.appli.config_["locator"]) if titre[0] else ""
+        morceaux = [(4, lieu), (1, degres[0]), (2, souffle[0]), (3, pluie[0]), (0 if orage[1] else 5, orage[0])]
+        return [(rang, str(texte)) for rang, texte in morceaux if texte], souffle[1] or orage[1]
 
     def montrer(self, exposes):
         a, (rafale, debut) = self.appli, self.trouvee
@@ -3537,6 +3546,8 @@ class Appli(tk.Tk, DessinRadio):
 
         self.toile = tk.Canvas(self, bg=FOND, highlightthickness=0)
         self.toile.pack(fill="both", expand=True)
+        self.bas_meteo = tk.Label(self, font=(POLICE_TEXTE, 9), pady=2, cursor="hand2")
+        self.bas_meteo.bind("<Button-1>", lambda ev: self.ouvrir_avance(6))
         self.champ_dx = tk.Entry(self.toile, bg="#060a18", fg=TEXTE, insertbackground=TEXTE,
                                  relief="flat", bd=0, justify="center", highlightthickness=0)
         self.champ_dx.bind("<KeyRelease>", lambda ev: self.calculer_dx())
@@ -3660,6 +3671,23 @@ class Appli(tk.Tk, DessinRadio):
         b.texte.pack(side="left", fill="x", expand=True)
         if duree:
             self.t_barre = self.after(duree * 1000, self.fermer_barre)
+
+    def ligne_meteo(self, resume):
+        """Une ligne sous les petites fenetres : la carte n'y laisse pas de coin libre pour la meteo."""
+        morceaux, souci = resume
+        ligne = self.bas_meteo
+        # Hauteur sans la ligne : elle ne fait donc jamais perdre la grande disposition.
+        l, libre = self.toile.winfo_width(), self.toile.winfo_height() + (ligne.winfo_height() if ligne.winfo_ismapped() else 0)
+        if not morceaux or l < 100 or libre < 100 or choisir_plan(l, libre, self.deux_ecrans()).a:
+            ligne.pack_forget()
+            return
+        mesure = tkfont.Font(self, font=(POLICE_TEXTE, 9)).measure
+        while len(morceaux) > 1 and mesure("  ·  ".join(t for _, t in morceaux)) > l - 20:
+            morceaux.remove(max(morceaux))
+        ligne.config(text="  ·  ".join(t for _, t in morceaux), bg=self.T["ciel"][2],
+                     fg=self.T["attente" if souci else "discret"])
+        if not ligne.winfo_ismapped():
+            ligne.pack(side="bottom", fill="x", before=self.toile)
 
     def fermer_barre(self):
         if self.t_barre:
@@ -5951,7 +5979,7 @@ class Appli(tk.Tk, DessinRadio):
             "vent_avance": liste(p, 2, "Prévenir à l'avance (heures)", c["vent_avance"], VENT_AVANCE, "0 = le vent actuel seulement"),
             "vent_rappel": liste(p, 3, "Rappel après « Plus tard » (heures)", c["vent_rappel"], VENT_RAPPEL),
             "vent_bip": liste(p, 4, "Bip", "Oui" if c["vent_bip"] else "Non", ("Oui", "Non")),
-            "meteo": liste(p, 5, "Afficher la météo locale", "Oui" if c["meteo"] else "Non", ("Non", "Oui"), "sous la carte, en grande fenêtre"),
+            "meteo": liste(p, 5, "Afficher la météo locale", "Oui" if c["meteo"] else "Non", ("Non", "Oui"), "température, vent, pluie, orage"),
         }
         for k, (texte, teinte) in enumerate((
                 (tr("L'antenne ne bouge jamais toute seule : c'est toi qui cliques sur « Mettre au parking ».\n"
@@ -7172,6 +7200,11 @@ def autotest(rapport):
         laisser(1.5)
         dire("vent fort : l'antenne attend l'accord", bool(getattr(a.barre, "vent", None)) and not p.moteur.tourne)
         lignes_meteo = [l for l, _ in a.vent.meteo()]
+        for taille, petite in (("1180x780", False), ("805x250", True), ("440x848", True), ("240x260", True)):
+            a.geometry(taille)
+            laisser(1.5)
+            dire("meteo locale en %s" % taille, bool(a.bas_meteo.winfo_ismapped()) == petite and bool(
+                a.bas_meteo["text"] if petite else a.toile.itemcget("meteo1", "text")))
         dire("meteo locale : " + ", ".join(map(str, lignes_meteo)), all(lignes_meteo) and a.vent.meteo()[4][1])
         for code in LANGUES:
             a.choisir_la_langue(code)

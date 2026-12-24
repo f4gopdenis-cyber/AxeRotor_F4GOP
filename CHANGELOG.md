@@ -1,5 +1,10 @@
 # Nouveautés
 
+## Version 0.43
+- **Météo locale dans toutes les tailles de fenêtre** : en petite fenêtre, elle tient sur une ligne en bas. En 0.42, elle ne s'affichait qu'en grande fenêtre. À activer dans **Options avancées → Vent et météo → Afficher la météo locale**.
+
+*Local weather in every window size: in small windows it is shown on one line at the bottom. In 0.42 it only appeared in the large window. Turn it on in Advanced options → Wind and weather → Show local weather.*
+
 ## Version 0.42
 - **Alerte de vent fort** : AxeRotor lit les rafales prévues pour votre région et vous prévient par un bandeau et un bip. **Mettre au parking** en un clic ; l'antenne ne part jamais toute seule. À activer dans **Options avancées → Vent et météo** (seuil, heures d'avance, rappel, bip).
 - **Météo locale**, en option dans le même onglet : température, vent, rafales et direction, pluie des 3 heures et risque d'orage des 6 heures, sous la carte, en grande fenêtre. Le lieu est celui de votre locator (**Réglages → Mon locator**).

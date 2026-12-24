@@ -101,6 +101,9 @@ class Appli:
     def antenne_tourne(self):
         return self.rotors[0].moteur.cible is not None
 
+    def ligne_meteo(self, resume):
+        self.resume = resume
+
     def winfo_width(self):
         return 1180
 
@@ -148,6 +151,20 @@ class Alerte(unittest.TestCase):
         self.assertEqual(self.a.vent.texte(), ("", False))
         self.assertIn(self.a.config_["locator"], self.a.vent.meteo()[0][0])
         self.assertFalse(axe.CONFIG_DEFAUT["meteo"])
+
+    def test_resume_petites_fenetres(self):
+        self.a.tour()
+        self.a.tour()
+        self.assertEqual(self.a.resume, ([], False))        # meteo eteinte : pas de ligne
+        self.a.config_["meteo"] = True
+        p = self.a.vent.prevision
+        p.temperature, p.vent, p.direction = 6.2, 15, 230
+        p.codes = [(int(time.time()) + 600, 95)]
+        self.a.tour()
+        morceaux, souci = self.a.resume
+        self.assertTrue(souci)
+        self.assertIn("Orage", min(morceaux)[1])            # l'orage est le dernier enleve
+        self.assertIn((1, "6 °C"), morceaux)
 
     def test_previent_sans_bouger(self):
         for _ in range(5):
