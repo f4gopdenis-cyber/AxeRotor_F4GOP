@@ -61,6 +61,7 @@ AxeRotor écoute sur les mêmes ports UDP que PstRotator : 12000 et 12040 pour l
 - Recherche d'un OM par son **indicatif** : position du pays sans compte, position de l'OM avec un compte HamQTH (gratuit) ou un abonnement XML QRZ.com. Les mots de passe restent sur votre PC (chiffrés sous Windows) et ne vont qu'à leur site.
 - Carte dessinée ou **photo satellite** de la Terre (clic droit → Fond), avec la ligne grise en temps réel, ou votre logo à la place.
 - **Poursuite de satellites** radioamateurs et de l'ISS : prochains passages, vue du ciel et suivi automatique, en azimut et élévation ou en azimut seul (essayé seulement en simulation).
+- **Suivi de la Lune** pour l'EME, sans Internet (essayé seulement en simulation).
 - Deuxième antenne décalée sur le même mât.
 - Fenêtre réductible jusqu'à un bandeau avec toutes les commandes.
 - 14 styles (dont 8 néon), 7 aiguilles, 5 formes et 3 tailles de boutons, couleurs et polices au choix. Tout se règle par un clic droit dans la fenêtre.
@@ -81,6 +82,8 @@ AxeRotor écoute sur les mêmes ports UDP que PstRotator : 12000 et 12040 pour l
 3. L'heure du PC et le locator doivent être justes. Les orbites viennent de [CelesTrak](https://celestrak.org/), une fois par jour ; sans Internet, les dernières servent encore 30 jours.
 
 ![Prochains passages](docs/passages.png)
+
+**Lune (EME) :** cliquez sur **Lune**, puis **SUIVRE**. Même suivi que pour un satellite, degré par degré, du lever au coucher. La carte entoure les pays qui voient la Lune en même temps que vous.
 
 AxeRotor tourne l'antenne mais ne corrige pas la fréquence de la radio (Doppler). Les satellites très hauts (plus de 225 minutes par tour) ne sont pas suivis.
 
@@ -178,6 +181,8 @@ Type a **callsign** in the box: AxeRotor shows azimuth and distance, then turns 
 ### Satellites
 
 Click **Satellites**, choose one, then **TRACK**: the antenna moves into place 2 minutes before the satellite rises, follows it, then parks. **See all** lists the passes of the next 24 hours, your satellites (click to tick, right-click to remove) and the tracking options. Works with azimuth + elevation or azimuth-only rotators; tested in simulation only. Your PC clock and locator must be right. Orbits come from [CelesTrak](https://celestrak.org/) once a day. AxeRotor does not correct the radio frequency (Doppler).
+
+**Moon (EME):** click **Moon**, then **TRACK**. The antenna follows the Moon in 1° steps from rise to set. No Internet needed; tested in simulation only.
 
 ### On your phone
 
