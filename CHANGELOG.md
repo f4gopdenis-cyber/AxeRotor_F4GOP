@@ -1,5 +1,12 @@
 # Nouveautés
 
+## Version 0.37
+- **Suivi de la Lune** pour l'EME : bouton **Lune**, puis **SUIVRE**. L'antenne attend le lever, suit la Lune degré par degré jusqu'au coucher, puis va au parking. Le radar montre la Lune et sa phase ; la carte montre les pays qui la voient en même temps que vous.
+- Distance, perte due à la distance et lever suivant affichés. Pas besoin d'Internet.
+- Suivi essayé seulement en simulation : vos retours sont les bienvenus.
+
+*Moon tracking for EME: click Moon, then TRACK. The antenna waits for moonrise, follows the Moon in 1° steps until it sets, then parks. The map shows which countries see the Moon at the same time as you. Distance, loss due to distance and next rise are shown. No Internet needed. Tested in simulation only: reports are welcome.*
+
 ## Version 0.36
 - **AxeRotor sur le téléphone** : azimut en direct, gros bouton **STOP**, 10° à gauche, 10° à droite et **Tourner**, sans rien installer. **Réglages → Téléphone**, choisissez **Oui**, puis scannez le QR code. Le téléphone doit être en Wi-Fi sur la même box que le PC ; le PC peut rester en Ethernet.
 - Coupé par défaut et protégé par un code. La première fois, Windows demande d'autoriser AxeRotor sur le réseau : acceptez.

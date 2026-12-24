@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AxeRotor F4GOP - pilotage de deux rotors - version 0.36
+AxeRotor F4GOP - pilotage de deux rotors - version 0.37
 
 Lancement :  py AxeRotor_F4GOP.py
 Les modules Pillow (dessin) et pyserial (port COM) s'installent au premier lancement.
@@ -48,6 +48,7 @@ from tkinter import font as tkfont
 from tkinter import colorchooser, filedialog, messagebox, ttk
 
 import axerotor_annuaire as annuaire
+import axerotor_lune as lune
 import axerotor_maj as maj
 import axerotor_satellites as satellites
 import axerotor_telephone as telephone
@@ -63,7 +64,7 @@ try:                                # dessin de la fenetre
 except ImportError:
     Image = None
 
-VERSION = "0.36"
+VERSION = "0.37"
 DOSSIER = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else sys.argv[0]))
 FICHIER_CONFIG = os.path.join(DOSSIER, "axerotor_f4gop.json")
 # Reglages des versions 0.1 a 0.16, quand le programme s'appelait Rotors F4GOP
@@ -126,7 +127,8 @@ CONFIG_DEFAUT = {
     "forme_boutons": "Arrondi", "taille_boutons": "Grand",
     "police_degres": "Fine", "couleur_degres": "", "degres_cadran": False, "marque": "Viseur",
     "fond": "Carte", "taille_logo": 100, "actif": 0,
-    "vue_satellites": False, "sat_choisi": 25544,       # numeros de catalogue
+    "vue_satellites": False, "sat_choisi": 25544,       # numeros de catalogue ; 0 : la Lune
+    "lune": True,
     "satellites": [[numero, nom, coche] for numero, nom, coche in satellites.CONNUS],
     "sat_mini": 10, "sat_avance": 2, "sat_fin": "Parking",
     "rotors": [dict(ROTOR_DEFAUT, nom="G-1000DXC"), dict(ROTOR_DEFAUT, nom="G-450")],
@@ -1206,6 +1208,7 @@ def verifier_config(c):
             isinstance(v, list) and len(v) == 3 and type(v[0]) is int and 0 < v[0] < 10 ** 9
             and isinstance(v[1], str) and v[1] and isinstance(v[2], bool) for v in c["satellites"]) \
             or type(c["sat_choisi"]) is not int or not isinstance(c["vue_satellites"], bool) \
+            or not isinstance(c["lune"], bool) \
             or c["sat_mini"] not in SAT_MINI or c["sat_avance"] not in SAT_AVANCE or c["sat_fin"] not in SAT_FIN:
         raise ValueError("Satellites.")
     if not isinstance(c["telephone"], bool) or not isinstance(c["tel_code"], str) \
@@ -2209,6 +2212,9 @@ class Poursuite:
 
     def __init__(self, rotor, passage, nom, avance, fin):
         self.rotor, self.passage, self.nom, self.fin = rotor, passage, nom, fin
+        self.lune = passage.numero == lune.NUMERO
+        if self.lune:
+            self.PAS = 1                # elle avance lentement, et les antennes EME sont pointues
         self.debut = passage.lever - 60 * avance
         self.vise, self.t_pret, self.prochain, self.actif = None, None, 0, False
         r, dec = rotor.reglages, rotor.decalage()
@@ -2226,7 +2232,11 @@ class Poursuite:
                                      % (time.strftime("%H:%M:%S"), self.nom, texte))
 
     def texte(self):
-        if self.actif and time.time() >= self.passage.lever:
+        en_vue = self.actif and time.time() >= self.passage.lever
+        if self.lune:
+            return tr("Suit la Lune automatiquement") if en_vue else \
+                tr("Attend la Lune, lever à %s UTC") % heure_utc(self.passage.lever)
+        if en_vue:
             return tr("Suit %s automatiquement") % self.nom
         return tr("Attend %s, lever à %s UTC") % (self.nom, heure_utc(self.passage.lever))
 
@@ -2266,7 +2276,7 @@ class Poursuite:
         except ValueError:                      # orbite devenue impossible
             return False
         if cible_rotor(p.reglages, round(az) % 360, p.decalage(), 0) is None:
-            p.dire(tr("Satellite hors des limites du rotor"), ORANGE, 1)
+            p.dire(tr("Lune hors des limites du rotor") if self.lune else tr("Satellite hors des limites du rotor"), ORANGE, 1)
             return True
         # Pres du zenith, l'azimut change vite pour un tout petit ecart dans le ciel.
         if self.vise is None or ecart_angle(az, self.vise[0]) * abs(math.cos(math.radians(el or 0))) >= self.PAS \
@@ -2280,6 +2290,25 @@ def duree(secondes):
     """'6 min 24', '2 h 43' : pareil dans toutes les langues."""
     s = max(0, int(secondes))
     return "%d min %02d" % divmod(s, 60) if s < 3600 else "%d h %02d" % divmod(s // 60, 60)
+
+
+def en_dB(valeur):
+    return ("+%.1f dB" % valeur).replace(".", "." if LANGUE == "en" else ",")
+
+
+def dessiner_lune(d, x, y, r, heure, nord=True):
+    """La Lune et sa phase, vue de l'hemisphere nord ou sud."""
+    part, croit = lune.phase(heure)
+    clair, sombre = (246, 240, 214, 255), (74, 78, 100, 255)
+    boite = (x - r, y - r, x + r, y + r)
+    d.ellipse(boite, fill=sombre)
+    d.pieslice(boite, *((-90, 90) if croit == nord else (90, 270)), fill=clair)     # la moitie eclairee
+    k = abs(1 - 2 * part) * r
+    d.ellipse((x - k, y - r, x + k, y + r), fill=clair if part > 0.5 else sombre)
+    for a, b, c in ((-0.35, -0.3, 0.2), (0.3, 0.1, 0.26), (-0.15, 0.45, 0.16)):      # les mers
+        if part > 0.35:
+            d.ellipse((x + (a - c) * r, y + (b - c) * r, x + (a + c) * r, y + (b + c) * r), fill=(206, 199, 172, 255))
+    d.ellipse(boite, outline=(255, 255, 255, 255), width=max(1, round(r / 9)))
 
 
 def heure_utc(t):
@@ -3219,6 +3248,7 @@ class Appli(tk.Tk, Dessin):
         self.cadran, self.ecran_el = None, None      # cadran d'elevation, si le rotor en a une
         self.orbites, self.t_orbites = satellites.relire(FICHIER_ORBITES)
         self.cherche_orbites, self.t_essai, self.panne_orbites = False, 0, False
+        self.dernier_satellite = self.config_["sat_choisi"] or satellites.CONNUS[0][0]
         self.passages, self.cle_passages, self.calcule = [], None, False      # calcules dans un fil a part
         self.fen_satellites, self.decor_ciel, self.vue_ciel, self.t_satellites = None, None, None, 0
         self.fiches, self.info_dx, self.cherche_om, self.t_om = {}, "", "", None
@@ -3556,8 +3586,11 @@ class Appli(tk.Tk, Dessin):
                               command=lambda k=n: self.rotors[self.actif].memoire(k))
         m.add_command(label=tr("Park"), command=lambda: self.rotors[self.actif].parquer())
         m.add_separator()
-        m.add_command(label=("✓  " if self.config_["vue_satellites"] else "     ") + tr("Vue du ciel (satellites)"),
+        m.add_command(label=("✓  " if self.config_["vue_satellites"] and self.config_["sat_choisi"] != lune.NUMERO
+                             else "     ") + tr("Vue du ciel (satellites)"),
                       command=self.basculer_satellites)
+        m.add_command(label=("✓  " if self.config_["vue_satellites"] and self.config_["sat_choisi"] == lune.NUMERO
+                             else "     ") + tr("Lune (EME)"), command=self.basculer_lune)
         m.add_command(label="     " + tr("Satellites et passages..."), command=self.ouvrir_satellites)
         m.add_separator()
         if len(self.visibles) > 1:
@@ -3921,16 +3954,24 @@ class Appli(tk.Tk, Dessin):
             for k, i in enumerate(self.visibles):
                 self.bouton_rond(250 + k * (large + 8), 18, large, 38, "", lambda n=i: self.choisir(n),
                                  "choisi" if i == self.actif else "normal", 13, marque="onglet%d" % i)
-        choix = "choisi" if self.config_["vue_satellites"] else "normal"
+        vue, sur_lune = self.config_["vue_satellites"], self.config_["sat_choisi"] == lune.NUMERO
+        choix = "choisi" if vue and not sur_lune else "normal"
+        choix_lune = "choisi" if vue and sur_lune else "normal"
         x = 258 + len(self.visibles) * (large + 8) if len(self.visibles) > 1 else 250
         if self.plan.nom == "large":
-            self.bouton_rond(x, 18, 130, 38, tr("Satellites"), self.basculer_satellites, choix)
+            # Fenetre sans deuxieme ecran : moins de place, surtout avec deux rotors
+            l_sat, l_lune = (130, 86) if self.plan.el or len(self.visibles) < 2 else (92, 60)
+            self.bouton_rond(x, 18, l_sat, 38, tr("Satellites"), self.basculer_satellites, choix)
+            self.bouton_rond(x + l_sat + 8, 18, l_lune, 38, tr("Lune"), self.basculer_lune, choix_lune)
+            x += l_sat + l_lune + 16
         else:
+            self.bouton_rond(516, 66, 88, 32, tr("Lune"), self.basculer_lune, choix_lune, 12)
             self.bouton_rond(612, 66, 120, 32, tr("Satellites"), self.basculer_satellites, choix, 12)
         if self.udp_bloque:
             long_ = self.plan.nom == "large" and (self.plan.el or len(self.visibles) < 2)
-            x, y = (x + 138, 18) if self.plan.nom == "large" else (28, 66)
-            self.bouton_rond(x, y, 226 if long_ else 150, 38,
+            x, y = (x, 18) if self.plan.nom == "large" else (28, 66)
+            large = 150 if self.plan.nom != "large" else 226 if self.plan.el else 180 if long_ else 118
+            self.bouton_rond(x, y, large, 38,
                              tr("Ferme PstRotator, puis clique ici") if long_
                              else tr("Ferme PstRotator"), self.demarrer_udp, "attention", 12)
 
@@ -4332,7 +4373,7 @@ class Appli(tk.Tk, Dessin):
                         "ligne_grise", "aiguille", "couleur", "couleur2",
                         "fond", "taille_logo", "actif", "style", "boutons", "couleurs_boutons", "forme_boutons", "taille_boutons",
                         "police_degres", "couleur_degres", "degres_cadran", "marque",
-                        "vue_satellites", "sat_choisi", "satellites", "sat_mini", "sat_avance", "sat_fin",
+                        "vue_satellites", "sat_choisi", "lune", "satellites", "sat_mini", "sat_avance", "sat_fin",
                         "memoires"):
                 cfg[cle] = lu.get(cle, cfg[cle])
             for a, b in zip(cfg["rotors"], lu["rotors"]):
@@ -4668,13 +4709,39 @@ class Appli(tk.Tk, Dessin):
         return self.config_["vue_satellites"] or self.rotors[self.actif].reglages["elevation"]
 
     def basculer_satellites(self):
+        self.basculer_ciel(self.config_["sat_choisi"] or self.dernier_satellite)
+
+    def basculer_lune(self):
+        self.basculer_ciel(lune.NUMERO)
+
+    def basculer_ciel(self, numero):
+        """Montre la vue du ciel sur la Lune ou un satellite, ou la ferme si elle y est deja."""
+        if self.config_["vue_satellites"] and numero != self.config_["sat_choisi"]:
+            if self.rotors[self.actif].suivi:
+                self.rotors[self.actif].dire(tr("Arrête d'abord le suivi en cours"))
+            else:
+                self.choisir_satellite(numero)
+            return
         self.config_["vue_satellites"] = not self.config_["vue_satellites"]
+        if self.config_["vue_satellites"] and not self.rotors[self.actif].suivi:
+            self.choisir_satellite(numero)
         self.enregistrer()
         self.faire_place()
         self.redimensionner()
 
+    def liste_satellites(self):
+        """La Lune, puis les satellites de l'OM : [[numero, nom, coche]]."""
+        return [[lune.NUMERO, tr("Lune"), self.config_["lune"]]] + self.config_["satellites"]
+
+    def orbite(self, numero):
+        """L'orbite a utiliser, ou None si elle manque ou si elle est trop vieille."""
+        if numero == lune.NUMERO:
+            return lune.Lune()
+        o = self.orbites.get(numero)
+        return o if o and abs(time.time() - o.epoque) <= satellites.PERIMEES else None
+
     def nom_satellite(self, numero):
-        return next((nom for n, nom, _ in self.config_["satellites"] if n == numero), str(numero))
+        return next((nom for n, nom, _ in self.liste_satellites() if n == numero), str(numero))
 
     def passage_montre(self):
         """Celui que suit le rotor affiche, sinon le prochain du satellite choisi, ou None."""
@@ -4694,7 +4761,7 @@ class Appli(tk.Tk, Dessin):
                 and (not self.t_essai or time.monotonic() - self.t_essai > 2 * 3600) \
                 and not os.environ.get("AXEROTOR_SANS_MAJ"):
             self.chercher_orbites([v[0] for v in self.config_["satellites"]])
-        choisis = tuple(n for n, _, coche in self.config_["satellites"] if coche)
+        choisis = tuple(n for n, _, coche in self.liste_satellites() if coche)
         cle = choisis, self.centre, self.config_["sat_mini"], self.t_orbites, time.time() // 600
         if cle != self.cle_passages and not self.calcule:
             self.calcule = True
@@ -4706,6 +4773,8 @@ class Appli(tk.Tk, Dessin):
                 for o in orbites:
                     if abs(debut - o.epoque) < satellites.PERIMEES:
                         trouves += satellites.passages(o, station, debut, 24, cle[2])
+                if lune.NUMERO in choisis:
+                    trouves += lune.passages(station, debut)
                 trouves.sort(key=lambda p: p.lever)
                 return lambda: self.passages_calcules(cle, trouves)
             self.en_arriere_plan(travail)
@@ -4779,8 +4848,12 @@ class Appli(tk.Tk, Dessin):
 
     def choisir_satellite(self, numero):
         if numero != self.config_["sat_choisi"]:
+            avant = self.config_["sat_choisi"]
+            self.dernier_satellite = numero or avant
             self.config_["sat_choisi"], self.vue_ciel = numero, None
             self.enregistrer()
+            if lune.NUMERO in (avant, numero):  # le bouton allume change
+                self.redimensionner()
 
     def menu_satellites(self):
         """Choix du satellite montre. Un suivi en cours continue : il faut l'arreter pour changer."""
@@ -4788,7 +4861,7 @@ class Appli(tk.Tk, Dessin):
             self.rotors[self.actif].dire(tr("Arrête d'abord le suivi en cours"))
             return
         m = self.menu_ = self.nouveau_menu()
-        for numero, nom, coche in self.config_["satellites"]:
+        for numero, nom, coche in self.liste_satellites():
             if coche:
                 m.add_command(label=("✓  " if numero == self.config_["sat_choisi"] else "     ") + nom,
                               command=lambda n=numero: self.choisir_satellite(n))
@@ -4828,17 +4901,18 @@ class Appli(tk.Tk, Dessin):
         self.place_case = bl - 8, petit
         if grand:
             self.texte(x + 20, y + 25, tr("Ciel"), 16, T["texte"], True)
-            legende = "━ %s   ● %s" % (tr("antenne"), tr("satellite"))
-            self.texte(x + 364, y + 25, legende, self.tenir(legende, 12, 250), T["discret"], ancre="e")
+            self.texte(x + 364, y + 25, "", 12, T["discret"], ancre="e", marque="legende_ciel")
             self.texte(x + 20, y + 366, "", 13, T["discret"], True, marque="reste_titre")
             self.texte(x + 20, y + 401, "", 40, T["grad"], True, marque="reste_sat")
             self.texte(x + 32, y + 497, "", 18, T["texte"], True, marque=("choix_sat", "nom_sat"))
             self.texte(x + 170, y + 497, "▼", 12, T["accent"], True, "e", "choix_sat")
             self.bouton_rond(x + 196, y + 473, 172, 48, tr("SUIVI EN COURS"), self.bouton_suivre, "or", 14,
                              marque="suivre_sat", cle="suivre")
-            titre = tr("Prochains passages (UTC)")
-            self.texte(x + 20, y + 564, titre, self.tenir(titre, 12, 230), T["discret"], True)
+            self.texte(x + 20, y + 564, "", 12, T["discret"], True, marque="titre_suivants")
             self.texte(x + 364, y + 564, tr("Tout voir") + "  ▸", 12, T["accent"], True, "e", "tout_sat")
+            for k in range(3):                  # la Lune : un titre a gauche, une valeur a droite
+                self.texte(x + 20, y + 588 + 25 * k, "", 13, T["discret"], marque="lune%d0" % k)
+                self.texte(x + 364, y + 588 + 25 * k, "", 14, T["texte"], True, "e", "lune%d1" % k)
             for k in range(3):
                 for j, (dx, ancre) in enumerate(((20, "w"), (82, "w"), (240, "e"), (364, "e"))):
                     self.texte(x + dx, y + 588 + 25 * k, "", 14, T["discret" if j == 3 else "accent" if j == 1 else "texte"],
@@ -4898,9 +4972,7 @@ class Appli(tk.Tk, Dessin):
             return
         carte = self.vue_ciel is None or vue[1] != self.vue_ciel[1] or vue[0] // 5 != self.vue_ciel[0] // 5
         self.vue_ciel = vue
-        passage, orbite = self.passage_montre(), suivi.passage.orbite if suivi else self.orbites.get(numero)
-        if orbite and abs(h - orbite.epoque) > satellites.PERIMEES:
-            orbite = None
+        passage, orbite = self.passage_montre(), suivi.passage.orbite if suivi else self.orbite(numero)
         try:
             ici = satellites.Station(*self.centre).viser(orbite, h) if orbite else None
         except ValueError:
@@ -4937,16 +5009,24 @@ class Appli(tk.Tk, Dessin):
             v = duree(fin - h)
             reste(titre, v, self.tenir(v, 40 if grand else 21, 340 if grand else 128))
         else:
-            souci, grave = self.age_orbites()
+            souci, grave = ("", False) if numero == lune.NUMERO else self.age_orbites()
             reste("", souci if grave or self.cherche_orbites or not orbite else tr("pas de passage dans les 24 h"), 15)
         if self.plan.a:
-            suivants = [q for q in self.passages if q.lever > h and q is not passage or q is passage and h < q.lever][:3]
+            la_lune = numero == lune.NUMERO
+            legende = "━ %s   ● %s" % (tr("antenne"), tr("Lune") if la_lune else tr("satellite"))
+            texte("legende_ciel", legende, font=self.police(self.tenir(legende, 12, 250, False)))
+            titre = tr("Lune, pour l'EME") if la_lune else tr("Prochains passages (UTC)")
+            texte("titre_suivants", titre, font=self.police(self.tenir(titre, 12, 230), True))
+            suivants = [] if la_lune else [q for q in self.passages if q.lever > h and q is not passage or q is passage and h < q.lever][:3]
             for k in range(3):
                 q = suivants[k] if k < len(suivants) else None
                 for j, v in enumerate((heure_utc(q.lever), self.nom_satellite(q.numero), tr("maxi %d°") % round(q.maxi),
                                        "%03d° → %03d°" % (round(q.points[0][1]) % 360, round(q.points[-1][1]) % 360))
                                       if q else ("",) * 4):
                     texte("passage%d%d" % (k, j), v)
+            for k, ligne in enumerate(self.infos_lune(passage, h) if la_lune else (("", ""),) * 3):
+                texte("lune%d0" % k, ligne[0], font=self.police(self.tenir(ligne[0], 13, 200, False)))
+                texte("lune%d1" % k, ligne[1])
         self.images["ciel"] = ImageTk.PhotoImage(self.image_ciel(p, passage, ici, h))
         t.itemconfig("ciel", image=self.images["ciel"])
         if carte and t.find_withtag("carte_sat"):
@@ -4961,6 +5041,15 @@ class Appli(tk.Tk, Dessin):
                 m = round(6 * self.e)
                 t.tag_raise(n, self.cadre((a - m - self.ox) / self.e, (b - m / 3 - self.oy) / self.e, (c - a + 2 * m) / self.e,
                                           (d - b + 2 * m / 3) / self.e, "#05050f", T["cercle"], 8, "etiquette_sat"))
+
+    def infos_lune(self, passage, h):
+        """Trois lignes : (titre, valeur)."""
+        km = lune.ecliptique(h)[2]
+        q = next((q for q in self.passages if q.numero == lune.NUMERO and q.lever > h and q is not passage), None)
+        return ((tr("Distance"), "{:,} km".format(100 * round(km / 100)).replace(",", " ")),
+                (tr("Perte due à la distance"), en_dB(lune.perte(km))),
+                (tr("Lever suivant (UTC)"), "%s   %s" % (time.strftime("%d/%m %H:%M", time.gmtime(q.lever)),
+                                                      tr("maxi %d°") % round(q.maxi)) if q else "--"))
 
     def image_ciel(self, p, passage, ici, h):
         """Le radar, le faisceau de l'antenne, la trajectoire du passage et le satellite."""
@@ -5001,6 +5090,9 @@ class Appli(tk.Tk, Dessin):
         if visible or passage and h < passage.lever:        # avant le lever : la ou il apparaitra
             x, y = lieu(*ici) if visible else pts[0][1]
             k = u * (1.15 if self.plan.a else 0.95)
+            if passage and passage.numero == lune.NUMERO or not passage and self.config_["sat_choisi"] == lune.NUMERO:
+                dessiner_lune(d, x, y, 8.5 * k, h, self.centre[0] >= 0)
+                return im.resize((im.width // 2, im.height // 2), Image.LANCZOS)
             for a in (-1, 1):
                 g, q = sorted((x + a * 4 * k, x + a * 10 * k))
                 d.rectangle((g, y - 3 * k, q, y + 3 * k), fill=(77, 141, 255, 255), outline=(255, 255, 255, 255),
@@ -5042,7 +5134,9 @@ class Appli(tk.Tk, Dessin):
             if math.dist(a, b) < rayon / 2:
                 d.line(a + b, fill=(255, 255, 255, 255), width=max(1, round(1.6 * u)))
         x, y = lieu(lat, lon)
-        for a, b, l_, teinte in ((-9, -4, 2.5, self.T["accent"]), (4, 9, 2.5, self.T["accent"]), (-3, 3, 3, "#ffffff")):
+        if orbite.numero == lune.NUMERO:
+            dessiner_lune(d, x, y, 10 * u, h, self.centre[0] >= 0)
+        for a, b, l_, teinte in () if orbite.numero == lune.NUMERO else ((-9, -4, 2.5, self.T["accent"]), (4, 9, 2.5, self.T["accent"]), (-3, 3, 3, "#ffffff")):
             d.rectangle((x + a * u, y - l_ * u, x + b * u, y + l_ * u), fill=rvb(teinte, 255), outline=(10, 12, 26, 255),
                         width=max(1, round(u)))
         # Le nom du satellite est un texte de la toile, plus net.
@@ -5449,7 +5543,7 @@ class Appli(tk.Tk, Dessin):
                  "reseau_local": autres.get() == "Oui",
                  "aiguille": aiguille.get(), "couleur": couleur.get(),
                  "couleur2": couleur2.get(), "style": style.get(),
-                 **{k: c[k] for k in ("telephone", "tel_code", "vue_satellites", "sat_choisi", "satellites", "sat_mini", "sat_avance", "sat_fin")},
+                 **{k: c[k] for k in ("telephone", "tel_code", "vue_satellites", "sat_choisi", "lune", "satellites", "sat_mini", "sat_avance", "sat_fin")},
                  "boutons": boutons.get(), "forme_boutons": forme.get(), "taille_boutons": taille.get(),
                  "ligne_grise": gris.get() == "Oui", "rotors": [], "memoires": []}
             for i, ch in enumerate(rotors, 1):
@@ -5662,7 +5756,7 @@ class FenetreSatellites(tk.Toplevel, Dessin):
         """Une fois par seconde : redessine seulement si quelque chose a change."""
         a = self.appli
         vue = (int(time.time() // 30), a.cle_passages, a.cherche_orbites, a.panne_orbites, a.actif, LANGUE,
-               str([self.config_[k] for k in ("style", "satellites", "sat_mini", "sat_avance", "sat_fin", "boutons",
+               str([self.config_[k] for k in ("style", "satellites", "lune", "sat_mini", "sat_avance", "sat_fin", "boutons",
                                               "forme_boutons")]),
                tuple(id(p.suivi) for p in a.rotors), time.time() > getattr(a.rotors[a.actif].suivi, "debut", 1e12))
         if vue != self.vue:
@@ -5688,7 +5782,7 @@ class FenetreSatellites(tk.Toplevel, Dessin):
         # --- mes satellites
         self.cadre(24, 62, 300, 424, T["carte"], T["bord"], 16)
         self.texte(44, 86, tr("Mes satellites"), 16, T["texte"], True)
-        liste = self.config_["satellites"]
+        liste = a.liste_satellites()
         self.haut_s = max(0, min(self.haut_s, len(liste) - self.SATS))
         for k, (numero, nom, coche) in enumerate(liste[self.haut_s:self.haut_s + self.SATS]):
             y, marque = 104 + 34 * k, "sat%d" % k
@@ -5696,7 +5790,7 @@ class FenetreSatellites(tk.Toplevel, Dessin):
             self.texte(58, y + 16, "✓" if coche else "–", 15, T["ok"] if coche else T["discret"], True, marque=marque)
             self.texte(84, y + 16, nom, self.tenir(nom, 14.5, 104), T["accent"] if coche else T["discret"], True, marque=marque)
             q = next((p for p in a.passages if p.numero == numero and p.coucher > maintenant), None)
-            etat = "" if not coche else tr("orbite absente") if numero not in a.orbites and a.orbites else "" if not q else \
+            etat = "" if not coche else tr("orbite absente") if a.orbites and numero and numero not in a.orbites else "" if not q else \
                 tr("en vue") if q.lever <= maintenant else tr("dans %s") % duree(max(60, q.lever - maintenant)).split(" min")[0]
             if q and q.lever - maintenant < 3600 and coche and q.lever > maintenant:
                 etat += " min"
@@ -5735,9 +5829,10 @@ class FenetreSatellites(tk.Toplevel, Dessin):
             y, vu = 130 + 55 * k, p.lever <= maintenant
             choisi = bool(suivi) and suivi.passage.numero == p.numero and abs(suivi.passage.lever - p.lever) < 60
             self.cadre(356, y, 784, 48, T["normal"] if vu or choisi else T["champ"], T["bord"], 14)
-            nom = a.nom_satellite(p.numero)
+            nom, long_ = a.nom_satellite(p.numero), p.coucher - p.lever
+            long_ = "%d min" % round(long_ / 60) if long_ < 3600 else duree(long_)
             for x, texte, teinte in ((372, nom, "accent"), (480, heure_utc(p.lever), "texte"), (570, heure_utc(p.coucher), "texte"),
-                                     (670, "%d min" % round((p.coucher - p.lever) / 60), "texte"),
+                                     (670, long_, "texte"),
                                      (755, "%03d° → %03d°" % (round(p.points[0][1]) % 360, round(p.points[-1][1]) % 360), "texte"),
                                      (988, "%d°" % round(p.maxi), "texte")):
                 self.texte(x, y + 24, texte, self.tenir(texte, 14.5, 100) if x == 372 else 14.5, T[teinte], True)
@@ -5755,12 +5850,16 @@ class FenetreSatellites(tk.Toplevel, Dessin):
         self.vue = None
 
     def cocher(self, numero):
+        if numero == lune.NUMERO:
+            self.config_["lune"] = not self.config_["lune"]
         for v in self.config_["satellites"]:
             if v[0] == numero:
                 v[2] = not v[2]
         self.garder()
 
     def menu_satellite(self, ev, numero, nom):
+        if numero == lune.NUMERO:               # toujours dans la liste
+            return
         m = self.menu_ = self.appli.nouveau_menu(self)
         m.add_command(label=tr("Retirer %s de la liste") % nom, command=lambda: self.retirer(numero))
         m.tk_popup(ev.x_root, ev.y_root)
@@ -6068,6 +6167,26 @@ def autotest(rapport):
         a.stop_tout()
         laisser(1)
         dire("STOP coupe le suivi", p.suivi is None and not p.moteur.tourne)
+        a.basculer_lune()                       # la Lune, levee ou non a cette heure
+        for code in LANGUES:
+            a.choisir_la_langue(code)
+            for taille in ("1578x780", "760x1160", "1050x250"):
+                a.geometry(taille)
+                laisser(0.2)
+        a.choisir_la_langue("fr")
+        a.geometry("1500x741+0+0")
+        laisser(1.5)
+        if os.environ.get("AXEROTOR_CAPTURE"):
+            from PIL import ImageGrab
+            a.fen_satellites.destroy()
+            laisser(0.8)
+            x, y = a.winfo_rootx(), a.winfo_rooty()
+            ImageGrab.grab((x, y, x + a.winfo_width(), y + a.winfo_height())).save(
+                os.path.join(os.environ["AXEROTOR_CAPTURE"], "lune.png"))
+        a.bouton_suivre()
+        laisser(0.5)
+        dire("suivi de la Lune (simulation) : " + fr(p.texte_info), p.suivi is not None and p.suivi.lune)
+        a.stop_tout()
         a.ouvrir_telephone()
         for oui in ("Non", "Oui"):
             a.fen_telephone.choix.set(oui)
