@@ -3693,20 +3693,24 @@ class Appli(tk.Tk, DessinRadio):
         self.bouton(f, tr("Fermer"), f.destroy).pack(anchor="e", pady=(10, 0))
 
     def menu(self, ev):
-        """Clic droit : tout reste accessible meme quand la fenetre est petite."""
+        """Clic droit : les reglages et les fenetres. Les directions et Park n'y sont que dans
+        la toute petite fenetre, qui n'a pas leurs boutons."""
         t = self.toile
         if "bouton" in t.gettags("current"):
             return
         m = self.menu_ = self.nouveau_menu()
-        for n, (nom, az) in enumerate(self.config_["memoires"]):
-            if nom:
-                m.add_command(label="%s   %d°" % (tr(nom), az),
-                              command=lambda k=n: self.rotors[self.actif].memoire(k))
-        m.add_command(label=tr("Park"), command=lambda: self.rotors[self.actif].parquer())
-        if self.rotors[self.actif].cap_descente() is not None:
-            m.add_command(label="%s   %d°" % (tr("Descente du mât"), self.rotors[self.actif].cap_descente()),
+        sans_boutons, descente = not (self.plan.a or self.plan.compact), self.rotors[self.actif].cap_descente()
+        if sans_boutons:
+            for n, (nom, az) in enumerate(self.config_["memoires"]):
+                if nom:
+                    m.add_command(label="%s   %d°" % (tr(nom), az),
+                                  command=lambda k=n: self.rotors[self.actif].memoire(k))
+            m.add_command(label=tr("Park"), command=lambda: self.rotors[self.actif].parquer())
+        if descente is not None:                # n'a pas de bouton dans la fenetre
+            m.add_command(label="%s   %d°" % (tr("Descente du mât"), descente),
                           command=lambda: self.rotors[self.actif].descendre())
-        m.add_separator()
+        if sans_boutons or descente is not None:
+            m.add_separator()
         m.add_command(label=("✓  " if self.config_["vue_satellites"] and self.config_["sat_choisi"] != lune.NUMERO
                              else "     ") + tr("Vue du ciel (satellites)"),
                       command=self.basculer_satellites)
