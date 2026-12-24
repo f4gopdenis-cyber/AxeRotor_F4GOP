@@ -20,7 +20,8 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 PORT = 8350             # puis les suivants s'il est pris
 ESSAIS = 10             # codes faux acceptes par adresse et par minute
-RETARD = 3.0            # age maximal d'un ordre de rotation, en secondes
+RETARD = 3.0            # age maximal d'un ordre de rotation, en secondes (perf_counter : sous Windows,
+                        # monotonic n'avance que par pas de 16 ms, trop gros pour classer STOP et rotation)
 CONNEXIONS = 40
 
 
@@ -234,7 +235,7 @@ class Serveur(socketserver.ThreadingMixIn, HTTPServer):
     def ordonner(self, ordre, ip):
         if ordre.get("ordre") == "stop":
             with self.verrou:       # garde pendant l'ordre : une rotation ne peut pas se glisser apres
-                self.t_stop = time.monotonic()
+                self.t_stop = time.perf_counter()
                 return self.appli.ordre({"ordre": "stop"}, ip)
         try:
             heure, rotor = float(ordre["heure"]), ordre["rotor"]
@@ -250,7 +251,7 @@ class Serveur(socketserver.ThreadingMixIn, HTTPServer):
                 or not bon[0] <= valeur <= bon[1] or ordre["ordre"] == "pas" and not valeur:
             return None
         with self.verrou:
-            if not 0 <= time.monotonic() - heure <= RETARD or heure <= self.t_stop:
+            if not 0 <= time.perf_counter() - heure <= RETARD or heure <= self.t_stop:
                 return {"ok": False, "raison": "retard"}
             return self.appli.ordre({"ordre": ordre["ordre"], "rotor": rotor, "valeur": valeur}, ip)
 
@@ -293,7 +294,7 @@ class Page(BaseHTTPRequestHandler):
             self.repondre(200, self.server.appli.page().encode("utf-8"), "text/html; charset=utf-8")
         elif chemin == "/etat":
             if self.permis():
-                self.repondre(200, dict(self.server.appli.etat(), heure=time.monotonic()))
+                self.repondre(200, dict(self.server.appli.etat(), heure=time.perf_counter()))
         elif chemin == "/carte":
             if self.permis():
                 self.repondre(200, self.server.appli.carte(), "image/jpeg")
