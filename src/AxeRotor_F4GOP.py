@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AxeRotor F4GOP - pilotage de deux rotors - version 0.32
+AxeRotor F4GOP - pilotage de deux rotors - version 0.34
 
 Lancement :  py AxeRotor_F4GOP.py
 Les modules Pillow (dessin) et pyserial (port COM) s'installent au premier lancement.
@@ -47,6 +47,7 @@ from tkinter import colorchooser, filedialog, messagebox, ttk
 
 import axerotor_annuaire as annuaire
 import axerotor_maj as maj
+import axerotor_satellites as satellites
 from axerotor_langues import CARDINAUX, LANGUES, TRADUCTIONS
 
 try:                                # utile seulement pour les ports COM
@@ -59,13 +60,14 @@ try:                                # dessin de la fenetre
 except ImportError:
     Image = None
 
-VERSION = "0.33"
+VERSION = "0.34"
 DOSSIER = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else sys.argv[0]))
 FICHIER_CONFIG = os.path.join(DOSSIER, "axerotor_f4gop.json")
 # Reglages des versions 0.1 a 0.16, quand le programme s'appelait Rotors F4GOP
 ANCIENS = [os.path.join(d, "rotors_f4gop.json") for d in
            (DOSSIER, os.path.join(os.path.dirname(DOSSIER), "Rotors_F4GOP"))]
 FICHIER_LOGO = os.path.join(DOSSIER, "logo_perso.png")
+FICHIER_ORBITES = os.path.join(DOSSIER, "axerotor_orbites.csv")
 
 if sys.platform.startswith("linux") and getattr(sys, "frozen", False):
     # Les programmes lances d'ici (rotctld, navigateur) doivent utiliser les bibliotheques du systeme.
@@ -120,11 +122,15 @@ CONFIG_DEFAUT = {
     "forme_boutons": "Arrondi", "taille_boutons": "Grand",
     "police_degres": "Fine", "couleur_degres": "", "degres_cadran": False, "marque": "Viseur",
     "fond": "Carte", "taille_logo": 100, "actif": 0,
+    "vue_satellites": False, "sat_choisi": 25544,       # numeros de catalogue
+    "satellites": [[numero, nom, coche] for numero, nom, coche in satellites.CONNUS],
+    "sat_mini": 10, "sat_avance": 2, "sat_fin": "Parking",
     "rotors": [dict(ROTOR_DEFAUT, nom="G-1000DXC"), dict(ROTOR_DEFAUT, nom="G-450")],
     "memoires": [["USA Est", 290], ["USA Ouest", 312], ["Caraïbes", 259], ["Brésil", 222],
                  ["Afr. du Sud", 154], ["Inde", 78], ["Japon", 31], ["Australie", 65],
                  ["", None], ["", None], ["", None], ["", None]],
 }
+SAT_MINI, SAT_AVANCE, SAT_FIN = (0, 5, 10, 15, 20, 30), (1, 2, 5, 10), ("Parking", "Rester")
 DON = "https://www.paypal.com/paypalme/F4GOP"
 
 # Endroits des memoires d'origine : leur azimut est calcule depuis le locator de l'OM.
@@ -1192,6 +1198,12 @@ def verifier_config(c):
             isinstance(v, list) and len(v) == 2 and all(isinstance(t, str) for t in v)
             for v in c["annuaires"].values()):
         raise ValueError("Annuaires.")
+    if not isinstance(c["satellites"], list) or not all(
+            isinstance(v, list) and len(v) == 3 and type(v[0]) is int and 0 < v[0] < 10 ** 9
+            and isinstance(v[1], str) and v[1] and isinstance(v[2], bool) for v in c["satellites"]) \
+            or type(c["sat_choisi"]) is not int or not isinstance(c["vue_satellites"], bool) \
+            or c["sat_mini"] not in SAT_MINI or c["sat_avance"] not in SAT_AVANCE or c["sat_fin"] not in SAT_FIN:
+        raise ValueError("Satellites.")
     if c["unite"] not in ("km", "miles"):
         raise ValueError(tr("Unité inconnue."))
 
@@ -1988,6 +2000,7 @@ class Rotor:
         self.az_autre = None                # azimut de l'autre antenne du meme mat
         self.az, self.texte_az, self.texte_info, self.couleur = None, "---°", "", DISCRET
         self.el = self.el_vise = None       # elevation, et celle demandee
+        self.suivi = None                   # Poursuite d'un satellite
 
     def appliquer(self, reglages):
         self.reglages = reglages
@@ -2014,6 +2027,8 @@ class Rotor:
             self.antenne = self.reglages["antenne"] = 1
 
     def rafraichir(self):
+        if self.suivi and not self.suivi.avancer(time.time()):
+            self.suivi = None
         if self.moteur is None:
             az, texte, couleur = None, tr("Clique sur Réglages pour le connecter"), DISCRET
         else:
@@ -2028,6 +2043,8 @@ class Rotor:
             self.cap_vise = None
         a_el = self.moteur is not None and self.reglages["elevation"]
         self.el, self.el_vise = (self.moteur.el, self.moteur.cible_el) if a_el else (None, None)
+        if self.suivi and couleur != ROUGE:
+            texte, couleur = self.suivi.texte(), VERT
         if time.monotonic() < self.alerte[1]:
             texte, couleur = self.alerte[0], self.alerte[2]
         self.texte_info, self.couleur = texte, couleur
@@ -2046,8 +2063,30 @@ class Rotor:
     def connecte(self):
         return bool(self.moteur) and not self.appli.simulation and self.moteur.etat()[0] is not None
 
-    def aller(self, cap, elevation=None):
-        """elevation : None pour ne tourner qu'en azimut."""
+    def pret(self):
+        """Vrai si un ordre de rotation peut partir."""
+        m = self.moteur
+        if m is None or isinstance(m, LiaisonReelle) and not m.connecte or \
+                self.reglages["elevation"] and m.el is None:
+            return False
+        return m.etat()[0] is not None or m.prosistel or m.aveugle
+
+    def suivre(self, suivi):
+        """Commence une poursuite. L'alarme d'avant a ete vue : elle ne doit pas l'arreter."""
+        self.suivi = suivi
+        if getattr(self.moteur, "alarme", ""):
+            self.moteur.alarme = ""
+
+    def lacher(self):
+        """Un ordre donne a la main, ou par un autre logiciel, met fin a la poursuite."""
+        if self.suivi:
+            self.suivi.note(tr("suivi arrêté par un autre ordre"))
+            self.suivi = None
+
+    def aller(self, cap, elevation=None, suivi=False):
+        """elevation : None pour ne tourner qu'en azimut. suivi : ordre de la poursuite."""
+        if not suivi:
+            self.lacher()
         if elevation is not None and not self.elevation_possible(elevation):
             return
         actuel = self.moteur.etat()[0] if self.moteur else None
@@ -2078,6 +2117,7 @@ class Rotor:
 
     def elever(self, elevation):
         """Elevation seule : l'azimut ne change pas."""
+        self.lacher()
         elevation = round(elevation)
         if self.elevation_possible(elevation):
             self.moteur.aller(None, elevation)
@@ -2134,14 +2174,14 @@ class Rotor:
         """Toujours l'azimut ecrit sur le bouton, meme si 'long' est choisi."""
         self.aller(self.appli.config_["memoires"][n][1])
 
-    def parquer(self):
+    def parquer(self, suivi=False):
         el = self.reglages["el_parking"] if self.reglages["elevation"] else None
         if el is not None and (self.moteur is None or self.moteur.el is None):
             el = None                   # elevation inconnue : au moins l'azimut
-        self.aller(self.reglages["parking"], el)
+        self.aller(self.reglages["parking"], el, suivi)
 
     def stop(self):
-        self.cap_vise = None
+        self.cap_vise = self.suivi = None
         if self.moteur is None:
             return
         raison = self.moteur.stop()
@@ -2149,6 +2189,91 @@ class Rotor:
             self.dire(tr("STOP NON ENVOYÉ : ") + raison, ROUGE, 5)
         else:
             self.dire("STOP", ROUGE, 1.5)
+
+
+class Poursuite:
+    """Suit un passage de satellite avec un rotor : se place avant le lever, suit, puis va au
+    parking. STOP, un ordre a la main ou une alarme l'arretent pour de bon."""
+    PAS = 2             # degres d'ecart avant un nouvel ordre : menage les relais du boitier
+    PERDU = 10          # secondes sans position du rotor avant d'abandonner
+
+    def __init__(self, rotor, passage, nom, avance, fin):
+        self.rotor, self.passage, self.nom, self.fin = rotor, passage, nom, fin
+        self.debut = passage.lever - 60 * avance
+        self.vise, self.t_pret, self.prochain, self.actif = None, None, 0, False
+        r, dec = rotor.reglages, rotor.decalage()
+        self.retourne, self.franchit = satellites.choisir_sens(
+            [q for q in passage.points if q[0] > time.time() - 10], (course_rotor(r)[0] + dec) % 360, r["el_max"] if r["elevation"] else 0,
+            lambda az: cible_rotor(r, round(az) % 360, dec, 0) is not None)
+        self.note(tr("suivi demandé, lever à %s UTC") % heure_utc(passage.lever))
+        if self.retourne:
+            self.note(tr("suivi par-dessus la tête, pour éviter la butée"))
+        elif self.franchit:
+            self.note(tr("ce passage franchit la butée : l'antenne fera un tour"))
+
+    def note(self, texte):
+        self.rotor.appli.journal.put(Texte.de("%s  %-10s %s", "%s  %-10s %s")
+                                     % (time.strftime("%H:%M:%S"), self.nom, texte))
+
+    def texte(self):
+        if self.actif and time.time() >= self.passage.lever:
+            return tr("Suit %s automatiquement") % self.nom
+        return tr("Attend %s, lever à %s UTC") % (self.nom, heure_utc(self.passage.lever))
+
+    def pointer(self, heure):
+        """Ou mettre l'antenne : (azimut, elevation ou None), dans les limites d'elevation."""
+        p, r = self.passage, self.rotor.reglages
+        az, el = p.station.viser(p.orbite, min(p.coucher, max(p.lever, heure)))
+        if self.retourne:
+            az, el = satellites.retourner(az, max(0, el))
+        return az, min(r["el_max"], max(r["el_min"], el)) if r["elevation"] else None
+
+    def avancer(self, heure):
+        """Appele plusieurs fois par seconde. Faux quand la poursuite est finie."""
+        p = self.rotor
+        if heure > self.passage.coucher:
+            # Un PC reveille longtemps apres ne doit pas faire bouger l'antenne.
+            if self.actif and heure < self.passage.coucher + 30 and self.fin == "Parking" and p.pret():
+                p.parquer(suivi=True)
+            self.note(tr("passage terminé"))
+            return False
+        if getattr(p.moteur, "alarme", ""):
+            self.note(tr("suivi arrêté par une alarme"))
+            return False
+        if heure < self.debut or time.monotonic() < self.prochain:
+            return True
+        self.prochain = time.monotonic() + 0.5
+        if not p.pret():
+            self.t_pret = self.t_pret or time.monotonic()
+            if time.monotonic() - self.t_pret < self.PERDU:
+                return True
+            p.dire(tr("Suivi arrêté : le rotor ne répond pas"), ROUGE, 10)
+            self.note(tr("Suivi arrêté : le rotor ne répond pas"))
+            return False
+        self.t_pret, self.actif = None, True
+        try:
+            az, el = self.pointer(heure)
+        except ValueError:                      # orbite devenue impossible
+            return False
+        if cible_rotor(p.reglages, round(az) % 360, p.decalage(), 0) is None:
+            p.dire(tr("Satellite hors des limites du rotor"), ORANGE, 1)
+            return True
+        # Pres du zenith, l'azimut change vite pour un tout petit ecart dans le ciel.
+        if self.vise is None or ecart_angle(az, self.vise[0]) * abs(math.cos(math.radians(el or 0))) >= self.PAS \
+                or el is not None and abs(el - self.vise[1]) >= self.PAS:
+            self.vise = az, el
+            p.aller(az, None if el is None else round(el), suivi=True)
+        return True
+
+
+def duree(secondes):
+    """'6 min 24', '2 h 43' : pareil dans toutes les langues."""
+    s = max(0, int(secondes))
+    return "%d min %02d" % divmod(s, 60) if s < 3600 else "%d h %02d" % divmod(s // 60, 60)
+
+
+def heure_utc(t):
+    return time.strftime("%H:%M", time.gmtime(t))
 
 
 # --------------------------------------------------- Dessin du look Satellite
@@ -2591,7 +2716,7 @@ def roue(cote, couleurs):
     return im.resize((cote, cote), Image.BICUBIC)
 
 
-def dessiner_fond(plan, l, h, e, ox, oy, lat0, lon0, terres, frontieres, theme, photo=False):
+def dessiner_fond(plan, l, h, e, ox, oy, lat0, lon0, terres, frontieres, theme, photo=False, satellite=False):
     """Tout ce qui ne bouge pas : ciel, Terre, graduations, cadres de droite."""
     g = Image.radial_gradient("L").resize((int(l * 2.2), int(h * 2.2)), Image.BILINEAR)
     x, y = int(l * (1.1 - 0.33)), int(h * (1.1 - 0.55))
@@ -2643,7 +2768,11 @@ def dessiner_fond(plan, l, h, e, ox, oy, lat0, lon0, terres, frontieres, theme, 
     if plan.el:
         ax, ay = plan.el
         cadres += [(ax, ay, 384, 446), (ax, ay + 458, 384, 76)] if plan.a else [(ax, ay, 284, 272)]
-        champs.append((ax + 64, ay + 476, 176, 40) if plan.a else (ax + 66, ay + 224, 80, 36))
+        if not satellite:
+            champs.append((ax + 64, ay + 476, 176, 40) if plan.a else (ax + 66, ay + 224, 80, 36))
+        elif plan.a:                        # choix du satellite, prochains passages
+            cadres.append((ax, ay + 548, 384, 114))
+            champs.append((ax + 16, ay + 476, 168, 42))
     if theme.get("neon") and cadres:        # halo autour des cadres
         q = Image.new("L", (l, h), 0)
         for x, y, large, haut in cadres:
@@ -2924,7 +3053,135 @@ def colorer_titre(fenetre, fond, texte):
         return False
 
 
-class Appli(tk.Tk):
+class Dessin:
+    """Textes et boutons dessines sur une toile. Il faut : toile, images, config_, et la place du
+    dessin (e : echelle, ox et oy : coin)."""
+
+    def police(self, taille, gras=False, famille=POLICE_TEXTE):
+        return (famille, -max(8, round(taille * self.e)), "bold" if gras else "normal")
+
+    def texte(self, x, y, texte, taille, couleur, gras=False, ancre="w", marque="", largeur=0,
+              police=POLICE_TEXTE):
+        return self.toile.create_text(
+            self.ox + x * self.e, self.oy + y * self.e, text=tr(texte) if texte else "", fill=couleur, anchor=ancre,
+            font=self.police(taille, gras, police), tags=marque, width=round(largeur * self.e))
+
+    def tenir(self, texte, taille, largeur, gras=True):
+        """Taille de police reduite s'il le faut pour tenir dans 'largeur' (autres langues)."""
+        if not texte:
+            return taille
+        mesure = tkfont.Font(self, font=self.police(taille, gras)).measure(tr(texte)) / self.e
+        return taille if mesure <= largeur else max(7.5, taille * largeur / mesure)
+
+    def t_fin(self, element):
+        """Bord droit d'un texte, en unites du dessin."""
+        return (self.toile.bbox(element)[2] - self.ox) / self.e
+
+    def lien(self, x, y, texte, action, ancre="e", taille=14):
+        n = self.texte(x, y, texte, taille, self.T["texte"], ancre=ancre)
+        t = self.toile
+        t.tag_bind(n, "<Button-1>", lambda ev: action())
+        t.tag_bind(n, "<Enter>", lambda ev: (t.itemconfig(n, fill=self.T["accent"]), t.config(cursor="hand2")))
+        t.tag_bind(n, "<Leave>", lambda ev: (t.itemconfig(n, fill=self.T["texte"]), t.config(cursor="")))
+        return n
+
+    @property
+    def T(self):
+        return THEMES[self.config_["style"]]
+
+    IDENTITES = {"◀ 10°": "moins", "10° ▶": "plus", "Park": "park", "Tourner": "tourner", "STOP": "stop"}
+
+    def bouton_rond(self, x, y, l, h, texte, action, genre="normal", taille=13, dessous="",
+                    marque="", cle="", legende=None):
+        """Bouton de la fenetre, plat ou en relief. cle : son nom pour le choix de couleur.
+        legende : (texte sous le bouton, largeur permise)."""
+        t, e, T = self.toile, self.e, self.T
+        if not cle:
+            cle = "antenne" if fr(texte).startswith("Ant. ") else self.IDENTITES.get(
+                fr(texte).replace("  ", " "), "")
+        perso = self.config_["couleurs_boutons"].get(cle)
+        teinte = rvb(perso or T.get(genre) or {"choisi": T["normal"], "attention": "#8a5a12"}[genre])
+        bord = T["accent"] if genre == "choisi" else T["champ_bord"] if genre in ("normal", "vide") else None
+        if T.get("arc") and cle.startswith("mem"):
+            bord = T["arc"][int(cle[3:]) % len(T["arc"])]
+        couleur = T["discret"] if genre == "vide" else lisible_sur(teinte) if perso or genre in (
+            "or", "stop", "attention") else T["texte"]
+        L, H, r_ = round(l * e), round(h * e), round(min(16, h / 4) * e)
+        en_relief = self.config_["boutons"] == "Relief 3D" and genre != "vide"
+        ep = max(2, round(h * e * 0.09)) if en_relief else 0
+        forme = self.config_["forme_boutons"]
+        if forme == "Rond" and l != h:          # un cercle demande un bouton carre
+            forme = "Pastille"
+        etats = []
+        for nom, k in (("repos", 0), ("survol", 0.16), ("appui", 0.05)):
+            c = nuance(teinte, -k * 0.5 if sum(teinte) > 600 else k)
+            ref = (L, H, c, en_relief, nom == "appui", bord, forme)
+            if ref not in self.images:
+                self.images[ref] = ImageTk.PhotoImage(
+                    relief(L, H, r_, c, nom == "appui", ep, bord if T.get("neon") and not perso else None,
+                           forme)
+                    if en_relief
+                    else rectangle(L, H, r_, c + (255,), rvb(bord, 255) if bord and not perso else None,
+                                   forme))
+            etats.append(self.images[ref])
+        n = t.create_image(round(self.ox + x * e), round(self.oy + y * e), image=etats[0], anchor="nw")
+        serre = dessous and h < 42              # deux lignes dans un petit bouton
+        cote = {"Pointu": 28 if dessous else 20, "Pastille": 16, "Rond": 4}.get(forme, 10)      # pris par la forme
+        taille = self.tenir(texte, 12 if serre else taille, l - cote)
+        monte = ep / 2 / e
+        haut, bas = (6, 7.5) if serre else (8, 10)
+        textes = [self.texte(x + l / 2, y + h / 2 - monte - (haut if dessous else 0), texte, taille, couleur,
+                             True, "center", marque)]
+        if dessous:
+            doux = "#%02x%02x%02x" % tuple((3 * a + 2 * b_) // 5 for a, b_ in zip(rvb(couleur), teinte))
+            textes.append(self.texte(x + l / 2, y + h / 2 + bas - monte, dessous, 10.5 if serre else 11.5,
+                                     couleur if serre else doux, ancre="center"))
+        zones = [n] + textes
+        if legende:
+            zones.append(self.texte(x + l / 2, y + h + 8, legende[0], self.tenir(legende[0], 12, legende[1]),
+                                    T["texte"], True, "center"))
+        if en_relief and genre == "choisi":
+            t.itemconfig(textes[0], fill=T["accent"])
+
+        def relever():
+            t.itemconfig(n, image=etats[0])
+            for q in textes:
+                t.move(q, 0, -ep)
+
+        def appuyer(ev):
+            if en_relief:
+                t.itemconfig(n, image=etats[2])
+                for q in textes:
+                    t.move(q, 0, ep)
+                self.after(130, relever)
+            action()
+
+        for q in zones:
+            t.tag_bind(q, "<Button-1>", appuyer)
+            t.tag_bind(q, "<Enter>", lambda ev: (t.itemconfig(n, image=etats[1]), t.config(cursor="hand2")))
+            t.tag_bind(q, "<Leave>", lambda ev: (t.itemconfig(n, image=etats[0]), t.config(cursor="")))
+            if cle:
+                t.addtag_withtag("bouton", q)
+                t.tag_bind(q, "<Button-3>", lambda ev: self.menu_bouton(ev, cle, "#%02x%02x%02x" % teinte))
+
+    def cadre(self, x, y, l, h, fond, bord=None, rayon=10, marque=""):
+        """Un rectangle arrondi, sous les textes et boutons poses ensuite."""
+        ref = "cadre", round(l * self.e), round(h * self.e), fond, bord, rayon
+        if ref not in self.images:
+            self.images[ref] = ImageTk.PhotoImage(rectangle(ref[1], ref[2], round(rayon * self.e), rvb(fond, 255),
+                                                            rvb(bord, 255) if bord else None))
+        return self.toile.create_image(round(self.ox + x * self.e), round(self.oy + y * self.e),
+                                       image=self.images[ref], anchor="nw", tags=marque)
+
+    def au_clic(self, marque, action):
+        """Rend cliquables tous les elements de cette marque."""
+        t = self.toile
+        t.tag_bind(marque, "<Button-1>", lambda ev: action())
+        t.tag_bind(marque, "<Enter>", lambda ev: t.config(cursor="hand2"))
+        t.tag_bind(marque, "<Leave>", lambda ev: t.config(cursor=""))
+
+
+class Appli(tk.Tk, Dessin):
     def __init__(self):
         super().__init__()
         self.title("AxeRotor F4GOP %s" % VERSION)
@@ -2949,6 +3206,10 @@ class Appli(tk.Tk):
         self.images, self.attente, self.vue, self.gris, self.minute = {}, None, None, None, 0
         self.avec_el = None                     # vrai si un rotor montre a l'elevation
         self.cadran, self.ecran_el = None, None      # cadran d'elevation, si le rotor en a une
+        self.orbites, self.t_orbites = satellites.relire(FICHIER_ORBITES)
+        self.cherche_orbites, self.t_essai, self.panne_orbites = False, 0, False
+        self.passages, self.cle_passages, self.calcule = [], None, False      # calcules dans un fil a part
+        self.fen_satellites, self.decor_ciel, self.vue_ciel, self.t_satellites = None, None, None, 0
         self.fiches, self.info_dx, self.cherche_om, self.t_om = {}, "", "", None
         self.version_logo, self.digital, self.titre_colore = 0, None, False
         self.bind_class("Toplevel", "<Map>", lambda ev: colorer_titre(ev.widget, ev.widget["bg"], TEXTE), add="+")
@@ -3143,8 +3404,8 @@ class Appli(tk.Tk):
         self.maj, self.maj_prete = "installe", neuf
 
     def antenne_tourne(self):
-        """Rotation en cours, ou STOP encore surveille."""
-        return any(p.moteur is not None and (p.moteur.tourne or getattr(p.moteur, "t_stop", None) is not None)
+        """Rotation ou poursuite en cours, ou STOP encore surveille."""
+        return any(p.moteur is not None and (p.suivi or p.moteur.tourne or getattr(p.moteur, "t_stop", None) is not None)
                    for p in self.rotors)
 
     def suivre_maj(self):
@@ -3283,6 +3544,10 @@ class Appli(tk.Tk):
                               command=lambda k=n: self.rotors[self.actif].memoire(k))
         m.add_command(label=tr("Park"), command=lambda: self.rotors[self.actif].parquer())
         m.add_separator()
+        m.add_command(label=("✓  " if self.config_["vue_satellites"] else "     ") + tr("Vue du ciel (satellites)"),
+                      command=self.basculer_satellites)
+        m.add_command(label="     " + tr("Satellites et passages..."), command=self.ouvrir_satellites)
+        m.add_separator()
         if len(self.visibles) > 1:
             for i in self.visibles:
                 m.add_command(label=tr("Rotor %d : %s") % (i + 1, self.rotors[i].reglages["nom"]),
@@ -3418,7 +3683,7 @@ class Appli(tk.Tk):
         self.enregistrer()
 
     def taille_normale(self):
-        plan = LARGE_EL if self.rotors[self.actif].reglages["elevation"] else LARGE
+        plan = LARGE_EL if self.deux_ecrans() else LARGE
         self.geometry("%dx%d" % (min(plan.l, self.winfo_screenwidth() * 0.92),
                                  min(LARGE.h, self.winfo_screenheight() * 0.86)))
 
@@ -3466,15 +3731,16 @@ class Appli(tk.Tk):
         l, h = t.winfo_width(), t.winfo_height()
         if l < 100 or h < 100:
             return
-        plan = self.plan = choisir_plan(l, h, self.rotors[self.actif].reglages["elevation"])
+        plan = self.plan = choisir_plan(l, h, self.deux_ecrans())
         e = self.e = plan.echelle(l, h)
         self.ox, self.oy = (l - plan.l * e) / 2, (h - plan.h * e) / 2
         cle = (l, h, self.config_["locator"], self.config_["ligne_grise"],
                self.logo_actif(), self.config_["fond"], self.config_["taille_logo"], self.version_logo,
-               self.config_["style"], self.config_["boutons"], plan.l, plan.h)
+               self.config_["style"], self.config_["boutons"], plan.l, plan.h, self.config_["vue_satellites"])
         if self.images.get("cle") != cle:
             fond = dessiner_fond(plan, l, h, e, self.ox, self.oy, *self.centre, self.terres,
-                                 self.frontieres, self.T, self.config_["fond"] == "Photo")
+                                 self.frontieres, self.T, self.config_["fond"] == "Photo",
+                                 self.config_["vue_satellites"])
             b = round(plan.rayon * e) + MARGE
             cx, cy = round(self.ox + plan.cx * e), round(self.oy + plan.cy * e)
             haut = fond.resize((1, 1), Image.BOX, (0, 0, l, min(h, 6))).getpixel((0, 0))
@@ -3521,8 +3787,10 @@ class Appli(tk.Tk):
             self.afficher_dx()
         else:
             self.dessiner_mini()
-        self.cadran = None
-        if self.rotors[self.actif].reglages["elevation"]:
+        self.cadran = self.vue_ciel = self.decor_ciel = None
+        if self.config_["vue_satellites"] and plan.el:
+            self.dessiner_ciel()
+        elif self.rotors[self.actif].reglages["elevation"]:
             self.dessiner_elevation()
         self.rafraichir_ecran()
 
@@ -3640,10 +3908,17 @@ class Appli(tk.Tk):
             for k, i in enumerate(self.visibles):
                 self.bouton_rond(250 + k * (large + 8), 18, large, 38, "", lambda n=i: self.choisir(n),
                                  "choisi" if i == self.actif else "normal", 13, marque="onglet%d" % i)
+        choix = "choisi" if self.config_["vue_satellites"] else "normal"
+        x = 258 + len(self.visibles) * (large + 8) if len(self.visibles) > 1 else 250
+        if self.plan.nom == "large":
+            self.bouton_rond(x, 18, 130, 38, tr("Satellites"), self.basculer_satellites, choix)
+        else:
+            self.bouton_rond(612, 66, 120, 32, tr("Satellites"), self.basculer_satellites, choix, 12)
         if self.udp_bloque:
-            x, y = (614, 18) if self.plan.nom == "large" else (28, 66)
-            self.bouton_rond(x, y, 226 if self.plan.nom == "large" else 150, 38,
-                             tr("Ferme PstRotator, puis clique ici") if self.plan.nom == "large"
+            long_ = self.plan.nom == "large" and (self.plan.el or len(self.visibles) < 2)
+            x, y = (x + 138, 18) if self.plan.nom == "large" else (28, 66)
+            self.bouton_rond(x, y, 226 if long_ else 150, 38,
+                             tr("Ferme PstRotator, puis clique ici") if long_
                              else tr("Ferme PstRotator"), self.demarrer_udp, "attention", 12)
 
     def dessiner_bloc_a(self, x0, y0):
@@ -3806,113 +4081,6 @@ class Appli(tk.Tk):
         if len(self.visibles) > 1:              # un clic sur le nom passe a l'autre rotor
             self.toile.tag_bind("nom", "<Button-1>", lambda ev: self.rotor_suivant())
 
-    def police(self, taille, gras=False, famille=POLICE_TEXTE):
-        return (famille, -max(8, round(taille * self.e)), "bold" if gras else "normal")
-
-    def texte(self, x, y, texte, taille, couleur, gras=False, ancre="w", marque="", largeur=0,
-              police=POLICE_TEXTE):
-        return self.toile.create_text(
-            self.ox + x * self.e, self.oy + y * self.e, text=tr(texte) if texte else "", fill=couleur, anchor=ancre,
-            font=self.police(taille, gras, police), tags=marque, width=round(largeur * self.e))
-
-    def tenir(self, texte, taille, largeur, gras=True):
-        """Taille de police reduite s'il le faut pour tenir dans 'largeur' (autres langues)."""
-        if not texte:
-            return taille
-        mesure = tkfont.Font(self, font=self.police(taille, gras)).measure(tr(texte)) / self.e
-        return taille if mesure <= largeur else max(7.5, taille * largeur / mesure)
-
-    def t_fin(self, element):
-        """Bord droit d'un texte, en unites du dessin."""
-        return (self.toile.bbox(element)[2] - self.ox) / self.e
-
-    def lien(self, x, y, texte, action, ancre="e", taille=14):
-        n = self.texte(x, y, texte, taille, self.T["texte"], ancre=ancre)
-        t = self.toile
-        t.tag_bind(n, "<Button-1>", lambda ev: action())
-        t.tag_bind(n, "<Enter>", lambda ev: (t.itemconfig(n, fill=self.T["accent"]), t.config(cursor="hand2")))
-        t.tag_bind(n, "<Leave>", lambda ev: (t.itemconfig(n, fill=self.T["texte"]), t.config(cursor="")))
-        return n
-
-    @property
-    def T(self):
-        return THEMES[self.config_["style"]]
-
-    IDENTITES = {"◀ 10°": "moins", "10° ▶": "plus", "Park": "park", "Tourner": "tourner", "STOP": "stop"}
-
-    def bouton_rond(self, x, y, l, h, texte, action, genre="normal", taille=13, dessous="",
-                    marque="", cle="", legende=None):
-        """Bouton de la fenetre, plat ou en relief. cle : son nom pour le choix de couleur.
-        legende : (texte sous le bouton, largeur permise)."""
-        t, e, T = self.toile, self.e, self.T
-        if not cle:
-            cle = "antenne" if fr(texte).startswith("Ant. ") else self.IDENTITES.get(
-                fr(texte).replace("  ", " "), "")
-        perso = self.config_["couleurs_boutons"].get(cle)
-        teinte = rvb(perso or T.get(genre) or {"choisi": T["normal"], "attention": "#8a5a12"}[genre])
-        bord = T["accent"] if genre == "choisi" else T["champ_bord"] if genre in ("normal", "vide") else None
-        if T.get("arc") and cle.startswith("mem"):
-            bord = T["arc"][int(cle[3:]) % len(T["arc"])]
-        couleur = T["discret"] if genre == "vide" else lisible_sur(teinte) if perso or genre in (
-            "or", "stop", "attention") else T["texte"]
-        L, H, r_ = round(l * e), round(h * e), round(min(16, h / 4) * e)
-        en_relief = self.config_["boutons"] == "Relief 3D" and genre != "vide"
-        ep = max(2, round(h * e * 0.09)) if en_relief else 0
-        forme = self.config_["forme_boutons"]
-        if forme == "Rond" and l != h:          # un cercle demande un bouton carre
-            forme = "Pastille"
-        etats = []
-        for nom, k in (("repos", 0), ("survol", 0.16), ("appui", 0.05)):
-            c = nuance(teinte, -k * 0.5 if sum(teinte) > 600 else k)
-            ref = (L, H, c, en_relief, nom == "appui", bord, forme)
-            if ref not in self.images:
-                self.images[ref] = ImageTk.PhotoImage(
-                    relief(L, H, r_, c, nom == "appui", ep, bord if T.get("neon") and not perso else None,
-                           forme)
-                    if en_relief
-                    else rectangle(L, H, r_, c + (255,), rvb(bord, 255) if bord and not perso else None,
-                                   forme))
-            etats.append(self.images[ref])
-        n = t.create_image(round(self.ox + x * e), round(self.oy + y * e), image=etats[0], anchor="nw")
-        serre = dessous and h < 42              # deux lignes dans un petit bouton
-        cote = {"Pointu": 28 if dessous else 20, "Pastille": 16, "Rond": 4}.get(forme, 10)      # pris par la forme
-        taille = self.tenir(texte, 12 if serre else taille, l - cote)
-        monte = ep / 2 / e
-        haut, bas = (6, 7.5) if serre else (8, 10)
-        textes = [self.texte(x + l / 2, y + h / 2 - monte - (haut if dessous else 0), texte, taille, couleur,
-                             True, "center", marque)]
-        if dessous:
-            doux = "#%02x%02x%02x" % tuple((3 * a + 2 * b_) // 5 for a, b_ in zip(rvb(couleur), teinte))
-            textes.append(self.texte(x + l / 2, y + h / 2 + bas - monte, dessous, 10.5 if serre else 11.5,
-                                     couleur if serre else doux, ancre="center"))
-        zones = [n] + textes
-        if legende:
-            zones.append(self.texte(x + l / 2, y + h + 8, legende[0], self.tenir(legende[0], 12, legende[1]),
-                                    T["texte"], True, "center"))
-        if en_relief and genre == "choisi":
-            t.itemconfig(textes[0], fill=T["accent"])
-
-        def relever():
-            t.itemconfig(n, image=etats[0])
-            for q in textes:
-                t.move(q, 0, -ep)
-
-        def appuyer(ev):
-            if en_relief:
-                t.itemconfig(n, image=etats[2])
-                for q in textes:
-                    t.move(q, 0, ep)
-                self.after(130, relever)
-            action()
-
-        for q in zones:
-            t.tag_bind(q, "<Button-1>", appuyer)
-            t.tag_bind(q, "<Enter>", lambda ev: (t.itemconfig(n, image=etats[1]), t.config(cursor="hand2")))
-            t.tag_bind(q, "<Leave>", lambda ev: (t.itemconfig(n, image=etats[0]), t.config(cursor="")))
-            if cle:
-                t.addtag_withtag("bouton", q)
-                t.tag_bind(q, "<Button-3>", lambda ev: self.menu_bouton(ev, cle, "#%02x%02x%02x" % teinte))
-
     def colorier(self, cle, couleur, tous=False):
         """couleur None : celle du style. tous : aussi les autres boutons, sauf STOP."""
         choix = self.config_["couleurs_boutons"]
@@ -3969,6 +4137,8 @@ class Appli(tk.Tk):
         self.ecrire_degres(p.texte_az, self.config_["couleur_degres"] or couleur)
         if self.cadran:
             self.rafraichir_elevation(p, self.config_["couleur_degres"] or couleur)
+        if self.vue_sat:
+            self.rafraichir_ciel(p, self.config_["couleur_degres"] or couleur)
         lie = self.simulation or bool(p.moteur) and p.moteur.connecte
         t.itemconfig("liaison", text=tr("●  Simulation") if self.simulation else tr("●  Connecté") if lie
                      else tr("●  Non connecté"), fill=self.T["ok"] if lie else self.T["alerte"])
@@ -4146,6 +4316,7 @@ class Appli(tk.Tk):
                         "ligne_grise", "aiguille", "couleur", "couleur2",
                         "fond", "taille_logo", "actif", "style", "boutons", "couleurs_boutons", "forme_boutons", "taille_boutons",
                         "police_degres", "couleur_degres", "degres_cadran", "marque",
+                        "vue_satellites", "sat_choisi", "satellites", "sat_mini", "sat_avance", "sat_fin",
                         "memoires"):
                 cfg[cle] = lu.get(cle, cfg[cle])
             for a, b in zip(cfg["rotors"], lu["rotors"]):
@@ -4175,7 +4346,7 @@ class Appli(tk.Tk):
             if p.moteur:
                 p.moteur.fermer()
             r = self.config_["rotors"][i]
-            p.cap_vise, p.alerte = None, ("", 0)
+            p.cap_vise, p.alerte, p.suivi = None, ("", 0), None
             p.appliquer(r)
             if self.simulation:
                 p.moteur = RotorSimule((300, 60)[i], r)
@@ -4194,7 +4365,7 @@ class Appli(tk.Tk):
 
     def faire_place(self):
         """Elevation mise ou enlevee dans les reglages : la fenetre s'agrandit ou se reduit d'autant."""
-        avant, self.avec_el = self.avec_el, any(self.rotors[i].reglages["elevation"] for i in self.visibles)
+        avant, self.avec_el = self.avec_el, any(self.rotors[i].reglages["elevation"] for i in self.visibles) or self.config_["vue_satellites"]
         if avant in (None, self.avec_el) or self.state() != "normal" or not hasattr(self, "e"):
             return
         plus = {"large": (398, 0), "bandeau": (300, 0), "colonne": (0, 288)}.get(self.plan.nom, (0, 0))
@@ -4318,6 +4489,347 @@ class Appli(tk.Tk):
         self.fiches[appel] = fiche
         if self.champ_dx.get().strip().upper() == appel:
             self.calculer_dx()
+
+    # --- satellites
+    @property
+    def vue_sat(self):
+        """Vrai si la vue du ciel est a l'ecran (la fenetre peut etre trop petite pour elle)."""
+        return self.decor_ciel is not None
+
+    def deux_ecrans(self):
+        """Vrai s'il faut la place d'un ecran a cote de la carte : elevation ou ciel."""
+        return self.config_["vue_satellites"] or self.rotors[self.actif].reglages["elevation"]
+
+    def basculer_satellites(self):
+        self.config_["vue_satellites"] = not self.config_["vue_satellites"]
+        self.enregistrer()
+        self.faire_place()
+        self.redimensionner()
+
+    def nom_satellite(self, numero):
+        return next((nom for n, nom, _ in self.config_["satellites"] if n == numero), str(numero))
+
+    def passage_montre(self):
+        """Celui que suit le rotor affiche, sinon le prochain du satellite choisi, ou None."""
+        suivi, t = self.rotors[self.actif].suivi, time.time()
+        return suivi.passage if suivi else next(
+            (p for p in self.passages if p.numero == self.config_["sat_choisi"] and p.coucher > t), None)
+
+    def veiller_satellites(self):
+        """Une fois par seconde, si les satellites servent : orbites du jour et passages."""
+        if time.monotonic() - self.t_satellites < 1:
+            return
+        self.t_satellites = time.monotonic()
+        fenetre = self.fen_satellites if self.fen_satellites and self.fen_satellites.winfo_exists() else None
+        if not (self.config_["vue_satellites"] or fenetre):
+            return
+        if time.time() - self.t_orbites > satellites.FRAICHES and not self.cherche_orbites \
+                and (not self.t_essai or time.monotonic() - self.t_essai > 2 * 3600) \
+                and not os.environ.get("AXEROTOR_SANS_MAJ"):
+            self.chercher_orbites([v[0] for v in self.config_["satellites"]])
+        choisis = tuple(n for n, _, coche in self.config_["satellites"] if coche)
+        cle = choisis, self.centre, self.config_["sat_mini"], self.t_orbites, time.time() // 600
+        if cle != self.cle_passages and not self.calcule:
+            self.calcule = True
+            orbites, station, debut = [self.orbites[n] for n in choisis if n in self.orbites], \
+                satellites.Station(*self.centre), time.time()
+
+            def travail():
+                trouves = []
+                for o in orbites:
+                    if abs(debut - o.epoque) < satellites.PERIMEES:
+                        trouves += satellites.passages(o, station, debut, 24, cle[2])
+                trouves.sort(key=lambda p: p.lever)
+                return lambda: self.passages_calcules(cle, trouves)
+            self.en_arriere_plan(travail)
+        if fenetre:
+            fenetre.rafraichir()
+
+    def passages_calcules(self, cle, trouves):
+        self.passages, self.cle_passages, self.calcule, self.vue_ciel = trouves, cle, False, None
+
+    def chercher_orbites(self, numeros, suite=None):
+        """Telecharge les orbites. suite(trouvees) : pour le satellite que l'OM vient de demander."""
+        self.cherche_orbites, self.t_essai = True, time.monotonic()
+
+        def travail():
+            try:
+                trouvees = satellites.telecharger(numeros)
+            except Exception as e:      # pas d'Internet : les orbites d'avant servent encore
+                trouvees, raison = None, annuaire.raison(e)
+                self.journal.put(tr("%s  orbites : pas de réponse (%s)") % (time.strftime("%H:%M:%S"), raison))
+            return lambda: self.orbites_trouvees(trouvees, suite)
+        self.en_arriere_plan(travail)
+
+    def orbites_trouvees(self, trouvees, suite):
+        self.cherche_orbites, self.panne_orbites = False, trouvees is None
+        if trouvees:
+            self.orbites, self.t_orbites = trouvees, time.time()
+            try:
+                satellites.ecrire(FICHIER_ORBITES, trouvees)
+            except OSError as e:
+                self.journal.put("%s  %s" % (time.strftime("%H:%M:%S"), e))
+        if suite:
+            suite(trouvees)
+
+    def age_orbites(self):
+        """-> (texte, vrai si c'est un souci)."""
+        if self.cherche_orbites:
+            return tr("Recherche des orbites..."), False
+        if not self.orbites:
+            return tr("Pas d'orbites : il faut Internet une première fois"), True
+        jours = int((time.time() - self.t_orbites) / 86400)
+        if jours < 1:
+            return tr("Orbites mises à jour : aujourd'hui"), False
+        return tr("Orbites mises à jour : il y a %d jours") % jours, jours > 7
+
+    def suivre_passage(self, passage):
+        """Commence, ou arrete si ce passage est deja suivi."""
+        p = self.rotors[self.actif]
+        if p.suivi and p.suivi.passage.numero == passage.numero \
+                and abs(p.suivi.passage.lever - passage.lever) < 60:
+            p.stop()
+            return
+        if p.moteur is None:
+            p.dire(tr("Clique sur Réglages pour le connecter"))
+            return
+        self.choisir_satellite(passage.numero)
+        p.suivre(Poursuite(p, passage, self.nom_satellite(passage.numero), self.config_["sat_avance"],
+                           self.config_["sat_fin"]))
+        if p.suivi.franchit:
+            p.dire(tr("Ce passage franchit la butée : l'antenne fera un tour"), duree=8)
+
+    def bouton_suivre(self):
+        p = self.rotors[self.actif]
+        if p.suivi:
+            p.stop()
+            return
+        passage = self.passage_montre()
+        if passage:
+            self.suivre_passage(passage)
+        else:
+            p.dire(tr("Pas de passage de %s dans les 24 heures") % self.nom_satellite(self.config_["sat_choisi"]))
+
+    def choisir_satellite(self, numero):
+        if numero != self.config_["sat_choisi"]:
+            self.config_["sat_choisi"], self.vue_ciel = numero, None
+            self.enregistrer()
+
+    def menu_satellites(self):
+        """Choix du satellite montre. Un suivi en cours continue : il faut l'arreter pour changer."""
+        if self.rotors[self.actif].suivi:
+            self.rotors[self.actif].dire(tr("Arrête d'abord le suivi en cours"))
+            return
+        m = self.menu_ = self.nouveau_menu()
+        for numero, nom, coche in self.config_["satellites"]:
+            if coche:
+                m.add_command(label=("✓  " if numero == self.config_["sat_choisi"] else "     ") + nom,
+                              command=lambda n=numero: self.choisir_satellite(n))
+        m.add_separator()
+        m.add_command(label="     " + tr("Satellites et passages..."), command=self.ouvrir_satellites)
+        m.tk_popup(self.winfo_pointerx(), self.winfo_pointery())
+
+    def ouvrir_satellites(self):
+        if self.fen_satellites and self.fen_satellites.winfo_exists():
+            self.fen_satellites.lift()
+            return
+        self.fen_satellites, self.t_satellites = FenetreSatellites(self), 0
+
+    def dessiner_ciel(self):
+        """Ce qui ne bouge pas dans la vue du ciel. rafraichir_ciel() y met le satellite."""
+        (x, y), grand, T, t = self.plan.el, bool(self.plan.a), self.T, self.toile
+        rayon, cx, cy, o = (142, x + 192, y + 222, 15) if grand else (88, x + 142, y + 122, 12)
+        n = 2 * round((rayon + 8) * self.e)
+        im = Image.new("RGBA", (2 * n, 2 * n), (0, 0, 0, 0))
+        d, r_ = ImageDraw.Draw(im), rayon * 2 * self.e
+        d.ellipse(rond(n, r_), fill=rvb(T["champ"], 255))
+        fin = max(2, round(1.2 * 2 * self.e))
+        for k in (1 / 3, 2 / 3):
+            d.ellipse(rond(n, r_ * k), outline=rvb(T["petit_grad"], 255), width=fin)
+        d.line((n - r_, n, n + r_, n), fill=rvb(T["petit_grad"], 255), width=fin)
+        d.line((n, n - r_, n, n + r_), fill=rvb(T["petit_grad"], 255), width=fin)
+        d.ellipse(rond(n, r_), outline=rvb(T["cercle"], 255), width=2 * fin)
+        self.decor_ciel = im, rayon
+        for nom, a in zip(CARDINAUX[LANGUE], (0, 90, 180, 270)):
+            dx, dy = polaire(0, a, rayon + (16 if grand else 11))
+            self.texte(cx + dx, cy + dy, nom, o, T["accent"], True, "center")
+        t.create_image(round(self.ox + cx * self.e), round(self.oy + cy * self.e), tags="ciel")
+        if grand:
+            for h in (30, 60):
+                self.texte(cx + 4, cy + rayon * (90 - h) / 90 - 9, "%d°" % h, 11, T["discret"])
+            self.texte(x + 20, y + 25, tr("Ciel"), 16, T["texte"], True)
+            legende = "○ %s   ● %s" % (tr("antenne"), tr("satellite"))
+            self.texte(x + 364, y + 25, legende, self.tenir(legende, 12, 250), T["discret"], ancre="e")
+            for marque in ("lever", "coucher"):
+                self.texte(x + 20, y + 62, "", 12, T["discret"], True, marque=marque)
+            titre = tr("Élévation") if self.rotors[self.actif].reglages["elevation"] else tr("Satellite")
+            self.texte(x + 20, y + 419, titre, self.tenir(titre, 14, 84), T["discret"], True)
+            self.texte(x + 110, y + 414, "", 44, T["accent"], True, marque="el_sat")
+            self.texte(x + 364, y + 408, "", 13, T["texte"], True, "e", "maxi_sat")
+            self.texte(x + 364, y + 428, "", 13, T["discret"], True, "e", "reste_sat")
+            self.texte(x + 32, y + 497, "", 18, T["texte"], True, marque=("choix_sat", "nom_sat"))
+            self.texte(x + 170, y + 497, "▼", 12, T["accent"], True, "e", "choix_sat")
+            self.bouton_rond(x + 196, y + 473, 172, 48, tr("SUIVI EN COURS"), self.bouton_suivre, "or", 14,
+                             marque="suivre_sat", cle="suivre")
+            titre = tr("Prochains passages (UTC)")
+            self.texte(x + 20, y + 564, titre, self.tenir(titre, 12, 230), T["discret"], True)
+            self.texte(x + 364, y + 564, tr("Tout voir") + "  ▸", 12, T["accent"], True, "e", "tout_sat")
+            for k in range(3):
+                for j, (dx, ancre) in enumerate(((20, "w"), (82, "w"), (240, "e"), (364, "e"))):
+                    self.texte(x + dx, y + 588 + 25 * k, "", 14, T["discret" if j == 3 else "accent" if j == 1 else "texte"],
+                               True, ancre, "passage%d%d" % (k, j))
+        else:
+            self.texte(x + 12, y + 16, "", 15, T["texte"], True, marque=("choix_sat", "nom_sat"))
+            self.texte(x + 272, y + 14, "", 12, T["texte"], True, "e", "maxi_sat")
+            self.texte(x + 272, y + 30, "", 11, T["discret"], True, "e", "reste_sat")
+            self.texte(x + 12, y + 246, "", 32, T["accent"], True, marque="el_sat")
+            self.texte(x + 12, y + 214, tr("Tout voir") + "  ▸", 11, T["accent"], True, marque="tout_sat")
+            self.bouton_rond(x + 132, y + 230, 140, 34, tr("SUIVI EN COURS"), self.bouton_suivre, "or", 12.5,
+                             marque="suivre_sat", cle="suivre")
+        self.au_clic("choix_sat", self.menu_satellites)
+        self.au_clic("tout_sat", self.ouvrir_satellites)
+        if not self.logo_actif():               # sur la carte : trace, zone couverte, satellite
+            t.create_image(round(self.ox + self.plan.cx * self.e), round(self.oy + self.plan.cy * self.e), tags="carte_sat")
+        self.vue_ciel = None
+
+    def rafraichir_ciel(self, p, couleur):
+        """Une fois par seconde, ou des que l'antenne bouge."""
+        t, T, h = self.toile, self.T, time.time()
+        suivi = p.suivi
+        numero = suivi.passage.numero if suivi else self.config_["sat_choisi"]
+        vue = (int(h), numero, id(suivi), None if p.az is None else round(p.az), None if p.el is None else round(p.el),
+               couleur, len(self.passages))
+        if vue == self.vue_ciel:
+            return
+        carte = self.vue_ciel is None or vue[1] != self.vue_ciel[1] or vue[0] // 5 != self.vue_ciel[0] // 5
+        self.vue_ciel = vue
+        passage, orbite = self.passage_montre(), suivi.passage.orbite if suivi else self.orbites.get(numero)
+        if orbite and abs(h - orbite.epoque) > satellites.PERIMEES:
+            orbite = None
+        try:
+            ici = satellites.Station(*self.centre).viser(orbite, h) if orbite else None
+        except ValueError:
+            ici = orbite = None
+        texte = lambda marque, v, **options: t.itemconfig(marque, text=v, **options)
+        nom = self.nom_satellite(numero)
+        texte("nom_sat", nom if self.plan.a else nom + "  ▼", font=self.police(18 if len(nom) < 9 and self.plan.a else 14, True))
+        texte("suivre_sat", tr("SUIVRE") if not suivi else tr("SUIVI EN COURS") if h >= suivi.passage.lever
+              else tr("EN ATTENTE"))
+        el = p.el if p.reglages["elevation"] else ici and ici[1]
+        texte("el_sat", "--°" if el is None else "%d°" % round(el), fill=couleur)
+        if passage:
+            texte("maxi_sat", tr("maxi %d° à %s") % (round(passage.maxi), heure_utc(passage.t_maxi)))
+            reste, quoi = (passage.coucher, tr("coucher dans %s")) if h >= passage.lever else (passage.lever, tr("lever dans %s"))
+            texte("reste_sat", quoi % duree(reste - h))
+        else:
+            souci, grave = self.age_orbites()
+            texte("maxi_sat", "")
+            texte("reste_sat", souci if grave or self.cherche_orbites or not orbite else tr("pas de passage dans les 24 h"))
+        t.itemconfig("reste_sat", width=0)
+        if self.plan.a:
+            suivants = [q for q in self.passages if q.lever > h and q is not passage or q is passage and h < q.lever][:3]
+            for k in range(3):
+                q = suivants[k] if k < len(suivants) else None
+                for j, v in enumerate((heure_utc(q.lever), self.nom_satellite(q.numero), tr("maxi %d°") % round(q.maxi),
+                                       "%03d° → %03d°" % (round(q.points[0][1]) % 360, round(q.points[-1][1]) % 360))
+                                      if q else ("",) * 4):
+                    texte("passage%d%d" % (k, j), v)
+        self.images["ciel"] = ImageTk.PhotoImage(self.image_ciel(p, passage, ici, h, couleur))
+        t.itemconfig("ciel", image=self.images["ciel"])
+        if carte and t.find_withtag("carte_sat"):
+            self.images["carte_sat"] = ImageTk.PhotoImage(self.image_trace(orbite, nom, h))
+            t.itemconfig("carte_sat", image=self.images["carte_sat"])
+            t.delete("etiquette_sat")
+            if self.place_sat:
+                x, y = (self.place_sat[0] / self.e + self.plan.cx, self.place_sat[1] / self.e + self.plan.cy)
+                y += -24 if self.place_sat[1] > -0.8 * self.plan.rayon * self.e else 24
+                n = self.texte(x, y, nom, 13, "#ffffff", True, "center", "etiquette_sat")
+                a, b, c, d = t.bbox(n)
+                m = round(6 * self.e)
+                t.tag_raise(n, self.cadre((a - m - self.ox) / self.e, (b - m / 3 - self.oy) / self.e, (c - a + 2 * m) / self.e,
+                                          (d - b + 2 * m / 3) / self.e, "#05050f", T["cercle"], 8, "etiquette_sat"))
+
+    def image_ciel(self, p, passage, ici, h, couleur):
+        """Le decor, la trajectoire du passage, l'antenne et le satellite."""
+        im, T, u = self.decor_ciel[0].copy(), self.T, 2 * self.e
+        d, c, rayon = ImageDraw.Draw(im), im.width / 2, self.decor_ciel[1] * 2 * self.e
+
+        def lieu(az, el):
+            return polaire(c, az, rayon * (90 - max(0, el)) / 90)
+
+        def point(q, r_, **traits):
+            d.ellipse((q[0] - r_ * u, q[1] - r_ * u, q[0] + r_ * u, q[1] + r_ * u), **traits)
+
+        if passage:
+            pts = [lieu(*q[1:]) for q in passage.points]
+            d.line(pts, fill=rvb(T["grad"], 255), width=round(2.4 * u), joint="curve")
+            fait = [lieu(*q[1:]) for q in passage.points if q[0] <= h]
+            if len(fait) > 1:
+                d.line(fait, fill=rvb(couleur, 255), width=round(4.5 * u), joint="curve")
+            avant = None
+            for marque, q, nom in (("lever", passage.points[0], tr("Lever %s")), ("coucher", passage.points[-1], tr("Coucher %s"))):
+                point(lieu(*q[1:]), 4.5, fill=rvb(T["grad"], 255))
+                if self.plan.a:
+                    a = math.radians(q[1])
+                    gauche, haut = math.sin(a) < 0, math.cos(a) > 0
+                    if marque == "coucher" and (gauche, haut) == avant:
+                        haut = not haut                 # jamais l'un sur l'autre
+                    avant = gauche, haut
+                    x, y = self.plan.el
+                    self.toile.coords(marque, self.ox + (x + (20 if gauche else 364)) * self.e,
+                                      self.oy + (y + (62 if haut else 384)) * self.e)
+                    self.toile.itemconfig(marque, text=nom % heure_utc(q[0]), anchor="w" if gauche else "e")
+        elif self.plan.a:
+            for marque in ("lever", "coucher"):
+                self.toile.itemconfig(marque, text="")
+        if p.az is not None and p.el is None:           # azimut seul : une ligne
+            d.line((c, c) + lieu(p.az, 0), fill=rvb(T["ok"], 255), width=round(2.6 * u))
+        elif p.az is not None:
+            az, el = satellites.retourner(p.az, p.el) if p.el > 90 else (p.az, p.el)
+            point(lieu(az, el), 13, outline=rvb(T["ok"], 255), width=round(2.6 * u))
+        if ici and ici[1] > 0:
+            point(lieu(*ici), 6.5, fill=rvb(T["texte"], 255), outline=rvb(T["champ"], 255), width=max(1, round(u)))
+        return im.resize((im.width // 2, im.height // 2), Image.LANCZOS)
+
+    def image_trace(self, orbite, nom, h):
+        """Sur la carte : la trace au sol de l'heure qui vient, la zone couverte et le satellite."""
+        rayon = round(self.plan.rayon * self.e)
+        im = Image.new("RGBA", (4 * rayon, 4 * rayon), (255, 255, 255, 0))
+        self.place_sat = None
+        if not orbite:
+            return im.resize((2 * rayon, 2 * rayon))
+        d, c, u = ImageDraw.Draw(im), 2 * rayon, 2 * self.e
+
+        def lieu(lat, lon):
+            cap, km = cap_distance(*self.centre, lat, lon)
+            return polaire(c, cap, 2 * rayon * km / (6371 * math.pi))
+
+        try:
+            for k in range(-5, 91):
+                a, b = (lieu(*orbite.dessous(h + 60 * k + s)[:2]) for s in (0, 34))
+                if math.dist(a, b) < rayon / 3:         # le bord du disque est l'autre bout du monde
+                    for teinte, large in (((10, 12, 26, 150), 3.4), ((255, 255, 255, 225), 1.7)):
+                        d.line(a + b, fill=teinte, width=max(1, round(large * u)))
+            lat, lon, haut = orbite.dessous(h)
+        except ValueError:                              # retombe
+            return im.resize((2 * rayon, 2 * rayon))
+        g, la, zone = math.acos(6371 / (6371 + max(1, haut))), math.radians(lat), []
+        for b in range(0, 361, 4):
+            b = math.radians(b)
+            l2 = math.asin(math.sin(la) * math.cos(g) + math.cos(la) * math.sin(g) * math.cos(b))
+            o2 = math.radians(lon) + math.atan2(math.sin(b) * math.sin(g) * math.cos(la),
+                                                math.cos(g) - math.sin(la) * math.sin(l2))
+            zone.append(lieu(math.degrees(l2), math.degrees(o2)))
+        for a, b in zip(zone, zone[1:]):
+            if math.dist(a, b) < rayon / 2:
+                d.line(a + b, fill=(255, 255, 255, 255), width=max(1, round(1.6 * u)))
+        x, y = lieu(lat, lon)
+        for a, b, l_, teinte in ((-9, -4, 2.5, self.T["accent"]), (4, 9, 2.5, self.T["accent"]), (-3, 3, 3, "#ffffff")):
+            d.rectangle((x + a * u, y - l_ * u, x + b * u, y + l_ * u), fill=rvb(teinte, 255), outline=(10, 12, 26, 255),
+                        width=max(1, round(u)))
+        # Le nom du satellite est un texte de la toile, plus net.
+        self.place_sat = x / 2 - rayon, y / 2 - rayon
+        return im.resize((2 * rayon, 2 * rayon), Image.LANCZOS)
 
     # --- fenetres annexes
     def ouvrir_reglages(self):
@@ -4718,6 +5230,7 @@ class Appli(tk.Tk):
                  "reseau_local": autres.get() == "Oui",
                  "aiguille": aiguille.get(), "couleur": couleur.get(),
                  "couleur2": couleur2.get(), "style": style.get(),
+                 **{k: c[k] for k in ("vue_satellites", "sat_choisi", "satellites", "sat_mini", "sat_avance", "sat_fin")},
                  "boutons": boutons.get(), "forme_boutons": forme.get(), "taille_boutons": taille.get(),
                  "ligne_grise": gris.get() == "Oui", "rotors": [], "memoires": []}
             for i, ch in enumerate(rotors, 1):
@@ -4809,6 +5322,7 @@ class Appli(tk.Tk):
             p.rafraichir()
         if "disque" in self.images and not self.attente:
             self.rafraichir_ecran()
+        self.veiller_satellites()
         self.minuterie = self.after(80, self.boucle)
         self.suivre_maj()
 
@@ -4826,6 +5340,222 @@ class Appli(tk.Tk):
             if p.moteur:
                 p.moteur.fermer()
         self.destroy()
+
+
+class FenetreSatellites(tk.Toplevel, Dessin):
+    """Mes satellites, les prochains passages, et les reglages du suivi."""
+    L, H, LIGNES, SATS = 1180, 760, 10, 9
+
+    def __init__(self, appli):
+        super().__init__(appli, bg=appli.T["ciel"][1])
+        self.appli, self.images, self.vue, self.attente = appli, {}, None, None
+        self.haut_p = self.haut_s = 0           # premiere ligne montree, passages et satellites
+        self.title(tr("Satellites"))
+        zoom = min(1.25, max(0.6, appli.winfo_fpixels("1i") / 96 * 0.85), 0.9 * appli.winfo_screenwidth() / self.L,
+                   0.85 * appli.winfo_screenheight() / self.H)
+        self.geometry("%dx%d" % (self.L * zoom, self.H * zoom))
+        self.minsize(560, 360)
+        self.toile = tk.Canvas(self, bg=appli.T["ciel"][1], highlightthickness=0)
+        self.toile.pack(fill="both", expand=True)
+        self.toile.bind("<Configure>", lambda ev: self.taille_changee())
+        for nom in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            self.toile.bind(nom, self.molette)
+
+    @property
+    def config_(self):
+        return self.appli.config_
+
+    def taille_changee(self):
+        if self.attente:
+            self.after_cancel(self.attente)
+        self.attente = self.after(80, self.dessiner)
+
+    def molette(self, ev):
+        sens = -1 if ev.num == 4 or ev.delta > 0 else 1
+        if ev.x < self.ox + 332 * self.e:
+            self.haut_s += sens
+        else:
+            self.haut_p += sens
+        self.dessiner()
+
+    def rafraichir(self):
+        """Une fois par seconde : redessine seulement si quelque chose a change."""
+        a = self.appli
+        vue = (int(time.time() // 30), a.cle_passages, a.cherche_orbites, a.panne_orbites, a.actif, LANGUE,
+               str([self.config_[k] for k in ("style", "satellites", "sat_mini", "sat_avance", "sat_fin", "boutons",
+                                              "forme_boutons")]),
+               tuple(id(p.suivi) for p in a.rotors), time.time() > getattr(a.rotors[a.actif].suivi, "debut", 1e12))
+        if vue != self.vue:
+            self.dessiner()
+            self.vue = vue
+
+    def dessiner(self):
+        self.attente = None
+        t, T, a, maintenant = self.toile, self.T, self.appli, time.time()
+        l, h = t.winfo_width(), t.winfo_height()
+        if l < 100 or h < 100:
+            return
+        e = min(l / self.L, h / self.H)
+        if e != getattr(self, "e", None):
+            self.images = {}
+        self.e, self.ox, self.oy = e, (l - self.L * e) / 2, (h - self.H * e) / 2
+        t.delete("all")
+        t.config(bg=T["ciel"][1], cursor="")
+        self.title(tr("Satellites"))
+        self.texte(28, 34, tr("Satellites"), 22, T["texte"], True)
+        self.texte(1152, 34, "%s  ·  UTC" % self.config_["locator"], 14, T["discret"], ancre="e")
+        suivi = a.rotors[a.actif].suivi
+        # --- mes satellites
+        self.cadre(24, 62, 300, 424, T["carte"], T["bord"], 16)
+        self.texte(44, 86, tr("Mes satellites"), 16, T["texte"], True)
+        liste = self.config_["satellites"]
+        self.haut_s = max(0, min(self.haut_s, len(liste) - self.SATS))
+        for k, (numero, nom, coche) in enumerate(liste[self.haut_s:self.haut_s + self.SATS]):
+            y, marque = 104 + 34 * k, "sat%d" % k
+            self.cadre(44, y, 260, 30, T["champ"], T["champ_bord"], 9, marque)
+            self.texte(58, y + 16, "✓" if coche else "–", 15, T["ok"] if coche else T["discret"], True, marque=marque)
+            self.texte(84, y + 16, nom, self.tenir(nom, 14.5, 104), T["accent"] if coche else T["discret"], True, marque=marque)
+            q = next((p for p in a.passages if p.numero == numero and p.coucher > maintenant), None)
+            etat = "" if not coche else tr("orbite absente") if numero not in a.orbites and a.orbites else "" if not q else \
+                tr("en vue") if q.lever <= maintenant else tr("dans %s") % duree(max(60, q.lever - maintenant)).split(" min")[0]
+            if q and q.lever - maintenant < 3600 and coche and q.lever > maintenant:
+                etat += " min"
+            self.texte(292, y + 16, etat, self.tenir(etat, 12.5, 100), T["ok"] if q and q.lever <= maintenant else T["discret"],
+                       ancre="e", marque=marque)
+            self.au_clic(marque, lambda n=numero: self.cocher(n))
+            t.tag_bind(marque, "<Button-3>", lambda ev, n=numero, m=nom: self.menu_satellite(ev, n, m))
+        self.bouton_rond(44, 414, 260, 38, "+  " + tr("Ajouter un satellite"), self.ajouter, taille=14)
+        texte, souci = a.age_orbites()
+        self.texte(44, 469, texte, self.tenir(texte, 12, 262), T["attente"] if souci else T["discret"])
+        # --- reglages du suivi
+        self.cadre(24, 498, 300, 196, T["carte"], T["bord"], 16)
+        self.texte(44, 522, tr("Suivi"), 16, T["texte"], True)
+        for k, (titre, cle, valeurs, ecrire) in enumerate((
+                (tr("Passages au-dessus de"), "sat_mini", SAT_MINI, lambda v: "%d°" % v),
+                (tr("Placer l'antenne avant"), "sat_avance", SAT_AVANCE, lambda v: "%d min" % v),
+                (tr("Après le passage"), "sat_fin", SAT_FIN, tr))):
+            y, marque, valeur = 542 + 49 * k, "option%d" % k, ecrire(self.config_[cle])
+            self.texte(44, y + 20, titre, self.tenir(titre, 13.5, 160), T["texte"])
+            self.cadre(212, y, 96, 38, T["champ"], T["champ_bord"], 10, marque)
+            self.texte(260, y + 19, valeur, self.tenir(valeur, 14, 84), T["accent"], True, "center", marque)
+            self.au_clic(marque, lambda c=cle, v=valeurs, f=ecrire: self.menu_option(c, v, f))
+        # --- passages
+        self.cadre(340, 62, 816, 632, T["carte"], T["bord"], 16)
+        self.texte(364, 86, tr("Prochains passages"), 16, T["texte"], True)
+        for x, large, titre in ((372, 90, tr("Satellite")), (480, 80, tr("Lever")), (570, 90, tr("Coucher")), (670, 75, tr("Durée")),
+                                (755, 125, tr("Direction")), (890, 220, tr("Élévation maxi"))):
+            self.texte(x, 114, titre, self.tenir(titre, 12, large), T["discret"], True)
+        tous = [p for p in a.passages if p.coucher > maintenant]
+        self.haut_p = max(0, min(self.haut_p, len(tous) - self.LIGNES))
+        if not tous:
+            texte = tr("Calcul en cours...") if a.calcule or a.cherche_orbites else a.age_orbites()[0] if not a.orbites \
+                else tr("Pas de passage dans les 24 heures")
+            self.texte(748, 380, texte, 15, T["discret"], ancre="center")
+        for k, p in enumerate(tous[self.haut_p:self.haut_p + self.LIGNES]):
+            y, vu = 130 + 55 * k, p.lever <= maintenant
+            choisi = bool(suivi) and suivi.passage.numero == p.numero and abs(suivi.passage.lever - p.lever) < 60
+            self.cadre(356, y, 784, 48, T["normal"] if vu or choisi else T["champ"], T["bord"], 14)
+            nom = a.nom_satellite(p.numero)
+            for x, texte, teinte in ((372, nom, "accent"), (480, heure_utc(p.lever), "texte"), (570, heure_utc(p.coucher), "texte"),
+                                     (670, "%d min" % round((p.coucher - p.lever) / 60), "texte"),
+                                     (755, "%03d° → %03d°" % (round(p.points[0][1]) % 360, round(p.points[-1][1]) % 360), "texte"),
+                                     (988, "%d°" % round(p.maxi), "texte")):
+                self.texte(x, y + 24, texte, self.tenir(texte, 14.5, 100) if x == 372 else 14.5, T[teinte], True)
+            self.cadre(890, y + 19, 86, 10, T["petit_grad"], None, 5)
+            self.cadre(890, y + 19, max(10, round(86 * p.maxi / 90)), 10, T["accent"], None, 5)
+            texte = tr("Suivre") if not choisi else tr("En cours") if vu else tr("En attente")
+            self.bouton_rond(1034, y + 6, 98, 36, texte, lambda q=p: self.appli.suivre_passage(q), "or" if choisi else "normal", 13)
+        aide = tr("« Suivre » : l'antenne attend au point de lever, puis suit le satellite. STOP coupe le suivi à tout moment.")
+        self.texte(28, 726, aide, self.tenir(aide, 14, 1120, False), T["discret"])
+
+    def garder(self):
+        self.appli.enregistrer(self)
+        self.appli.vue_ciel = None
+        self.appli.t_satellites = 0             # recalcul tout de suite
+        self.vue = None
+
+    def cocher(self, numero):
+        for v in self.config_["satellites"]:
+            if v[0] == numero:
+                v[2] = not v[2]
+        self.garder()
+
+    def menu_satellite(self, ev, numero, nom):
+        m = self.menu_ = self.appli.nouveau_menu(self)
+        m.add_command(label=tr("Retirer %s de la liste") % nom, command=lambda: self.retirer(numero))
+        m.tk_popup(ev.x_root, ev.y_root)
+
+    def retirer(self, numero):
+        self.config_["satellites"][:] = [v for v in self.config_["satellites"] if v[0] != numero]
+        self.garder()
+
+    def menu_option(self, cle, valeurs, ecrire):
+        m = self.menu_ = self.appli.nouveau_menu(self)
+        for v in valeurs:
+            m.add_command(label=("✓  " if v == self.config_[cle] else "     ") + ecrire(v),
+                          command=lambda x=v: (self.config_.__setitem__(cle, x), self.garder()))
+        m.tk_popup(self.winfo_pointerx(), self.winfo_pointery())
+
+    def ajouter(self):
+        """Petite fenetre : un nom de la liste, ou un numero de catalogue."""
+        a = self.appli
+        f = self.fen_ajout = tk.Toplevel(self, bg=PANNEAU, padx=18, pady=14)
+        f.title(tr("Ajouter un satellite"))
+        f.transient(self)
+        f.resizable(False, False)
+        f.geometry("+%d+%d" % (self.winfo_rootx() + 60, self.winfo_rooty() + 60))
+        tk.Label(f, text=tr("Nom, ou numéro de catalogue (NORAD)"), bg=PANNEAU, fg=TEXTE, font=(POLICE_TEXTE, 10)).pack(anchor="w")
+        c = self.champ_ajout = a.champ(f, 30)
+        c.pack(fill="x", ipady=3, pady=(4, 8))
+        choix = tk.Listbox(f, height=12, width=40, bg=CHAMP, fg=TEXTE, selectbackground=SELECTION, relief="flat",
+                           highlightthickness=1, highlightbackground=GRILLE, font=(POLICE_TEXTE, 10), exportselection=False)
+        choix.pack(fill="both", expand=True)
+        etat = tk.Label(f, bg=PANNEAU, fg=ORANGE, font=(POLICE_TEXTE, 10), text="")
+        etat.pack(anchor="w", pady=(6, 0))
+        montres = []
+
+        def filtrer(ev=None):
+            deja, texte = {v[0] for v in self.config_["satellites"]}, c.get().strip().upper()
+            montres[:] = sorted((o for o in a.orbites.values() if o.numero not in deja
+                                 and (texte in o.nom.upper() or texte == str(o.numero))), key=lambda o: o.nom)
+            choix.delete(0, "end")
+            for o in montres:
+                choix.insert("end", "%s   (%d)" % (o.nom, o.numero))
+            if len(montres) == 1:
+                choix.selection_set(0)
+
+        def prendre(o):
+            if all(v[0] != o.numero for v in self.config_["satellites"]):
+                self.config_["satellites"].append([o.numero, satellites.nom_court(o.nom), True])
+            f.destroy()
+            self.garder()
+
+        def valider(ev=None):
+            texte = c.get().strip()
+            if choix.curselection():
+                prendre(montres[choix.curselection()[0]])
+            elif re.fullmatch(r"[1-9]\d{0,8}", texte) and not a.cherche_orbites:
+                numero = int(texte)
+                etat["text"] = tr("Recherche...")
+
+                def suite(trouvees):
+                    if not f.winfo_exists():
+                        return
+                    if trouvees and numero in trouvees:
+                        prendre(trouvees[numero])
+                    else:
+                        etat["text"] = tr("Pas de réponse") if trouvees is None else tr("Introuvable, ou orbite trop haute")
+                a.chercher_orbites([v[0] for v in self.config_["satellites"]] + [numero], suite)
+            else:
+                etat["text"] = tr("Choisis un satellite dans la liste")
+
+        c.bind("<KeyRelease>", filtrer)
+        f.bind("<Return>", valider)
+        choix.bind("<Double-Button-1>", valider)
+        f.valider = valider
+        a.bouton(f, tr("Ajouter"), valider, fond=SELECTION, gras=True).pack(anchor="e", pady=(8, 0))
+        filtrer()
+        c.focus_set()
 
 
 def installer_modules():
@@ -4871,13 +5601,14 @@ def installer_modules():
 def autotest(rapport):
     """AxeRotor_F4GOP.exe --autotest rapport.txt : essaie le programme tout seul, dans un
     dossier provisoire et en simulation. Rien n'est envoye a un rotor."""
-    global FICHIER_CONFIG, FICHIER_LOGO, ANCIENS
+    global FICHIER_CONFIG, FICHIER_LOGO, FICHIER_ORBITES, ANCIENS
     import tempfile
     import traceback
     lignes, hamlib = [], chercher_rotctld()
     provisoire = tempfile.mkdtemp()
     FICHIER_CONFIG, FICHIER_LOGO, ANCIENS = (os.path.join(provisoire, "axerotor_f4gop.json"),
                                              os.path.join(provisoire, "logo_perso.png"), [])
+    FICHIER_ORBITES = os.path.join(provisoire, "axerotor_orbites.csv")
     os.environ["AXEROTOR_SANS_MAJ"] = "1"
 
     def dire(nom, bon):
@@ -5010,6 +5741,53 @@ def autotest(rapport):
         a.rotors[0].stop()
         laisser(0.3)
         dire("STOP azimut et elevation (simulation)", not a.rotors[0].moteur.tourne)
+        # Un satellite invente, en plein passage au-dessus de la station
+        station, t = satellites.Station(*a.centre), time.time()
+        ligne = dict(zip(satellites.COLONNES, (
+            "ESSAI (ISS)", time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(t)), 15.49, 0.0006, 51.6, 0, 40, 0, 25544, 0.0001)))
+        for k in range(72 * 90):
+            ligne.update(RA_OF_ASC_NODE=k // 90 * 5, MEAN_ANOMALY=k % 90 * 4)
+            o = satellites.Orbite(ligne)
+            if 30 < station.viser(o, t)[1] < station.viser(o, t + 20)[1] < 50:
+                break
+        o.ligne = ligne
+        satellites.ecrire(FICHIER_ORBITES, {25544: o})
+        a.orbites, a.t_orbites = satellites.relire(FICHIER_ORBITES)
+        a.geometry("1500x741+0+0")              # en tout petit, il n'y a pas de place pour le ciel
+        laisser(0.5)
+        a.basculer_satellites()
+        a.ouvrir_satellites()
+        laisser(3)
+        dire("satellites : %d passages" % len(a.passages), len(a.passages) > 2 and a.vue_sat)
+        for code in LANGUES:
+            a.choisir_la_langue(code)
+            for taille in ("1578x780", "760x1160", "1050x250", "440x1136", "240x260"):
+                a.geometry(taille)
+                laisser(0.2)
+        a.choisir_la_langue("fr")
+        a.geometry("1500x741+0+0")
+        laisser(1)
+        a.bouton_suivre()
+        for _ in range(25):                     # le temps d'arriver, meme par-dessus la tete
+            laisser(1)
+            if a.rotors[0].suivi and abs(a.rotors[0].el - a.rotors[0].suivi.pointer(time.time())[1]) < 4 \
+                    and ecart_angle(a.rotors[0].az, a.rotors[0].suivi.pointer(time.time())[0]) < 6:
+                break
+        if os.environ.get("AXEROTOR_CAPTURE"):
+            from PIL import ImageGrab
+            for nom, f in (("satellites0", a), ("satellites1", a.fen_satellites)):
+                f.lift()
+                laisser(0.8)
+                x, y = f.winfo_rootx(), f.winfo_rooty()
+                ImageGrab.grab((x, y, x + f.winfo_width(), y + f.winfo_height())).save(
+                    os.path.join(os.environ["AXEROTOR_CAPTURE"], nom + ".png"))
+        p = a.rotors[0]
+        vise = p.suivi.pointer(time.time()) if p.suivi else (0, 0)
+        dire("suivi d'un satellite (simulation) : antenne %d/%d, satellite %d/%d" % ((p.az, p.el) + vise),
+             p.suivi is not None and abs(p.el - vise[1]) < 6 and p.suivi.actif)
+        a.stop_tout()
+        laisser(1)
+        dire("STOP coupe le suivi", p.suivi is None and not p.moteur.tourne)
         a.quitter()
         dire("fermeture", True)
         dire("reglages gardes", os.path.getsize(FICHIER_CONFIG) > 500)

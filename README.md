@@ -56,6 +56,7 @@ AxeRotor écoute sur les mêmes ports UDP que PstRotator : 12000 et 12040 pour l
 - Clic sur la carte, indicatif, locator, azimut ou mémoire pour tourner ; chemin court ou long.
 - Recherche d'un OM par son **indicatif** : position du pays sans compte, position de l'OM avec un compte HamQTH (gratuit) ou un abonnement XML QRZ.com. Les mots de passe restent sur votre PC (chiffrés sous Windows) et ne vont qu'à leur site.
 - Carte dessinée ou **photo satellite** de la Terre (clic droit → Fond), avec la ligne grise en temps réel, ou votre logo à la place.
+- **Poursuite de satellites** radioamateurs et de l'ISS : prochains passages, vue du ciel et suivi automatique, en azimut et élévation ou en azimut seul (essayé seulement en simulation).
 - Deuxième antenne décalée sur le même mât.
 - Fenêtre réductible jusqu'à un bandeau avec toutes les commandes.
 - 14 styles (dont 8 néon), 7 aiguilles, 5 formes et 3 tailles de boutons, couleurs et polices au choix.
@@ -66,10 +67,21 @@ AxeRotor écoute sur les mêmes ports UDP que PstRotator : 12000 et 12040 pour l
 ![Styles néon](docs/neon.jpg)
 ![Photo satellite](docs/photo.jpg)
 
+## Satellites
+
+![Poursuite de satellites](docs/satellites.png)
+
+1. Cliquez sur **Satellites**, choisissez le satellite, puis **SUIVRE**. L'antenne se place 2 minutes avant le lever, suit le satellite, puis va au parking.
+2. **Tout voir** montre les passages des 24 heures, la liste des satellites (clic pour cocher, clic droit pour retirer) et les réglages du suivi.
+3. L'heure du PC et le locator doivent être justes. Les orbites viennent de [CelesTrak](https://celestrak.org/), une fois par jour ; sans Internet, les dernières servent encore 30 jours.
+
+AxeRotor tourne l'antenne mais ne corrige pas la fréquence de la radio (Doppler). Les satellites très hauts (plus de 225 minutes par tour) ne sont pas suivis.
+
 ## Sécurité
 
 - Le STOP est envoyé au boîtier dès le clic, ou avec la touche Échap.
 - Arrêt automatique si l'antenne ne bouge plus pendant 8 secondes, ou si sa position est perdue pendant la rotation.
+- La poursuite d'un satellite s'arrête avec STOP, avec tout autre ordre et à la première alarme. Elle peut faire partir l'antenne toute seule à l'heure prévue.
 - **Surveillez toujours votre antenne** et gardez la main sur l'arrêt du boîtier. Ce programme est fourni sans garantie.
 
 ## Soutenir AxeRotor
@@ -140,10 +152,15 @@ AxeRotor listens on the same UDP ports as PstRotator: 12000 and 12040 for rotato
 
 Type a **callsign** in the box: AxeRotor shows azimuth and distance, then turns when you click **Rotate**. Without an account you get the country position; with a free HamQTH account or a QRZ.com XML subscription you get the station position (Settings → Advanced options → Callbooks). Passwords stay on your PC (encrypted on Windows) and go only to their own site.
 
+### Satellites
+
+Click **Satellites**, choose one, then **TRACK**: the antenna moves into place 2 minutes before the satellite rises, follows it, then parks. **See all** lists the passes of the next 24 hours, your satellites (click to tick, right-click to remove) and the tracking options. Works with azimuth + elevation or azimuth-only rotators; tested in simulation only. Your PC clock and locator must be right. Orbits come from [CelesTrak](https://celestrak.org/) once a day. AxeRotor does not correct the radio frequency (Doppler).
+
 ### Safety
 
 - STOP is sent to the controller as soon as you click it, or with the Esc key.
 - Automatic stop if the antenna has not moved for 8 seconds, or if its position is lost while turning.
+- Satellite tracking ends with STOP, any other command, or the first alarm. It can start the antenna by itself at the planned time.
 - **Always watch your antenna** and stay within reach of the controller. This program comes without any warranty.
 
 ### Support AxeRotor

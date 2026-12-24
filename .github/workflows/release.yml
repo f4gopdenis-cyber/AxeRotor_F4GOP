@@ -148,6 +148,13 @@ jobs:
         env:
           AXEROTOR_ANNUAIRE: "1"
         run: python -m unittest tests.test_annuaire -v
+      # De meme pour CelesTrak.
+      - name: Vraies orbites CelesTrak
+        if: github.ref != 'refs/heads/main'
+        continue-on-error: true
+        env:
+          AXEROTOR_ORBITES: "1"
+        run: xvfb-run -a python -m unittest tests.test_satellites.Orbites -v
       - name: Autotest du programme
         run: |
           mkdir images
