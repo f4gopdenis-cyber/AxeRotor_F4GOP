@@ -63,7 +63,7 @@ AxeRotor écoute sur les mêmes ports UDP que PstRotator : 12000 et 12040 pour l
 - **Poursuite de satellites** radioamateurs et de l'ISS : prochains passages, vue du ciel et suivi automatique, en azimut et élévation ou en azimut seul (essayé seulement en simulation).
 - **Correction Doppler** pendant un passage, avec 10 modèles Icom, Kenwood et Yaesu (pas encore essayé sur un vrai passage).
 - **Suivi de la Lune** pour l'EME, sans Internet (essayé seulement en simulation).
-- **Météo locale** de votre locator ou d'une ville, dans toutes les tailles de fenêtre, et **alerte de vent fort** avec parking en un clic (alerte pas encore essayée avec de vraies prévisions).
+- **Météo locale** de votre locator ou d'une ville, dans toutes les tailles de fenêtre, et **alerte de vent fort** avec parking en un clic (son déclenchement n'a pas encore été essayé avec de vraies prévisions).
 - Deuxième antenne décalée sur le même mât.
 - Fenêtre réductible jusqu'à un bandeau avec toutes les commandes.
 - 14 styles (dont 8 néon), 7 aiguilles, 5 formes et 3 tailles de boutons, couleurs et polices au choix. Tout se règle par un clic droit dans la fenêtre.
@@ -136,6 +136,8 @@ Les deux fonctions sont éteintes au départ. Elles s'allument dans **Réglages 
 
 **Alerte de vent fort** : un bandeau et un bip préviennent quand les rafales prévues atteignent votre seuil (60 km/h au départ). Cliquez sur **Mettre au parking** ou **Plus tard** : l'antenne ne part jamais toute seule. L'alerte est toujours celle de votre locator.
 
+**Deux valeurs de rafales, deux endroits** : celle qui porte votre locator (« JN18DU : rafales 48 km/h ») sert à l'alerte ; celle de la case météo est celle de la ville choisie. Elles peuvent donc être différentes. Quand l'alerte est allumée, la première se voit dans toutes les tailles de fenêtre : sous l'heure en grand, dans la barre de titre du bandeau. Donnez un **locator à 6 caractères** : avec 4, le point utilisé peut être à plus de 50 km de chez vous.
+
 **Météo locale**, dans toutes les tailles de fenêtre :
 
 - Celle de votre locator ou d'une ville : tapez son nom, cliquez sur **Rechercher**, puis choisissez-la dans la liste.
@@ -151,7 +153,7 @@ Les deux fonctions sont éteintes au départ. Elles s'allument dans **Réglages 
 - Pour chercher une ville, le nom tapé et la langue du programme, quand vous lancez la recherche.
 - Jamais votre indicatif ni votre locator.
 
-La météo locale a été essayée avec le vrai service. **La recherche de ville et l'alerte de vent, pas encore**, seulement avec des réponses inventées. Ce sont des prévisions pour votre secteur, pas des mesures sur le pylône : ne comptez pas sur l'alerte seule pour protéger l'antenne.
+La météo et la recherche de ville marchent avec le vrai service. **Le déclenchement de l'alerte n'a pas encore été essayé avec de vraies prévisions**, seulement avec des valeurs inventées. Ce sont des prévisions pour votre secteur, pas des mesures sur le pylône : ne comptez pas sur l'alerte seule pour protéger l'antenne.
 
 ## Sécurité
 
@@ -271,11 +273,13 @@ Both are off by default. Turn them on in **Settings → Advanced options**, tabs
 
 **Strong wind warning**: a banner and a beep warn you when the forecast gusts reach your limit (60 km/h by default). Click **Park the antenna** or **Later**: the antenna never moves on its own. The warning always uses your own locator.
 
+**Two gust values, two places**: the one showing your locator ("JN18DU: gusts 48 km/h") is used by the warning; the one in the weather box is for the city you chose. They can therefore differ. When the warning is on, the first one shows in every window size: below the clock in the large window, in the title bar of the wide one. Enter a **6-character locator**: with 4, the point used can be more than 50 km away from you.
+
 **Local weather**, in every window size: for your locator or a city (type its name, click **Search**, then pick it in the list). Drag it anywhere with the mouse; it never covers STOP. Right-click it to put it on one line at the bottom, back in its place, or to hide it. You choose what it shows, the background opacity and the text colour.
 
 **What is sent** to [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0, GeoNames cities): for the weather and the warning, only a position rounded to 0.1 degree (about 10 km), every 15 minutes, and nothing when both are off. For a city search, the name you type and the program's language, when you start the search. Never your callsign or your locator.
 
-Local weather has been tried with the real service. **The city search and the wind warning have not yet**, only with made-up answers. These are forecasts for your area, not measurements on your tower: do not rely on the warning alone to protect your antenna.
+The weather and the city search work with the real service. **The warning itself has not yet been triggered by real forecasts**, only by made-up values. These are forecasts for your area, not measurements on your tower: do not rely on the warning alone to protect your antenna.
 
 ### Safety
 
