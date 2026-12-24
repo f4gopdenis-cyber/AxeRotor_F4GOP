@@ -69,7 +69,7 @@ try:                                # dessin de la fenetre
 except ImportError:
     Image = None
 
-VERSION = "0.43"
+VERSION = "0.44"
 DOSSIER = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else sys.argv[0]))
 FICHIER_CONFIG = os.path.join(DOSSIER, "axerotor_f4gop.json")
 # Reglages des versions 0.1 a 0.16, quand le programme s'appelait Rotors F4GOP
@@ -2491,15 +2491,16 @@ class AlerteVent(SourceMeteo):
             self.montrer(exposes)
 
     def texte(self):
-        """Petite ligne sous l'heure -> (texte, vrai pour attirer l'oeil)."""
+        """Les rafales au locator de la station -> (texte, vrai pour attirer l'oeil)."""
         if not self.appli.config_["vent_alerte"]:
             return "", False
         if not self.valable():
             return (tr("Vent : météo injoignable"), True) if self.panne else ("", False)
         if self.trouvee and self.trouvee[1]:
-            return tr("Rafales %d km/h  ·  %d à %s") % (round(self.prevision.actuelle), self.trouvee[0],
-                                                       heure_utc(self.trouvee[1])), True
-        return tr("Rafales %d km/h") % round(self.trouvee[0] if self.trouvee else self.prevision.actuelle), bool(self.trouvee)
+            return tr("%s : rafales %d km/h  ·  %d à %s") % (self.appli.config_["locator"], round(self.prevision.actuelle),
+                                                            self.trouvee[0], heure_utc(self.trouvee[1])), True
+        return tr("%s : rafales %d km/h") % (self.appli.config_["locator"], round(
+            self.trouvee[0] if self.trouvee else self.prevision.actuelle)), bool(self.trouvee)
 
     def montrer(self, exposes):
         a, (rafale, debut) = self.appli, self.trouvee
@@ -2617,7 +2618,13 @@ class Meteo(SourceMeteo):
         if not hasattr(a, "e"):
             return
         ligne = c["meteo"] and self.en_ligne()
-        a.ligne_meteo(*(self.resume() if ligne else ([], False)))
+        morceaux, souci = self.resume() if ligne else ([], False)
+        p = a.plan_sans_ligne()
+        if not p.a and not p.compact and not getattr(a.barre, "vent", None):    # sinon, l'alerte les donne deja
+            rafales, fort = a.vent.texte()
+            if rafales:
+                morceaux, souci = morceaux + [(0 if fort else 1, rafales)], souci or fort
+        a.ligne_meteo(morceaux, souci)
         m = self.morceaux() if c["meteo"] and self.valable() else None
         cle = c["meteo"] and not ligne and (m, self.panne, self.lieu_ecrit(), LANGUE, self.prevision and self.prevision.jour)
         if cle != self.dessinee and not self.prise:
@@ -2730,7 +2737,8 @@ class Meteo(SourceMeteo):
             self.poser(a.ox + libre[0] * a.e, a.oy + libre[1] * a.e)
         else:
             fx, fy = coin or (0.012, 0.985)
-            self.poser(fx * (L_fen - L), fy * (H_fen - H))
+            haut = not coin and a.plan.nom == "haut"            # au-dessus des commandes
+            self.poser(fx * (L_fen - L), a.oy + 772 * a.e - H if haut else fy * (H_fen - H))
         t.tag_bind("meteo", "<Button-1>", self.prendre)
         t.tag_bind("meteo", "<B1-Motion>", self.glisser)
         t.tag_bind("meteo", "<ButtonRelease-1>", self.lacher)
@@ -3640,6 +3648,12 @@ class Dessin:
         return self.toile.create_text(
             self.ox + x * self.e, self.oy + y * self.e, text=tr(texte) if texte else "", fill=couleur, anchor=ancre,
             font=self.police(taille, gras, police), tags=marque, width=round(largeur * self.e))
+
+    def placer_vent(self, x, y, taille, largeur, ancre="w"):
+        """La place des rafales, ecrites ensuite par rafraichir_ecran(). Le bandeau les a dans
+        sa barre de titre, et les toutes petites fenetres sur la ligne du bas."""
+        self.texte(x, y, "", taille, self.T["discret"], True, ancre, "vent")
+        self.place_vent = taille, largeur
 
     def tenir(self, texte, taille, largeur, gras=True):
         """Taille de police reduite s'il le faut pour tenir dans 'largeur' (autres langues)."""
@@ -4586,9 +4600,9 @@ class Appli(tk.Tk, DessinRadio):
         self.texte(x, 37, self.config_["indicatif"] or "F4GOP", 21, self.T["accent"], True)
         if self.simulation:
             self.texte(28, 62, tr("SIMULATION : aucune antenne ne bouge"), 12, self.T["accent"], True)
+        self.placer_vent(fin, 62, 12, 400, "e")
         if self.plan.nom == "large":
             self.texte(fin, 37, "", 14, self.T["discret"], ancre="e", marque="heure")
-            self.texte(fin, 62, "", 12, self.T["discret"], True, ancre="e", marque="vent")
             fin -= 116
         bord = self.toile.bbox(self.lien(fin, 37, tr("Journal"), self.ouvrir_journal))[0]
         self.lien((bord - self.ox) / self.e - 20, 37, tr("Réglages"), self.ouvrir_reglages)
@@ -4719,6 +4733,8 @@ class Appli(tk.Tk, DessinRadio):
         else:
             suite = self.t_fin(self.lien(x, y, tr("Réglages"), self.ouvrir_reglages, "w", 12.5)) + 20
             self.lien(suite, y, tr("Journal"), self.ouvrir_journal, "w", 12.5)
+        if self.plan.nom == "colonne":          # a cote d'eux ; le bandeau les ecrit dans la barre de titre
+            self.placer_vent(saisie[0], y, 11.5, 204)
         x, y = b
         self.bouton_rond(x, y, 424, 50, "STOP", self.stop_tout, "stop", 22)
         self.dessiner_directions(x, y + 60, 4, 108, 100, 60)
@@ -4825,7 +4841,14 @@ class Appli(tk.Tk, DessinRadio):
         t, p = self.toile, self.rotors[self.actif]
         t.itemconfig("heure", text=time.strftime("%H:%M:%S UTC", time.gmtime()))
         texte, fort = self.vent.texte()
-        t.itemconfig("vent", text=texte, fill=self.T["attente" if fort else "discret"])
+        titre = "AxeRotor F4GOP %s" % VERSION
+        if texte and self.plan.nom == "bandeau":
+            titre += "   ·   " + ("⚠ " if fort else "") + texte
+        if titre != self.title():
+            self.title(titre)
+        if t.find_withtag("vent") and t.itemcget("vent", "text") != texte:
+            t.itemconfig("vent", text=texte, font=self.police(self.tenir(texte, *self.place_vent), True))
+        t.itemconfig("vent", fill=self.T["attente" if fort else "discret"])
         for i in self.visibles:
             t.itemconfig("onglet%d" % i, text="%s   %s" % (self.rotors[i].reglages["nom"][:12],
                                                            self.rotors[i].texte_az))
@@ -7648,6 +7671,12 @@ def autotest(rapport):
             boite, stop = a.toile.bbox("meteo"), a.toile.bbox("stop")
             dire("meteo locale en %s, boutons %s : %s" % (taille, boutons, dit or ligne),
                  ("⚡" if taille == "240x260" else "10 °C") in (dit if place == "case" else ligne) and not (ligne if place == "case" else dit))
+            if taille != "240x260":             # la, c'est l'alerte qui les donne
+                rafales = a.title() if taille == "805x250" else a.toile.itemcget("vent", "text")
+                dire("rafales au locator : " + rafales, "km/h" in rafales)
+            dire("vent fort : alerte a l'ecran, avec Park", a.barre and a.barre.boutons[0].winfo_ismapped()
+                 and a.barre.boutons[0].winfo_rootx() + a.barre.boutons[0].winfo_width() <= a.winfo_rootx() + a.winfo_width()
+                 and a.barre.texte.winfo_width() > 60)
             dire("meteo locale : STOP libre", bool(stop) and (not boite or boite[0] >= stop[2] or boite[2] <= stop[0]
                                                                or boite[1] >= stop[3] or boite[3] <= stop[1]))
         a.regler("taille_boutons", "Grand")

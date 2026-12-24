@@ -229,6 +229,15 @@ class Alerte(unittest.TestCase):
         self.biper.assert_called_once()
         self.assertEqual(self.a.rotors[0].ordres, 0)
 
+    def test_rafales_au_locator(self):
+        self.a.config_["locator"] = "JN18DU"
+        self.a.tour()
+        self.assertRegex(self.a.vent.texte()[0], r"^JN18DU : rafales 20 km/h  ·  75 à ")
+        self.a.config_["vent_seuil"] = 90
+        self.a.tour()
+        self.assertEqual(self.a.vent.texte(), ("JN18DU : rafales 20 km/h", False))
+        self.assertEqual(self.a.resume, ([(1, "JN18DU : rafales 20 km/h")], False))     # toute petite fenetre, sans la meteo
+
     def test_sans_bip(self):
         self.a.config_["vent_bip"] = False
         self.a.tour()
