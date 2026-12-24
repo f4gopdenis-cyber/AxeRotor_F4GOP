@@ -7,6 +7,14 @@
 
 *Alarm: if the antenna gets stuck or the connection drops, three beeps and a red window in front of everything. Beeps repeat for up to 2 minutes, until "Got it" or STOP; the sound can be turned off in Advanced options → General. Settings survive a power cut: a backup copy is kept and restored automatically. The log is kept for 7 days in the "journaux" folder (Log → Previous days).*
 
+## Version 0.36
+- **AxeRotor sur le téléphone** : azimut en direct, gros bouton **STOP**, 10° à gauche, 10° à droite et **Tourner**, sans rien installer. **Réglages → Téléphone**, choisissez **Oui**, puis scannez le QR code. Le téléphone doit être en Wi-Fi sur la même box que le PC ; le PC peut rester en Ethernet.
+- Coupé par défaut et protégé par un code. La première fois, Windows demande d'autoriser AxeRotor sur le réseau : acceptez.
+- STOP arrête tous les rotors. Si la liaison avec le PC est coupée, la page le dit en rouge : arrêtez alors au boîtier. Un ordre de rotation arrivé trop tard est refusé.
+- Avant de tourner, vérifiez que personne n'est sur le pylône. L'arrêt du boîtier reste la vraie sécurité. Essayé seulement en simulation : vos retours sont les bienvenus.
+
+*AxeRotor on your phone: live azimuth, a large STOP button, 10° left or right and Rotate, with nothing to install. Settings → Phone, choose Yes, then scan the QR code. The phone must be on the Wi-Fi of the same router as the PC. Off by default and protected by a code; Windows asks for network permission the first time. If the link to the PC is lost, the page says so in red: stop at the controller. Late rotation commands are refused. Make sure nobody is on the tower before rotating. Tested in simulation only: reports are welcome.*
+
 ## Version 0.35
 - **Nouvelle vue du ciel en radar** pour les satellites : faisceau de l'antenne avec sa traînée, trajectoire en couleur, satellite dessiné. Heures du lever, du maximum et du coucher à droite, compte à rebours en grand. Elle prend les couleurs de votre style.
 - Rotor azimut + élévation : l'élévation de l'antenne a sa propre case. Azimut seul : l'élévation du satellite s'affiche pendant le passage, et plus d'élévation négative avant le lever.
