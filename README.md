@@ -4,7 +4,7 @@
 
 **Programme Windows et Linux pour piloter un ou deux rotors d'antenne.** — [English below](#english)
 
-📘 **[Notice d'utilisation (PDF, 16 pages)](docs/AxeRotor_F4GOP_Notice.pdf)** · [Nouveautés](CHANGELOG.md)
+📘 **[Notice d'utilisation (PDF, 17 pages)](docs/AxeRotor_F4GOP_Notice.pdf)** · [Nouveautés](CHANGELOG.md)
 
 ![Fenêtre principale](docs/fenetre.png)
 
@@ -117,6 +117,14 @@ AxeRotor ne passe jamais la radio en émission. Vérifiez toujours la fréquence
 
 Coupé par défaut, protégé par un code. Essayé seulement en simulation. Vérifiez que personne n'est sur le pylône avant de tourner ; l'arrêt du boîtier reste la vraie sécurité.
 
+**Descente du mât** (essayé seulement en simulation) :
+
+1. Tournez l'antenne au bon endroit, attendez l'arrêt, puis touchez **Enregistrer cette position** et confirmez. Une position par rotor, séparée du parking.
+2. Ensuite, un appui sur **Descente du mât** y ramène l'antenne. Sur le PC : clic droit dans la fenêtre → **Descente du mât**.
+3. **Coupez le boîtier avant de toucher au mât.**
+
+![Descente du mât](docs/descente.jpg)
+
 ## Sécurité
 
 - Le STOP est envoyé au boîtier dès le clic, ou avec la touche Échap.
@@ -224,6 +232,8 @@ AxeRotor never keys the transmitter. Start with receive only, and always check t
 ### On your phone
 
 **Settings → Phone**, choose **Yes**, then scan the QR code: a page shows the live azimuth, **STOP**, 10° left or right and **Rotate**. Nothing to install. Accept the network permission Windows asks for the first time. The phone must be on the Wi-Fi of the same router as the PC (which can stay on Ethernet), and AxeRotor must stay open. Off by default, protected by a code. Tested in simulation only. Check that nobody is on the tower before rotating; the controller's own stop remains the real safety.
+
+**Lower the mast** (tested in simulation only): turn the antenna to the right place, wait until it stops, then tap **Save this position** and confirm. After that, one tap on **Lower the mast** brings the antenna back there; on the PC, right-click in the window → **Lower the mast**. One position per rotator, separate from parking. **Switch off the controller before touching the mast.**
 
 ### Safety
 
