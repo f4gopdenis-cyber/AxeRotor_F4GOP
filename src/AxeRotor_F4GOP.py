@@ -59,7 +59,7 @@ try:                                # dessin de la fenetre
 except ImportError:
     Image = None
 
-VERSION = "0.32"
+VERSION = "0.33"
 DOSSIER = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else sys.argv[0]))
 FICHIER_CONFIG = os.path.join(DOSSIER, "axerotor_f4gop.json")
 # Reglages des versions 0.1 a 0.16, quand le programme s'appelait Rotors F4GOP
@@ -117,6 +117,7 @@ CONFIG_DEFAUT = {
     "simulation": False, "reseau_local": False,
     "ligne_grise": True, "aiguille": "Lumineuse", "couleur": "Or", "couleur2": "Bleu",
     "style": "Satellite", "boutons": "Relief 3D", "couleurs_boutons": {},
+    "forme_boutons": "Arrondi", "taille_boutons": "Grand",
     "police_degres": "Fine", "couleur_degres": "", "degres_cadran": False, "marque": "Viseur",
     "fond": "Carte", "taille_logo": 100, "actif": 0,
     "rotors": [dict(ROTOR_DEFAUT, nom="G-1000DXC"), dict(ROTOR_DEFAUT, nom="G-450")],
@@ -134,6 +135,8 @@ AIGUILLES = ("Lumineuse", "Flèche", "Classique", "Boussole", "Laser", "Yagi", "
 COULEURS = {"Or": (247, 198, 90), "Rouge": (240, 66, 66), "Vert": (90, 232, 130),
             "Bleu": (95, 205, 255), "Orange": (255, 140, 40), "Blanc": (240, 244, 255)}
 BOUTONS = ("Relief 3D", "Plat")
+FORMES = ("Arrondi", "Droit", "Pastille", "Pointu", "Rond")
+TAILLES = ("Grand", "Moyen", "Petit")          # boutons de directions seulement
 MARQUES = ("Viseur", "Point", "Antenne", "Épingle", "Aucune")   # ma station, au centre
 # Polices presentes sur tous les Windows. "Digitale" est dessinee par le programme.
 POLICES = {"Fine": ("Segoe UI Light", False), "Épaisse": ("Segoe UI", True), "Digitale": (None, True),
@@ -1176,6 +1179,8 @@ def verifier_config(c):
             or any(r["antenne"] not in (1, 2) for r in c["rotors"]):
         raise ValueError(tr("Fond, rotor ou antenne inconnus."))
     if c["style"] not in THEMES or c["boutons"] not in BOUTONS or c["marque"] not in MARQUES:
+        raise ValueError(tr("Style d'écran ou de boutons inconnu."))
+    if c["forme_boutons"] not in FORMES or c["taille_boutons"] not in TAILLES:
         raise ValueError(tr("Style d'écran ou de boutons inconnu."))
     if not all(re.fullmatch(r"#[0-9a-f]{6}", v) for v in
                list(c["couleurs_boutons"].values()) + [c["couleur_degres"] or "#000000"]):
@@ -2227,12 +2232,24 @@ def rond(c, rayon):
     return c - rayon, c - rayon, c + rayon, c + rayon
 
 
-def rectangle(l, h, rayon, fond, bord=None):
-    """Rectangle arrondi aux bords lisses. Couleurs (r, v, b, opacite)."""
+def contour(d, boite, rayon, forme, **traits):
+    """Trace un bouton de cette forme dans la boite. rayon : celui des coins arrondis."""
+    x0, y0, x1, y1 = boite
+    h = y1 - y0
+    if forme == "Pointu":
+        c, p = (y0 + y1) / 2, h * 0.3
+        d.polygon([(x0, c), (x0 + p, y0), (x1 - p, y0), (x1, c), (x1 - p, y1), (x0 + p, y1)], **traits)
+    else:
+        d.rounded_rectangle(boite, h / 2 if forme in ("Pastille", "Rond") else h * 0.03 if forme == "Droit"
+                            else rayon, **traits)
+
+
+def rectangle(l, h, rayon, fond, bord=None, forme="Arrondi"):
+    """Rectangle arrondi (ou autre forme) aux bords lisses. Couleurs (r, v, b, opacite)."""
     n = 3
     im = Image.new("RGBA", (l * n, h * n), fond[:3] + (0,))
-    ImageDraw.Draw(im).rounded_rectangle((0, 0, l * n - 1, h * n - 1), rayon * n, fill=fond,
-                                         outline=bord, width=n if bord else 0)
+    contour(ImageDraw.Draw(im), (0, 0, l * n - 1, h * n - 1), rayon * n, forme, fill=fond,
+            outline=bord, width=n if bord else 0)
     return im.resize((l, h), Image.LANCZOS)
 
 
@@ -2276,16 +2293,16 @@ def chiffres_digitaux(texte, h, couleur, eteint):
     return im.resize((max(1, im.width // n), h), Image.LANCZOS)
 
 
-def relief(l, h, rayon, couleur, enfonce, epaisseur, bord=None):
+def relief(l, h, rayon, couleur, enfonce, epaisseur, bord=None, forme="Arrondi"):
     """Bouton en relief : tranche sombre, face bombee, reflet en haut. bord : contour vif."""
     n = 3
     L, H, E, q = l * n, h * n, epaisseur * n, rayon * n
     im = Image.new("RGBA", (L, H), nuance(couleur, -0.6) + (0,))
     d = ImageDraw.Draw(im)
-    d.rounded_rectangle((0, 0, L - 1, H - 1), q, fill=nuance(couleur, -0.62) + (255,))
+    contour(d, (0, 0, L - 1, H - 1), q, forme, fill=nuance(couleur, -0.62) + (255,))
     haut, bas = (E, H - n) if enfonce else (0, H - 1 - E)
     masque = Image.new("L", (L, H), 0)
-    ImageDraw.Draw(masque).rounded_rectangle((n // 2, haut, L - 1 - n // 2, bas), q, fill=255)
+    contour(ImageDraw.Draw(masque), (n // 2, haut, L - 1 - n // 2, bas), q, forme, fill=255)
     k = (-0.22, 0.10) if enfonce else (0.34, -0.20)
     face = ImageOps.colorize(Image.linear_gradient("L").resize((L, max(1, bas - haut + 1))),
                              nuance(couleur, k[0]), nuance(couleur, k[1]), couleur, midpoint=118)
@@ -2294,14 +2311,14 @@ def relief(l, h, rayon, couleur, enfonce, epaisseur, bord=None):
     im.paste(plein, (0, 0), masque)
     reflet = Image.new("RGBA", (L, H), (255, 255, 255, 0))
     dr = ImageDraw.Draw(reflet)
-    dr.rounded_rectangle((2 * n, haut + n, L - 2 * n, bas - n), max(1, q - n),
-                         outline=(255, 255, 255, 45 if enfonce else 120), width=n)
+    contour(dr, (2 * n, haut + n, L - 2 * n, bas - n), max(1, q - n), forme,
+            outline=(255, 255, 255, 45 if enfonce else 120), width=n)
     fondu = Image.new("L", (L, H), 0)       # le reflet s'efface vers le bas
     fondu.paste(ImageOps.invert(Image.linear_gradient("L")).resize((L, max(1, (bas - haut) // 2))), (0, haut))
     reflet.putalpha(ImageChops.multiply(reflet.getchannel("A"), fondu))
     im.alpha_composite(reflet)
     if bord:
-        d.rounded_rectangle((n // 2, haut, L - 1 - n // 2, bas), q, outline=rvb(bord, 255), width=n)
+        contour(d, (n // 2, haut, L - 1 - n // 2, bas), q, forme, outline=rvb(bord, 255), width=n)
     return im.resize((l, h), Image.LANCZOS)
 
 
@@ -3274,16 +3291,14 @@ class Appli(tk.Tk):
         p = self.rotors[self.actif]
         ecart = p.ecart_antennes()
         reglages = [(tr("Style d'écran"), "style", THEMES), (tr("Boutons"), "boutons", BOUTONS),
+                    (tr("Forme des boutons"), "forme_boutons", FORMES),
+                    (tr("Taille des directions"), "taille_boutons", TAILLES),
                     (tr("Marque de ma station"), "marque", MARQUES),
                     (tr("Aiguille"), "aiguille", AIGUILLES), (tr("Couleur de l'aiguille"), "couleur", COULEURS)]
         if ecart is not None:
             reglages.append((tr("Couleur de la 2e antenne"), "couleur2", COULEURS))
         for titre, cle, choix in reglages:
-            sous = self.nouveau_menu(m)
-            for nom in choix:
-                sous.add_command(label=("✓  " if nom == self.config_[cle] else "     ") + tr(nom),
-                                 command=lambda k=cle, v=nom: self.regler(k, v))
-            m.add_cascade(label=tr(titre), menu=sous)
+            self.sous_menu(m, titre, cle, choix)
         sous = self.nouveau_menu(m)
         for nom, v in ((tr("Aucune"), None), ("+90°", 90), ("-90°", -90), ("180°", 180), ("+45°", 45), ("-45°", -45)):
             sous.add_command(label=("✓  " if v == ecart else "     ") + tr(nom),
@@ -3324,6 +3339,14 @@ class Appli(tk.Tk):
         m.add_command(label=tr("Rechercher une mise à jour"), command=lambda: self.chercher_maj(True))
         m.add_command(label="♥  " + tr("Faire un don"), command=self.faire_un_don)
         m.tk_popup(ev.x_root, ev.y_root)
+
+    def sous_menu(self, m, titre, cle, choix):
+        """Les valeurs possibles d'un reglage, l'actuelle cochee."""
+        sous = self.nouveau_menu(m)
+        for nom in choix:
+            sous.add_command(label=("✓  " if nom == self.config_[cle] else "     ") + tr(nom),
+                             command=lambda v=nom: self.regler(cle, v))
+        m.add_cascade(label=tr(titre), menu=sous)
 
     def logo_actif(self):
         return self.config_["fond"] == "Logo" and os.path.exists(FICHIER_LOGO)
@@ -3654,13 +3677,28 @@ class Appli(tk.Tk):
     def dessiner_bloc_b(self, x0, y0):
         """STOP et memoires."""
         self.bouton_rond(x0, y0, DL, 62, "STOP", self.stop_tout, "stop", 24)
+        self.dessiner_directions(x0, y0 + 76, 3, 121.5, 113, 48)
+
+    def dessiner_directions(self, x0, y0, colonnes, pas, l, h):
+        """Les 12 memoires. h : hauteur d'un bouton en taille Grand."""
+        k = TAILLES.index(self.config_["taille_boutons"])
+        rond = self.config_["forme_boutons"] == "Rond"
+        if rond:                                # le nom passe sous le bouton
+            d = h - 16 - (h - 42) * k / 2
+            h = d + 16
+        else:
+            h = (h, h * 0.75, max(32, h * 0.56))[k]
         for n, (nom, az) in enumerate(self.config_["memoires"]):
-            x, y = x0 + (n % 3) * 121.5, y0 + 76 + (n // 3) * 56
-            if nom:
-                self.bouton_rond(x, y, 113, 48, nom, lambda k=n: self.rotors[self.actif].memoire(k),
-                                 "normal", 13, "%d°" % az, cle="mem%d" % n)
+            x, y = x0 + (n % colonnes) * pas, y0 + (n // colonnes) * (h + 8)
+            aller, editer = lambda i=n: self.rotors[self.actif].memoire(i), lambda i=n: self.editer_memoire(i)
+            if rond:
+                self.bouton_rond(x + (l - d) / 2, y, d, d, "%d°" % az if nom else "+", aller if nom else editer,
+                                 "normal" if nom else "vide", d * 0.3 if nom else 16,
+                                 cle="mem%d" % n if nom else "", legende=(nom, l) if nom else None)
+            elif nom:
+                self.bouton_rond(x, y, l, h, nom, aller, "normal", 13, "%d°" % az, cle="mem%d" % n)
             else:
-                self.bouton_rond(x, y, 113, 48, "+", lambda k=n: self.editer_memoire(k), "vide", 16)
+                self.bouton_rond(x, y, l, h, "+", editer, "vide", 16)
 
     def dessiner_compact(self, azimut, saisie, liens, b):
         """Toutes les commandes, en version ramassee (bandeau ou colonne)."""
@@ -3709,13 +3747,7 @@ class Appli(tk.Tk):
             self.lien(suite, y, tr("Journal"), self.ouvrir_journal, "w", 12.5)
         x, y = b
         self.bouton_rond(x, y, 424, 50, "STOP", self.stop_tout, "stop", 22)
-        for n, (nom, az) in enumerate(self.config_["memoires"]):
-            i, j = x + (n % 4) * 108, y + 60 + (n // 4) * 68
-            if nom:
-                self.bouton_rond(i, j, 100, 60, nom, lambda k=n: self.rotors[self.actif].memoire(k),
-                                 "normal", 13, "%d°" % az, cle="mem%d" % n)
-            else:
-                self.bouton_rond(i, j, 100, 60, "+", lambda k=n: self.editer_memoire(k), "vide", 16)
+        self.dessiner_directions(x, y + 60, 4, 108, 100, 60)
 
     def rotor_suivant(self):
         self.choisir(self.visibles[(self.visibles.index(self.actif) + 1) % len(self.visibles)])
@@ -3809,8 +3841,9 @@ class Appli(tk.Tk):
     IDENTITES = {"◀ 10°": "moins", "10° ▶": "plus", "Park": "park", "Tourner": "tourner", "STOP": "stop"}
 
     def bouton_rond(self, x, y, l, h, texte, action, genre="normal", taille=13, dessous="",
-                    marque="", cle=""):
-        """Bouton de la fenetre, plat ou en relief. cle : son nom pour le choix de couleur."""
+                    marque="", cle="", legende=None):
+        """Bouton de la fenetre, plat ou en relief. cle : son nom pour le choix de couleur.
+        legende : (texte sous le bouton, largeur permise)."""
         t, e, T = self.toile, self.e, self.T
         if not cle:
             cle = "antenne" if fr(texte).startswith("Ant. ") else self.IDENTITES.get(
@@ -3825,24 +3858,37 @@ class Appli(tk.Tk):
         L, H, r_ = round(l * e), round(h * e), round(min(16, h / 4) * e)
         en_relief = self.config_["boutons"] == "Relief 3D" and genre != "vide"
         ep = max(2, round(h * e * 0.09)) if en_relief else 0
+        forme = self.config_["forme_boutons"]
+        if forme == "Rond" and l != h:          # un cercle demande un bouton carre
+            forme = "Pastille"
         etats = []
         for nom, k in (("repos", 0), ("survol", 0.16), ("appui", 0.05)):
             c = nuance(teinte, -k * 0.5 if sum(teinte) > 600 else k)
-            ref = (L, H, c, en_relief, nom == "appui", bord)
+            ref = (L, H, c, en_relief, nom == "appui", bord, forme)
             if ref not in self.images:
                 self.images[ref] = ImageTk.PhotoImage(
-                    relief(L, H, r_, c, nom == "appui", ep, bord if T.get("neon") and not perso else None)
+                    relief(L, H, r_, c, nom == "appui", ep, bord if T.get("neon") and not perso else None,
+                           forme)
                     if en_relief
-                    else rectangle(L, H, r_, c + (255,), rvb(bord, 255) if bord and not perso else None))
+                    else rectangle(L, H, r_, c + (255,), rvb(bord, 255) if bord and not perso else None,
+                                   forme))
             etats.append(self.images[ref])
         n = t.create_image(round(self.ox + x * e), round(self.oy + y * e), image=etats[0], anchor="nw")
-        taille = self.tenir(texte, taille, l - 10)
+        serre = dessous and h < 42              # deux lignes dans un petit bouton
+        cote = {"Pointu": 28 if dessous else 20, "Pastille": 16, "Rond": 4}.get(forme, 10)      # pris par la forme
+        taille = self.tenir(texte, 12 if serre else taille, l - cote)
         monte = ep / 2 / e
-        textes = [self.texte(x + l / 2, y + h / 2 - monte - (8 if dessous else 0), texte, taille, couleur,
+        haut, bas = (6, 7.5) if serre else (8, 10)
+        textes = [self.texte(x + l / 2, y + h / 2 - monte - (haut if dessous else 0), texte, taille, couleur,
                              True, "center", marque)]
         if dessous:
             doux = "#%02x%02x%02x" % tuple((3 * a + 2 * b_) // 5 for a, b_ in zip(rvb(couleur), teinte))
-            textes.append(self.texte(x + l / 2, y + h / 2 + 10 - monte, dessous, 11.5, doux, ancre="center"))
+            textes.append(self.texte(x + l / 2, y + h / 2 + bas - monte, dessous, 10.5 if serre else 11.5,
+                                     couleur if serre else doux, ancre="center"))
+        zones = [n] + textes
+        if legende:
+            zones.append(self.texte(x + l / 2, y + h + 8, legende[0], self.tenir(legende[0], 12, legende[1]),
+                                    T["texte"], True, "center"))
         if en_relief and genre == "choisi":
             t.itemconfig(textes[0], fill=T["accent"])
 
@@ -3859,7 +3905,7 @@ class Appli(tk.Tk):
                 self.after(130, relever)
             action()
 
-        for q in [n] + textes:
+        for q in zones:
             t.tag_bind(q, "<Button-1>", appuyer)
             t.tag_bind(q, "<Enter>", lambda ev: (t.itemconfig(n, image=etats[1]), t.config(cursor="hand2")))
             t.tag_bind(q, "<Leave>", lambda ev: (t.itemconfig(n, image=etats[0]), t.config(cursor="")))
@@ -3901,6 +3947,10 @@ class Appli(tk.Tk):
             m.add_command(label=tr("Cette couleur pour tous, sauf STOP"),
                           command=lambda: self.colorier(cle, actuelle, True))
             m.add_command(label=tr("Tous à l'origine"), command=lambda: self.colorier(cle, None, True))
+        m.add_separator()
+        self.sous_menu(m, tr("Forme des boutons"), "forme_boutons", FORMES)
+        if cle.startswith("mem"):
+            self.sous_menu(m, tr("Taille des directions"), "taille_boutons", TAILLES)
         m.tk_popup(ev.x_root, ev.y_root)
 
     def rafraichir_ecran(self):
@@ -4094,7 +4144,7 @@ class Appli(tk.Tk):
             cfg["accueil"] = lu.get("accueil", True)        # deja utilise : pas de bienvenue
             for cle in ("chercher_maj", "annuaires", "langue", "indicatif", "fenetre", "locator", "double_clic", "unite", "dessus", "simulation", "reseau_local",
                         "ligne_grise", "aiguille", "couleur", "couleur2",
-                        "fond", "taille_logo", "actif", "style", "boutons", "couleurs_boutons",
+                        "fond", "taille_logo", "actif", "style", "boutons", "couleurs_boutons", "forme_boutons", "taille_boutons",
                         "police_degres", "couleur_degres", "degres_cadran", "marque",
                         "memoires"):
                 cfg[cle] = lu.get(cle, cfg[cle])
@@ -4612,7 +4662,9 @@ class Appli(tk.Tk):
         gris = liste(p, 8, tr("Ligne grise (jour et nuit)"), "Oui" if c["ligne_grise"] else "Non", ("Oui", "Non"))
         style = liste(p, 10, tr("Style d'écran"), c["style"], tuple(THEMES), tr("ou clic droit dans la fenêtre"))
         boutons = liste(p, 11, tr("Boutons"), c["boutons"], BOUTONS, tr("couleur : clic droit sur un bouton"))
-        cherche = liste(p, 12, tr("Chercher les mises à jour"), "Oui" if c["chercher_maj"] else "Non",
+        forme = liste(p, 12, tr("Forme des boutons"), c["forme_boutons"], FORMES)
+        taille = liste(p, 13, tr("Taille des directions"), c["taille_boutons"], TAILLES, tr("STOP reste toujours grand"))
+        cherche = liste(p, 14, tr("Chercher les mises à jour"), "Oui" if c["chercher_maj"] else "Non",
                         ("Oui", "Non"), tr("au démarrage et toutes les 6 heures"))
         p = page(tr("Annuaires"))
         tk.Label(p, text=tr("Pour trouver un OM par son indicatif.\n"
@@ -4666,7 +4718,8 @@ class Appli(tk.Tk):
                  "reseau_local": autres.get() == "Oui",
                  "aiguille": aiguille.get(), "couleur": couleur.get(),
                  "couleur2": couleur2.get(), "style": style.get(),
-                 "boutons": boutons.get(), "ligne_grise": gris.get() == "Oui", "rotors": [], "memoires": []}
+                 "boutons": boutons.get(), "forme_boutons": forme.get(), "taille_boutons": taille.get(),
+                 "ligne_grise": gris.get() == "Oui", "rotors": [], "memoires": []}
             for i, ch in enumerate(rotors, 1):
                 r = {k: e.get().strip() for k, e in ch.items()}
                 r["liaison"] = "com" if r["liaison"] == "Port COM" else "reseau"
@@ -4911,6 +4964,21 @@ def autotest(rapport):
                 ImageGrab.grab((x, y, x + a.winfo_width(), y + a.winfo_height())).save(
                     os.path.join(os.environ["AXEROTOR_CAPTURE"], "photo%d.png" % k))
         a.regler("fond", "Carte")
+        for forme in FORMES:
+            for dim in TAILLES:
+                a.config_.update(forme_boutons=forme, taille_boutons=dim)
+                for taille in ("1180x780", "805x250", "440x848", "240x260"):
+                    a.geometry(taille)
+                    laisser(0.15)
+                if os.environ.get("AXEROTOR_CAPTURE") and dim == "Petit":
+                    from PIL import ImageGrab
+                    a.geometry("805x250+0+0")
+                    laisser(0.5)
+                    x, y = a.winfo_rootx(), a.winfo_rooty()
+                    ImageGrab.grab((x, y, x + a.winfo_width(), y + a.winfo_height())).save(
+                        os.path.join(os.environ["AXEROTOR_CAPTURE"], "boutons_%s.png" % forme))
+        dire("%d formes et %d tailles de boutons" % (len(FORMES), len(TAILLES)), True)
+        a.config_.update(forme_boutons="Arrondi", taille_boutons="Grand")
         dire("%d langues, %d styles, 3 tailles" % (len(LANGUES), len(THEMES)), True)
         a.config_["simulation"] = a.simulation = True
         a.demarrer_mode()

@@ -1,5 +1,11 @@
 # Nouveautés
 
+## Version 0.33
+- **Forme des boutons** au choix : Arrondi (comme avant), Droit, Pastille, Pointu ou Rond. Clic droit dans la fenêtre ou sur un bouton → **Forme des boutons**.
+- **Taille des directions** : Grand (comme avant), Moyen ou Petit. STOP reste toujours grand. Vos couleurs sont gardées.
+
+*Button shape: rounded (as before), square, pill, pointed or round. Direction button size: large (as before), medium or small; STOP always stays large. Right-click in the window or on a button. Your colours are kept.*
+
 ## Version 0.32
 - **Photo satellite** : la carte peut montrer la vraie Terre vue de l'espace, avec le relief, les fonds marins et les villes allumées du côté de la nuit. Clic droit dans la fenêtre → **Fond → Photo satellite**. Fonctionne avec tous les styles, sans Internet.
 
