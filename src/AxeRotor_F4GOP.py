@@ -4843,7 +4843,8 @@ class Appli(tk.Tk, DessinRadio):
         texte, fort = self.vent.texte()
         titre = "AxeRotor F4GOP %s" % VERSION
         if texte and self.plan.nom == "bandeau":
-            titre += "   ·   " + ("⚠ " if fort else "") + texte
+            # espaces larges (U+2003), bien a l'ecart de la version ; moins si la fenetre est etroite
+            titre += "\u2003" * (6 if self.winfo_width() >= 640 else 2) + ("⚠ " if fort else "") + texte
         if titre != self.title():
             self.title(titre)
         if t.find_withtag("vent") and t.itemcget("vent", "text") != texte:
