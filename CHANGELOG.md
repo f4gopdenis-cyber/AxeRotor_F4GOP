@@ -1,5 +1,15 @@
 # Nouveautés
 
+## Version 0.34
+- **Poursuite de satellites** : bouton **Satellites**. Une vue du ciel montre le passage, le satellite et l'antenne ; la carte montre le satellite, sa trace et la zone qu'il couvre. Un clic sur **SUIVRE** et l'antenne se place avant le lever, suit le satellite, puis va au parking.
+- Fenêtre **Satellites** (« Tout voir ») : ISS, SO-50, RS-44, AO-7, FO-29, JO-97, AO-123, AO-73, AO-91, et tous ceux que vous ajoutez ; passages des 24 heures, élévation minimale, avance et position de fin au choix.
+- Rotor azimut + élévation, ou azimut seul (surtout pour les passages bas). Avec une élévation de 0 à 180°, l'antenne passe par-dessus la tête quand cela évite un tour complet à la butée.
+- STOP, un ordre à la main ou d'un autre logiciel, ou une alarme arrêtent le suivi pour de bon.
+- Les orbites viennent de CelesTrak, une fois par jour ; sans Internet, les dernières reçues servent encore 30 jours. L'heure du PC et votre locator doivent être justes. AxeRotor ne règle pas la fréquence (Doppler).
+- Suivi essayé seulement en simulation : vos retours sont les bienvenus.
+
+*Satellite tracking: new Satellites button. A sky view shows the pass, the satellite and the antenna; the map shows the satellite, its track and footprint. Click TRACK: the antenna moves into place before the satellite rises, follows it, then parks. The Satellites window lists the passes of the next 24 hours and lets you add satellites. Works with azimuth + elevation or azimuth-only rotators; with 0 to 180° elevation the antenna flips over when that avoids a full turn at the stop. STOP, any manual command or an alarm ends tracking. Orbits come from CelesTrak once a day; your PC clock and locator must be right. No Doppler control. Tested in simulation only: reports are welcome.*
+
 ## Version 0.33
 - **Forme des boutons** au choix : Arrondi (comme avant), Droit, Pastille, Pointu ou Rond. Clic droit dans la fenêtre ou sur un bouton → **Forme des boutons**.
 - **Taille des directions** : Grand (comme avant), Moyen ou Petit. STOP reste toujours grand. Vos couleurs sont gardées.
