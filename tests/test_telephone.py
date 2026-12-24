@@ -73,6 +73,13 @@ class Telephone(unittest.TestCase):
         self.assertEqual(self.appli.ordres, [{"ordre": "tourner", "rotor": 1, "valeur": 312},
                                              {"ordre": "pas", "rotor": 0, "valeur": -1}])
 
+    def test_descente(self):
+        self.assertEqual(self.ordonner(ordre="garder", rotor=0, azimut=123, heure=self.heure()), {"ok": True})
+        self.assertEqual(self.ordonner(ordre="descente", rotor=0, heure=self.heure()), {"ok": True})
+        self.assertEqual([o["ordre"] for o in self.appli.ordres], ["garder", "descente"])
+        self.assertEqual(self.ordonner(ordre="garder", rotor=0, azimut=360, heure=self.heure()), 400)
+        self.assertEqual(self.ordonner(ordre="descente", rotor=0, heure=self.heure() - 10), {"ok": False, "raison": "retard"})
+
     def test_refus(self):
         h = self.heure()
         for faux in ({"azimut": 361}, {"azimut": -1}, {"azimut": "90"}, {"azimut": 90.5}, {"azimut": True}, {"rotor": 2},
@@ -118,6 +125,8 @@ class Rotors(unittest.TestCase):
         class Faux:
             ordres = queue.Queue()
 
+            etat_tel = 0, {"rotors": []}
+
             def noter_telephone(self, texte):
                 pass
 
@@ -134,6 +143,46 @@ class Rotors(unittest.TestCase):
         self.assertEqual(a.ordres.get_nowait(), (0, {"stop": True}))
         a.rotors[0].moteur.stop = lambda: "pas de liaison"
         self.assertEqual(pour.ordre({"ordre": "stop"}, "ip"), {"ok": False, "raison": "Essai, pas de liaison"})
+
+
+    def test_descente(self):
+        """La position gardee est celle du mat : elle suit l'antenne choisie, et seulement a l'arret."""
+        class Faux:
+            simulation, etat_udp, gardes = True, [None, None], 0
+
+            def enregistrer(self):
+                self.gardes += 1
+        a = Faux()
+        p = axe.Rotor(a, 0)
+        p.appliquer(dict(axe.ROTOR_DEFAUT, decalage1=10, decalage2=100))
+        p.descendre()                                   # rien d'enregistre : ne bouge pas
+        p.moteur = axe.RotorSimule(200, p.reglages)
+        p.descendre()
+        self.assertFalse(p.moteur.tourne)
+        p.rafraichir()
+        p.garder_descente(210)                          # pas encore sur que l'antenne est arretee
+        self.assertIsNone(p.reglages["descente"])
+        p.repos = (p.repos[0], p.repos[1] - 5)
+        p.garder_descente(190)                          # ce n'est pas l'azimut confirme
+        self.assertIsNone(p.reglages["descente"])
+        p.garder_descente(210)
+        self.assertEqual((p.reglages["descente"], p.cap_descente(), a.gardes), (200, 210, 1))
+        p.changer_antenne()
+        self.assertEqual(p.cap_descente(), 300)
+        p.moteur.az = 100.0
+        p.descendre()
+        self.assertEqual(p.moteur.cible % 360, 200)     # le mat revient au meme endroit
+        p.rafraichir()
+        self.assertFalse(p.arretee())
+
+    def test_reglage(self):
+        c = json.loads(json.dumps(axe.CONFIG_DEFAUT))
+        for v, bon in ((None, True), (0, True), (359, True), (360, False), ("9", False)):
+            c["rotors"][0]["descente"] = v
+            if bon:
+                axe.verifier_config(c)
+            else:
+                self.assertRaises(ValueError, axe.verifier_config, c)
 
 
 class QR(unittest.TestCase):

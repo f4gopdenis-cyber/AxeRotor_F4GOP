@@ -1,5 +1,12 @@
 # Nouveautés
 
+## Version 0.40
+- **Descente du mât**, sur la page du téléphone : tournez l'antenne au bon endroit, attendez l'arrêt, puis **Enregistrer cette position** et confirmez. Ensuite, un appui sur **Descente du mât** y ramène l'antenne. Une position par rotor, gardée à part du parking.
+- Une fois l'antenne en place, la page rappelle de couper le boîtier avant de toucher au mât. Sur le PC : clic droit dans la fenêtre → **Descente du mât**.
+- Essayé seulement en simulation : vos retours sont les bienvenus.
+
+*Lower the mast, on the phone page: turn the antenna to the right place, wait until it stops, then tap Save this position and confirm. After that, one tap on Lower the mast brings the antenna back there. One position per rotator, separate from parking. Once in place, the page reminds you to switch off the controller before touching the mast. On the PC: right-click in the window → Lower the mast. Tested in simulation only: reports are welcome.*
+
 ## Version 0.39
 - **Correction Doppler** pour les satellites, avec un **Icom IC-9700** ou un **Kenwood TS-2000** : clic droit dans la fenêtre → **Radio et Doppler**, choisissez la radio et son port, puis **Essayer la radio**. Pendant le passage, cliquez sur **DOPPLER OFF** pour le mettre sur **ON**.
 - Tournez le bouton de réception : l'émission suit, même sur les bandes inversées. **−** et **+** décalent l'émission de 100 Hz pour retrouver votre voix. AxeRotor ne passe jamais la radio en émission.

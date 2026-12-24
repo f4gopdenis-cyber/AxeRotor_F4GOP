@@ -1007,6 +1007,34 @@ _T = {
                                            "Слишком много попыток: подождите минуту", "尝试次数过多：请等一分钟"),
     "Un azimut de 0 à 360": ("An azimuth from 0 to 360", "Ein Azimut von 0 bis 360", "Un azimut de 0 a 360", "Un azimut da 0 a 360",
                              "Азимут от 0 до 360", "方位角 0 到 360"),
+    # --- descente du mat
+    "Descente du mât": ("Lower the mast", "Mast ablassen", "Bajar el mástil", "Abbassa il palo", "Спуск мачты", "降下桅杆"),
+    "à enregistrer": ("to be saved", "noch speichern", "por guardar", "da salvare", "не сохранено", "待保存"),
+    "Enregistrer cette position": ("Save this position", "Diese Position speichern", "Guardar esta posición", "Salva questa posizione",
+                                   "Сохранить это положение", "保存此位置"),
+    "Enregistrer %d° pour descendre le mât ?": (
+        "Save %d° for lowering the mast?", "%d° zum Ablassen des Mastes speichern?", "¿Guardar %d° para bajar el mástil?",
+        "Salvare %d° per abbassare il palo?", "Сохранить %d° для спуска мачты?", "保存 %d° 用于降下桅杆？"),
+    "Remplace %d°.": ("Replaces %d°.", "Ersetzt %d°.", "Sustituye a %d°.", "Sostituisce %d°.", "Заменит %d°.", "替换 %d°。"),
+    "Position enregistrée : %d°": ("Position saved: %d°", "Position gespeichert: %d°", "Posición guardada: %d°", "Posizione salvata: %d°",
+                                   "Положение сохранено: %d°", "位置已保存：%d°"),
+    "Attends que l'antenne soit arrêtée": ("Wait until the antenna has stopped", "Warten, bis die Antenne steht", "Espera a que la antena se pare",
+                                           "Attendi che l'antenna sia ferma", "Дождитесь остановки антенны", "请等待天线停止"),
+    "En place : coupe le boîtier avant de toucher au mât": (
+        "In place: switch off the controller before touching the mast", "In Position: Steuergerät ausschalten, bevor du den Mast berührst",
+        "En posición: apaga el controlador antes de tocar el mástil", "In posizione: spegni il controller prima di toccare il palo",
+        "На месте: выключите контроллер, прежде чем трогать мачту", "已到位：接触桅杆前请关闭控制器电源"),
+    "Position de descente pas encore enregistrée": (
+        "Lowering position not saved yet", "Ablassposition noch nicht gespeichert", "Posición de bajada aún no guardada",
+        "Posizione di discesa non ancora salvata", "Положение для спуска ещё не сохранено", "尚未保存降下位置"),
+    "Position non enregistrée : l'antenne doit être arrêtée": (
+        "Position not saved: the antenna must be stopped", "Position nicht gespeichert: Antenne muss stehen",
+        "Posición no guardada: la antena debe estar parada", "Posizione non salvata: l'antenna deve essere ferma",
+        "Положение не сохранено: антенна должна стоять", "位置未保存：天线必须停止"),
+    "Descente du mât : %d° enregistré": ("Lower the mast: %d° saved", "Mast ablassen: %d° gespeichert", "Bajar el mástil: %d° guardado",
+                                         "Abbassa il palo: %d° salvato", "Спуск мачты: %d° сохранено", "降下桅杆：已保存 %d°"),
+    "%s : rotor %d, descente du mât (%d°)": ("%s: rotator %d, lower the mast (%d°)",),
+    "%s : rotor %d, descente du mât enregistrée à %d°": ("%s: rotator %d, lowering position saved at %d°",),
 }
 
 _ORDRE = ("en", "de", "es", "it", "ru", "zh")

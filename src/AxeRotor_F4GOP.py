@@ -68,7 +68,7 @@ try:                                # dessin de la fenetre
 except ImportError:
     Image = None
 
-VERSION = "0.39"
+VERSION = "0.40"
 DOSSIER = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else sys.argv[0]))
 FICHIER_CONFIG = os.path.join(DOSSIER, "axerotor_f4gop.json")
 # Reglages des versions 0.1 a 0.16, quand le programme s'appelait Rotors F4GOP
@@ -118,6 +118,7 @@ ROTOR_DEFAUT = {
     "antenne": 1,       # antenne choisie : 1 ou 2
     "elevation": False, "el_min": 0, "el_max": 90,      # rotor azimut + elevation
     "el_parking": 0,    # None = le parking ne touche pas a l'elevation
+    "descente": None,   # azimut du rotor (0 a 359) pour descendre le mat, enregistre par l'OM
     "derniere": None,   # derniere position recue, reprise au lancement suivant
 }
 CONFIG_DEFAUT = {
@@ -1178,6 +1179,8 @@ def verifier_config(c):
                                or r["boitier"] == AUTO and r["protocole"] == PROSISTEL):
             raise ValueError(q + tr("pas d'élévation possible avec ce boîtier. Pour un G-5500 avec GS-232 ou ERC : "
                                     "choisis « Automatique »."))
+        if r["descente"] is not None:
+            entier(r["descente"], 0, 359, q + tr("Descente du mât"))
         if r["derniere"] is not None:
             entier(r["derniere"], 0, 719, q + tr("dernière position"))
         entier(r["ouverture"], 0, 180, q + "ouverture")
@@ -2031,6 +2034,7 @@ class Rotor:
         self.az, self.texte_az, self.texte_info, self.couleur = None, "---°", "", DISCRET
         self.el = self.el_vise = None       # elevation, et celle demandee
         self.suivi = None                   # Poursuite d'un satellite
+        self.repos = (None, 0)              # derniere position, et depuis quand elle ne change plus
 
     def appliquer(self, reglages):
         self.reglages = reglages
@@ -2064,6 +2068,8 @@ class Rotor:
         else:
             az, texte, couleur = self.moteur.etat()
         self.az = None if az is None else (az + self.decalage()) % 360
+        if az is None or self.repos[0] is None or ecart_angle(az, self.repos[0]) >= 1:
+            self.repos = (az, time.monotonic())
         autre = self.reglages["decalage%d" % (3 - self.antenne)]
         self.az_autre = None if az is None or autre is None else (az + autre) % 360
         self.texte_az = "---°" if az is None else "%03d°" % (round(self.az) % 360)
@@ -2183,6 +2189,9 @@ class Rotor:
         if "pas" in ordre:              # bouton du telephone
             self.pas(ordre["pas"])
             return
+        if "descente" in ordre:         # bouton du telephone : y aller, ou garder la position actuelle
+            self.descendre() if ordre["descente"] is None else self.garder_descente(ordre["descente"])
+            return
         if "stop" in ordre:
             self.stop()
         if "park" in ordre:
@@ -2206,6 +2215,29 @@ class Rotor:
     def memoire(self, n):
         """Toujours l'azimut ecrit sur le bouton, meme si 'long' est choisi."""
         self.aller(self.appli.config_["memoires"][n][1])
+
+    def arretee(self):
+        """Vrai si l'antenne est a l'arret, meme quand on la tourne avec les boutons du boitier."""
+        return self.moteur is not None and self.az is not None and not self.moteur.tourne and not self.suivi \
+            and time.monotonic() - self.repos[1] > max(2, 2.5 * self.reglages["lecture"])
+
+    def cap_descente(self):
+        """Azimut de l'antenne choisie quand le mat est tourne pour la descente, ou None."""
+        d = self.reglages["descente"]
+        return None if d is None else (d + self.decalage()) % 360
+
+    def garder_descente(self, cap):
+        """L'OM valide la position actuelle. cap : l'azimut qu'il a vu et confirme."""
+        if not self.arretee() or ecart_angle(self.az, cap) > 2:
+            self.dire(tr("Position non enregistrée : l'antenne doit être arrêtée"), ROUGE)
+            return
+        self.reglages["descente"] = round(self.az - self.decalage()) % 360
+        self.appli.enregistrer()
+        self.dire(tr("Descente du mât : %d° enregistré") % self.cap_descente(), VERT)
+
+    def descendre(self):
+        if self.reglages["descente"] is not None:
+            self.aller(self.cap_descente())
 
     def parquer(self, suivi=False):
         el = self.reglages["el_parking"] if self.reglages["elevation"] else None
@@ -3671,6 +3703,9 @@ class Appli(tk.Tk, DessinRadio):
                 m.add_command(label="%s   %d°" % (tr(nom), az),
                               command=lambda k=n: self.rotors[self.actif].memoire(k))
         m.add_command(label=tr("Park"), command=lambda: self.rotors[self.actif].parquer())
+        if self.rotors[self.actif].cap_descente() is not None:
+            m.add_command(label="%s   %d°" % (tr("Descente du mât"), self.rotors[self.actif].cap_descente()),
+                          command=lambda: self.rotors[self.actif].descendre())
         m.add_separator()
         m.add_command(label=("✓  " if self.config_["vue_satellites"] and self.config_["sat_choisi"] != lune.NUMERO
                              else "     ") + tr("Vue du ciel (satellites)"),
@@ -4578,6 +4613,7 @@ class Appli(tk.Tk, DessinRadio):
                          + ("" if p.reglages["decalage2"] is None else " · %d" % p.antenne), "texte_az": p.texte_az,
                         "az": None if p.az is None else round(p.az, 1), "cible": p.cap_vise,
                         "el": None if p.el is None else round(p.el), "info": p.texte_info,
+                        "descente": p.cap_descente(), "arretee": p.arretee(),
                         "couleur": couleurs.get(p.couleur, self.T["discret"])}
                        for i, p in enumerate(self.rotors) if i in self.visibles]}
 
@@ -5764,7 +5800,7 @@ class Appli(tk.Tk, DessinRadio):
                 avant = c["rotors"][i - 1]
                 meme = all(r[k] == avant[k] for k in ("liaison", "ip", "port", "com"))
                 r["derniere"] = avant["derniere"] if meme else None
-                r["boitier"], r["antenne"] = avant["boitier"], avant["antenne"]
+                r["boitier"], r["antenne"], r["descente"] = avant["boitier"], avant["antenne"], avant["descente"]
                 r["elevation"] = r["elevation"] == "Oui"
                 for k, quoi in (("el_min", tr("élévation mini")), ("el_max", tr("élévation maxi")),
                                 ("vitesse", "vitesse"), ("course", "course"),
@@ -5998,8 +6034,21 @@ class PourTelephone:
         a = self.appli
         if ordre["ordre"] != "stop":
             i, v = ordre["rotor"], ordre["valeur"]
-            if a.rotors[i].moteur is None:
+            vu = next((r for r in a.etat_tel[1]["rotors"] if r["n"] == i), None)
+            if a.rotors[i].moteur is None or vu is None:
                 return {"ok": False, "raison": tr("pas de liaison")}
+            if ordre["ordre"] == "descente":
+                if vu["descente"] is None:
+                    return {"ok": False, "raison": tr("Position de descente pas encore enregistrée")}
+                a.noter_telephone(tr("%s : rotor %d, descente du mât (%d°)") % (ip, i + 1, vu["descente"]))
+                a.ordres.put((i, {"descente": None}))
+                return {"ok": True}
+            if ordre["ordre"] == "garder":
+                if not vu["arretee"] or ecart_angle(vu["az"], v) > 2:
+                    return {"ok": False, "raison": tr("Position non enregistrée : l'antenne doit être arrêtée")}
+                a.noter_telephone(tr("%s : rotor %d, descente du mât enregistrée à %d°") % (ip, i + 1, v))
+                a.ordres.put((i, {"descente": v}))
+                return {"ok": True}
             tourner = ordre["ordre"] == "tourner"
             a.noter_telephone((tr("%s : rotor %d, tourner à %d°") if tourner else tr("%s : rotor %d, %+d°"))
                               % (ip, i + 1, v if tourner else 10 * v))
@@ -6868,11 +6917,25 @@ def autotest(rapport):
         etat = telephoner()
         r = telephoner({"ordre": "tourner", "rotor": 0, "azimut": 200, "heure": etat.get("heure")})
         laisser(0.5)
+        etat = telephoner()
+        dire("telephone : pas d'enregistrement en rotation", not telephoner(
+            {"ordre": "garder", "rotor": 0, "azimut": 200, "heure": etat.get("heure")}).get("ok") and p.reglages["descente"] is None)
         dire("telephone : tourner (simulation) %s" % (r if not r.get("ok") else ""),
              p.cap_vise == 200 or p.cap_vise is None and ecart_angle(p.az, 200) < 3)     # deja arrivee si elle etait tout pres
         r = telephoner({"ordre": "stop"})
         laisser(0.3)
         dire("telephone : STOP (simulation) %s" % (r if not r.get("ok") else ""), r.get("ok") and not p.moteur.tourne)
+        laisser(2.5)
+        etat, ici = telephoner(), round(p.az) % 360
+        r = telephoner({"ordre": "garder", "rotor": 0, "azimut": ici, "heure": etat.get("heure")})
+        laisser(0.3)
+        dire("telephone : position de descente gardee %s" % (r if not r.get("ok") else ""), p.cap_descente() == ici)
+        p.aller(ici + 40)
+        laisser(1)
+        telephoner({"ordre": "descente", "rotor": 0, "heure": telephoner().get("heure")})
+        laisser(0.3)
+        dire("telephone : descente du mat (simulation)", p.cap_vise == ici)
+        p.stop()
         a.quitter()
         dire("fermeture", True)
         dire("reglages gardes, avec leur copie", all(
