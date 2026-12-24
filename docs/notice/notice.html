@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!-- Source de docs/AxeRotor_F4GOP_Notice.pdf. Pour refaire le PDF, depuis ce dossier :
      chromium --headless --no-pdf-header-footer --print-to-pdf=../AxeRotor_F4GOP_Notice.pdf notice.html -->
-<html lang="fr"><head><meta charset="utf-8"><title>AxeRotor F4GOP 0.40 : notice d'utilisation</title>
+<html lang="fr"><head><meta charset="utf-8"><title>AxeRotor F4GOP 0.41 : notice d'utilisation</title>
 <style>
 @page{size:A4;margin:0}
 *{box-sizing:border-box}
@@ -32,7 +32,7 @@ a{color:#1a4fa8}
 <section class="p couv">
 <img class="l" src="../logo.png" alt="">
 <h1>AxeRotor F4GOP</h1>
-<div class="s">Notice d'utilisation, version 0.40</div>
+<div class="s">Notice d'utilisation, version 0.41</div>
 <img src="fenetre.jpg" alt="Fenêtre principale">
 <div class="b"><span>Pilotage de rotors d'antenne<br>pour Windows et Linux</span><span style="text-align:right">Denis, F4GOP<br>Décembre 2026</span></div>
 </section>
@@ -53,17 +53,17 @@ a{color:#1a4fa8}
 <li><a href="#s">Suivre un satellite</a><span>7</span></li>
 <li><a href="#l">Suivre la Lune</a><span>9</span></li>
 <li><a href="#r">Radio et Doppler</a><span>10</span></li>
-<li><a href="#p">AxeRotor sur le téléphone</a><span>12</span></li>
-<li><a href="#m">Descente du mât</a><span>13</span></li>
-<li><a href="#a">Changer l'apparence</a><span>14</span></li>
-<li><a href="#j">Alarme, réglages et journal</a><span>15</span></li>
-<li><a href="#o">Autres logiciels et options avancées</a><span>16</span></li>
-<li><a href="#d">En cas de problème</a><span>17</span></li>
+<li><a href="#p">AxeRotor sur le téléphone</a><span>13</span></li>
+<li><a href="#m">Descente du mât</a><span>14</span></li>
+<li><a href="#a">Changer l'apparence</a><span>15</span></li>
+<li><a href="#j">Alarme, réglages et journal</a><span>16</span></li>
+<li><a href="#o">Autres logiciels et options avancées</a><span>17</span></li>
+<li><a href="#d">En cas de problème</a><span>18</span></li>
 </ul>
 <h2>Ce que fait AxeRotor</h2>
-<p>AxeRotor pilote un ou deux rotors depuis une carte du monde centrée sur votre station. Il trouve l'azimut d'un correspondant par son indicatif ou son locator, suit les satellites radioamateurs et la Lune, corrige le Doppler d'un IC-9700 ou d'un TS-2000 et reçoit les ordres de votre logiciel de trafic. Un téléphone peut servir de télécommande.</p>
+<p>AxeRotor pilote un ou deux rotors depuis une carte du monde centrée sur votre station. Il trouve l'azimut d'un correspondant par son indicatif ou son locator, suit les satellites radioamateurs et la Lune, corrige le Doppler de 10 modèles de radio et reçoit les ordres de votre logiciel de trafic. Un téléphone peut servir de télécommande.</p>
 <p>Les captures de cette notice sont faites en simulation, avec un locator d'exemple (JN18DU), des passages de satellites fictifs et une radio fictive.</p>
-<footer><span>AxeRotor F4GOP 0.40</span><span>2</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.41</span><span>2</span></footer></section>
 
 <section class="p" id="i">
 <h1>Installer AxeRotor</h1>
@@ -85,7 +85,7 @@ a{color:#1a4fa8}
 <p>AxeRotor cherche une nouvelle version au démarrage, puis toutes les 6 heures. Un bandeau prévient, un clic l'installe. Vos réglages et votre logo sont gardés. Vous pouvez aussi faire un clic droit dans la fenêtre, puis <b>Rechercher une mise à jour</b>.</p>
 <h2>Essayer sans antenne</h2>
 <p>Dans <b>Réglages → Options avancées → Général</b>, mettez <b>Simulation</b> sur « Oui ». Tout fonctionne à l'écran, mais aucune antenne ne bouge. Remettez « Non » pour piloter votre rotor.</p>
-<footer><span>AxeRotor F4GOP 0.40</span><span>3</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.41</span><span>3</span></footer></section>
 
 <section class="p" id="b">
 <h1>Brancher un rotor</h1>
@@ -107,7 +107,7 @@ a{color:#1a4fa8}
 <tr><td>Yaesu G-5500 et G-5500DC avec GS-232A, GS-232B ou ERC réglée en GS-232</td><td>Boîtier simulé seulement</td></tr>
 <tr><td>Hamlib NET rotctl, par le réseau</td><td>Rotor fictif de Hamlib seulement</td></tr>
 <tr><td>HyGain DCU-1, DCU-2 / DCU-3, Green Heron RT-21, Rotor-EZ, ERC DF9GR, SPID RAK / RAU, SPID RAS / BIG-RAS, M2 RC2800, Easycom 1 et 2, Radant AZ-1, SARtek</td><td>Non testé : vos retours sont les bienvenus</td></tr></table>
-<footer><span>AxeRotor F4GOP 0.40</span><span>4</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.41</span><span>4</span></footer></section>
 
 <section class="p" id="t">
 <h1>Tourner l'antenne</h1>
@@ -129,10 +129,10 @@ a{color:#1a4fa8}
 <p>Les boutons du haut choisissent le rotor. Le bouton <b>Ant. 1</b> passe à la deuxième antenne du même mât : les ordres visent alors avec celle-ci, en tenant compte du décalage.</p>
 <h2>Sécurités</h2>
 <ul><li>AxeRotor ne dépasse pas les limites réglées et connaît la butée (trait rouge sur la carte).</li>
-<li>Une alarme sonne si l'antenne se bloque ou si la liaison tombe (page 15).</li>
+<li>Une alarme sonne si l'antenne se bloque ou si la liaison tombe (page 16).</li>
 <li>Il envoie un arrêt si l'antenne ne bouge plus pendant 8 secondes, ou si sa position est perdue pendant la rotation.</li>
 <li>S'il affiche <b>TOURNE ENCORE APRÈS LE STOP</b> ou <b>STOP NON ENVOYÉ</b>, coupez tout de suite au boîtier.</li></ul>
-<footer><span>AxeRotor F4GOP 0.40</span><span>5</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.41</span><span>5</span></footer></section>
 
 <section class="p" id="e">
 <h1>Azimut et élévation</h1>
@@ -148,7 +148,7 @@ a{color:#1a4fa8}
 <li>Utilisez <b>− 5°</b>, <b>+ 5°</b> et les boutons 0°, 45° et 90°.</li>
 <li>Dans la case principale, <b>290/45</b> donne l'azimut et l'élévation, et <b>/45</b> l'élévation seule.</li></ul>
 <p>STOP arrête les deux axes. Les limites et le parking se règlent dans <b>Options avancées → Élévation</b>.</p>
-<footer><span>AxeRotor F4GOP 0.40</span><span>6</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.41</span><span>6</span></footer></section>
 
 <section class="p" id="s">
 <h1>Suivre un satellite</h1>
@@ -162,7 +162,7 @@ a{color:#1a4fa8}
 <h2>Avec quel rotor ?</h2>
 <ul><li><b>Azimut et élévation :</b> le suivi est complet. De 0 à 180°, l'antenne passe par-dessus la tête quand cela évite un tour complet à la butée.</li>
 <li><b>Azimut seul :</b> cela convient surtout aux passages bas.</li></ul>
-<footer><span>AxeRotor F4GOP 0.40</span><span>7</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.41</span><span>7</span></footer></section>
 
 <section class="p">
 <h1>Choisir les passages</h1>
@@ -176,7 +176,7 @@ a{color:#1a4fa8}
 <li>Les orbites viennent de <a href="https://celestrak.org/">CelesTrak</a>, une fois par jour. Sans Internet, les dernières reçues servent encore 30 jours.</li></ul>
 <h2>Ce qu'AxeRotor ne fait pas</h2>
 <p>Il ne suit pas les satellites très hauts, qui mettent plus de 225 minutes à faire un tour.</p>
-<footer><span>AxeRotor F4GOP 0.40</span><span>8</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.41</span><span>8</span></footer></section>
 
 <section class="p" id="l">
 <h1>Suivre la Lune</h1>
@@ -188,34 +188,54 @@ a{color:#1a4fa8}
 <li><b>Distance</b> de la Lune, et <b>perte due à la distance</b>.</li>
 <li><b>Lever suivant</b>, avec son élévation maximale.</li></ul>
 <p>Le calcul se fait dans le programme, sans Internet. L'heure du PC et votre locator doivent être justes.</p>
-<footer><span>AxeRotor F4GOP 0.40</span><span>9</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.41</span><span>9</span></footer></section>
 
 <section class="p" id="r">
 <h1>Radio et Doppler</h1>
-<p>Pendant un passage, le mouvement du satellite décale les fréquences. AxeRotor peut corriger ce décalage, appelé Doppler, avec un Icom IC-9700 ou un Kenwood TS-2000.</p>
-<div class="att"><p><b>Pas encore essayé sur un vrai passage.</b> Les commandes ont été essayées sur un vrai IC-9700, et sur le TS-2000 avec une radio fictive seulement. Commencez en réception seule, et vérifiez toujours la fréquence affichée par la radio avant d'émettre.</p></div>
+<p>Pendant un passage, le mouvement du satellite décale les fréquences. AxeRotor peut corriger ce décalage, appelé Doppler, avec 10 modèles Icom, Kenwood et Yaesu (liste à la page suivante).</p>
+<div class="att"><p><b>Pas encore essayé sur un vrai passage.</b> Les commandes ont été essayées sur un vrai IC-9700. Les neuf autres modèles n'ont été essayés qu'avec une radio fictive. Commencez en réception seule, et vérifiez toujours la fréquence affichée par la radio avant d'émettre.</p></div>
 <figure><img src="radio.jpg" alt="Fenêtre Radio et Doppler"><figcaption>La fenêtre Radio et Doppler, avec les fréquences des satellites.</figcaption></figure>
 <h2>Régler la radio, une seule fois</h2>
 <ol><li>Clic droit dans la fenêtre, puis <b>Radio et Doppler</b>.</li>
 <li>Choisissez le modèle et le port. La vitesse peut rester sur Automatique.</li>
-<li>Cliquez sur <b>Essayer la radio</b>. L'essai vérifie que MAIN reçoit et que SUB émet, puis remet la radio comme avant. Il n'émet pas.</li></ol>
-<table><tr><th style="width:26%">Radio</th><th>À vérifier</th></tr>
-<tr><td>Icom IC-9700</td><td>Câble USB. Adresse CI-V A2, celle d'usine. Si l'essai échoue, essayez l'autre port de la radio.</td></tr>
-<tr><td>Kenwood TS-2000</td><td>Prise COM, avec un câble complet (RTS et CTS). Vitesse au menu 56 de la radio.</td></tr></table>
+<li>Cliquez sur <b>Essayer la radio</b>. L'essai vérifie que la réception et l'émission se règlent bien, puis remet la radio comme avant. Il n'émet pas.</li></ol>
 <p>Fermez les autres logiciels qui utilisent la radio.</p>
-<footer><span>AxeRotor F4GOP 0.40</span><span>10</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.41</span><span>10</span></footer></section>
+
+<section class="p">
+<h1>Les 10 radios possibles</h1>
+<table><tr><th style="width:34%">Radio</th><th>Pendant que vous parlez</th><th style="width:27%">Essai</th></tr>
+<tr><td>Icom IC-9700</td><td>La radio écoute : vous pouvez entendre votre retour.</td><td>Commandes essayées en vrai</td></tr>
+<tr><td>Icom IC-9100 et IC-910H, Kenwood TS-2000</td><td>La radio écoute : vous pouvez entendre votre retour.</td><td>Radio fictive seulement</td></tr>
+<tr><td>Icom IC-7000, IC-7100 et IC-7110, Yaesu FT-991A et FTX-1</td><td>La radio n'écoute pas : vous n'entendez pas votre retour.</td><td>Radio fictive seulement</td></tr>
+<tr><td>Icom IC-905</td><td>Seule la réception est corrigée. Son split reste dans une seule bande.</td><td>Radio fictive seulement</td></tr></table>
+<h2>Icom</h2>
+<p>La radio doit garder son adresse CI-V d'usine :</p>
+<table><tr><th>IC-9700</th><th>IC-9100</th><th>IC-910H</th><th>IC-7110</th><th>IC-7100</th><th>IC-7000</th><th>IC-905</th></tr>
+<tr><td>A2</td><td>7C</td><td>60</td><td>BA</td><td>88</td><td>70</td><td>AC</td></tr></table>
+<ul><li>Si l'essai échoue avec un câble USB, essayez l'autre port de la radio.</li>
+<li>IC-7000 et IC-7100 : le son peut se couper un court instant quand l'émission est réglée, toutes les 5 secondes au plus.</li></ul>
+<h2>Kenwood TS-2000</h2>
+<p>Utilisez la prise COM, avec un câble complet (RTS et CTS). La vitesse se règle au menu 56 de la radio.</p>
+<h2>Yaesu FT-991A et FTX-1</h2>
+<div class="att"><p><b>Choisissez le port « Enhanced », jamais le port « Standard ».</b> Sur le port Standard, la radio peut passer en émission.</p></div>
+<h2>Qui reçoit, qui émet ?</h2>
+<ul><li><b>IC-9700, IC-9100, IC-910H et TS-2000 :</b> mode satellite. MAIN reçoit, SUB émet.</li>
+<li><b>IC-7000, IC-7100, IC-7110 et FT-991A :</b> split. Le VFO A reçoit, le VFO B émet.</li>
+<li><b>FTX-1 :</b> split. MAIN reçoit, SUB émet.</li></ul>
+<footer><span>AxeRotor F4GOP 0.41</span><span>11</span></footer></section>
 
 <section class="p">
 <h1>Le Doppler pendant un passage</h1>
 <ol><li>Choisissez le satellite et cliquez sur <b>SUIVRE</b>, comme à la page 7.</li>
-<li>Dans la case Radio, cliquez sur <b>DOPPLER OFF</b>. Le bouton passe à <b>DOPPLER ON</b> et la radio se met en mode satellite : MAIN reçoit, SUB émet.</li>
+<li>Dans la case Radio, cliquez sur <b>DOPPLER OFF</b>. Le bouton passe à <b>DOPPLER ON</b> et la radio se met en mode satellite, ou en split si elle n'a pas ce mode.</li>
 <li>Tournez le bouton de réception de la radio. L'émission suit, même sur les bandes inversées.</li>
-<li>Si votre voix n'est pas à la bonne hauteur, <b>−</b> et <b>+</b> décalent l'émission de 100 Hz. Ce réglage est gardé pour chaque satellite.</li></ol>
+<li>Si votre voix n'est pas à la bonne hauteur dans votre retour, <b>−</b> et <b>+</b> décalent l'émission de 100 Hz. Ce réglage est gardé pour chaque satellite.</li></ol>
 <div class="note"><p><b>AxeRotor ne passe jamais la radio en émission.</b> C'est toujours vous qui émettez.</p></div>
 <h2>Arrêter le Doppler</h2>
 <ul><li>Cliquez sur <b>DOPPLER ON</b>.</li>
 <li>À la fin du passage, il se coupe seul.</li>
-<li>Si vous coupez le mode satellite sur la radio, AxeRotor n'y touche plus.</li></ul>
+<li>Si vous coupez le mode satellite ou le split sur la radio, AxeRotor n'y touche plus.</li></ul>
 <h2>Les fréquences</h2>
 <p>Celles de 9 satellites sont déjà remplies, d'après les listes de l'<a href="https://www.amsat.org/linear-satellite-frequency-summary/">AMSAT</a> : ISS, SO-50, RS-44, AO-7, FO-29, JO-97, AO-123, AO-73 et AO-91. Elles peuvent changer : vérifiez-les avant un passage.</p>
 <p>Cliquez sur une ligne pour la corriger, ou pour remplir celle d'un satellite que vous avez ajouté. On peut donner une fréquence ou une bande, le mode, la bande inversée et la tonalité. <b>Valeurs d'origine</b> remet celles du programme.</p>
@@ -223,10 +243,10 @@ a{color:#1a4fa8}
 <p><b>Corriger à partir d'un écart de</b> fixe le décalage à partir duquel la radio est corrigée : 50 Hz en SSB et 500 Hz en FM au départ.</p>
 <h2>Messages</h2>
 <table><tr><th style="width:40%">Message</th><th>À faire</th></tr>
-<tr><td>« Pas de réponse »</td><td>Vérifiez le câble, le port, la vitesse et, pour l'IC-9700, l'adresse CI-V.</td></tr>
+<tr><td>« Pas de réponse »</td><td>Vérifiez le câble, le port, la vitesse et, pour un Icom, l'adresse CI&#8209;V.</td></tr>
 <tr><td>« En émission : relâche le micro »</td><td>AxeRotor attend la fin de l'émission pour régler la radio.</td></tr>
-<tr><td>« MAIN et SUB ne réagissent pas comme prévu »</td><td>N'utilisez pas le Doppler, et envoyez le Journal.</td></tr></table>
-<footer><span>AxeRotor F4GOP 0.40</span><span>11</span></footer></section>
+<tr><td>« La radio ne réagit pas comme prévu »</td><td>N'utilisez pas le Doppler, et envoyez le Journal.</td></tr></table>
+<footer><span>AxeRotor F4GOP 0.41</span><span>12</span></footer></section>
 
 <section class="p" id="p">
 <h1>AxeRotor sur le téléphone</h1>
@@ -244,7 +264,7 @@ a{color:#1a4fa8}
 <li><b>Descente du mât</b> ramène l'antenne à une position gardée : voir la page suivante.</li>
 <li>La page est coupée au départ et protégée par un code. <b>Changer le code</b> le remplace.</li>
 <li>AxeRotor doit rester ouvert sur le PC.</li></ul>
-<footer><span>AxeRotor F4GOP 0.40</span><span>12</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.41</span><span>13</span></footer></section>
 
 <section class="p" id="m">
 <h1>Descente du mât</h1>
@@ -260,19 +280,19 @@ a{color:#1a4fa8}
 <li>Attendez le message <b>En place</b>, puis coupez le boîtier.</li></ol>
 <p>Chaque rotor a sa position, séparée du parking. Pour la changer, enregistrez-en une autre. Seul l'azimut est gardé, pas l'élévation.</p>
 <p>Sur le PC, une fois la position enregistrée : clic droit dans la fenêtre, puis <b>Descente du mât</b>.</p>
-<footer><span>AxeRotor F4GOP 0.40</span><span>13</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.41</span><span>14</span></footer></section>
 
 <section class="p" id="a">
 <h1>Changer l'apparence</h1>
-<p>Tout se trouve dans le menu du <b>clic droit</b>, n'importe où dans la fenêtre.</p>
+<p>Tout se trouve dans le menu du <b>clic droit</b>, n'importe où dans la fenêtre sauf sur un bouton.</p>
 <div class="deux"><figure><img src="photo.jpg" alt="Photo satellite"><figcaption><b>Fond → Photo satellite :</b> la vraie Terre, avec les villes allumées la nuit. Votre logo peut aussi prendre la place de la carte.</figcaption></figure>
 <figure><img src="../neon.jpg" alt="Styles néon"><figcaption><b>Style d'écran :</b> 14 styles, dont 8 néon (bleu, violet, vert, rouge, ambre, trio, festival et cyan).</figcaption></figure></div>
 <figure><img src="../boutons.jpg" alt="Formes des boutons"><figcaption><b>Forme des boutons :</b> Arrondi, Droit, Pastille, Pointu ou Rond. <b>Taille des directions :</b> Grand, Moyen (ici Pastille et Pointu) ou Petit. STOP reste toujours grand.</figcaption></figure>
 <p>Vous pouvez aussi changer l'aiguille (7 modèles) et sa couleur, la police des degrés, la marque de votre station, la ligne grise et la langue (7 langues). Un clic droit sur un bouton change sa couleur.</p>
 <h2>Petite fenêtre</h2>
 <div style="display:grid;grid-template-columns:3.1fr 1fr;gap:5mm;align-items:start"><img src="bandeau.jpg" alt="Bandeau"><img src="mini.jpg" alt="Très petite fenêtre"></div>
-<p style="margin-top:3mm">Réduisez la fenêtre : elle devient un bandeau avec toutes les commandes, puis une carte avec l'azimut et STOP. <b>Toujours au-dessus</b> la garde visible devant votre logiciel de trafic. <b>Taille normale</b> la remet comme au départ.</p>
-<footer><span>AxeRotor F4GOP 0.40</span><span>14</span></footer></section>
+<p style="margin-top:3mm">Réduisez la fenêtre : elle devient un bandeau avec toutes les commandes, puis une carte avec l'azimut et STOP. Dans cette toute petite fenêtre, les directions et Park sont dans le menu du clic droit. <b>Toujours au-dessus</b> la garde visible devant votre logiciel de trafic. <b>Taille normale</b> la remet comme au départ.</p>
+<footer><span>AxeRotor F4GOP 0.41</span><span>15</span></footer></section>
 
 <section class="p" id="j">
 <h1>Alarme, réglages et journal</h1>
@@ -285,7 +305,7 @@ a{color:#1a4fa8}
 <p>AxeRotor garde aussi une copie de secours, <code>axerotor_f4gop.secours.json</code>. Si le premier fichier est abîmé, par exemple par une coupure de courant, elle est reprise toute seule. Pour repartir de zéro, fermez AxeRotor et effacez les deux fichiers.</p>
 <h2>Le journal</h2>
 <p>Le bouton <b>Journal</b> montre ce qu'AxeRotor a envoyé et reçu. Les 7 derniers jours sont gardés dans le dossier <code>journaux</code>, à côté du programme : cliquez sur <b>Jours précédents</b> pour l'ouvrir.</p>
-<footer><span>AxeRotor F4GOP 0.40</span><span>15</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.41</span><span>16</span></footer></section>
 
 <section class="p" id="o">
 <h1>Autres logiciels et options avancées</h1>
@@ -301,7 +321,7 @@ a{color:#1a4fa8}
 <tr><td>Annuaires</td><td>Comptes HamQTH et QRZ.com.</td></tr>
 <tr><td>Élévation</td><td>Rotor azimut et élévation, limites et parking en élévation.</td></tr></table>
 <div class="note"><p><b>À vérifier avant la première rotation :</b> la course (360 ou 450°) et la butée (nord ou sud) doivent correspondre à votre rotor. Le trait rouge sur la carte montre la butée.</p></div>
-<footer><span>AxeRotor F4GOP 0.40</span><span>16</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.41</span><span>17</span></footer></section>
 
 <section class="p" id="d">
 <h1>En cas de problème</h1>
@@ -323,5 +343,5 @@ a{color:#1a4fa8}
 <h2>Licence</h2>
 <p>AxeRotor est un logiciel libre, sous licence GNU GPL v3. Il utilise notamment Hamlib, les contours de Natural Earth, les images de la NASA et les orbites de CelesTrak. Le détail est dans le fichier THIRD_PARTY, à côté du programme. Les noms des autres logiciels et des marques appartiennent à leurs auteurs.</p>
 <p style="margin-top:8mm">73, Denis F4GOP</p>
-<footer><span>AxeRotor F4GOP 0.40</span><span>17</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.41</span><span>18</span></footer></section>
 </body></html>
