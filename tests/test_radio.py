@@ -157,6 +157,123 @@ class Kenwood(unittest.TestCase):
         self.assertEqual((len(radio.TONS), radio.TONS[7], radio.TONS[21], radio.TONS[-1]), (38, 885, 1413, 2503))
 
 
+class Autres(unittest.TestCase):
+    """Les radios ajoutees apres l'IC-9700 et le TS-2000, toutes imaginaires."""
+    SPLIT = "IC-7110", "IC-7100", "IC-7000", "FT-991A", "FTX-1"
+
+    def etat(self, lien):
+        return ([list(v) if isinstance(v, list) else v for v in (lien.freq, lien.mode, lien.satellite)]
+                + [getattr(lien, "choisie", 0)])
+
+    def test_essai(self):
+        for nom, genre in radio.MODELES.items():
+            for satellite in (False, True):
+                lien = genre.fictif()
+                icom = isinstance(lien, radio.LienFictif)
+                lien.freq, lien.mode, lien.satellite = [145500000, 433500000], [5, 1] if icom else ["4", "2"], satellite
+                avant, etapes = self.etat(lien), radio.essayer(genre(lien))
+                self.assertTrue(len(etapes) >= 3 and all(e[1] for e in etapes), (nom, etapes))
+                if nom == "IC-7000":            # son split ne se lit pas : il est coupe
+                    avant[2] = False
+                self.assertEqual(self.etat(lien), avant, nom)
+
+    def test_essai_ondes_courtes(self):
+        for nom in self.SPLIT + ("IC-905",):
+            genre = radio.MODELES[nom]
+            lien = genre.fictif()
+            lien.freq = [14200000, 7100000]
+            self.assertTrue(all(e[1] for e in radio.essayer(genre(lien))), nom)
+            self.assertEqual(lien.freq, [14200000, 7100000], nom)
+
+    def test_modes(self):
+        for nom, genre in radio.MODELES.items():
+            if genre.RECEPTION_SEULE:
+                continue
+            lien = genre.fictif()
+            r = genre(lien)
+            r.preparer()
+            r.mettre_satellite(True)
+            r.installer(435640000, 145965000)
+            r.modes(RS44)
+            self.assertEqual((lien.freq, [int(m) for m in lien.mode]),
+                             ([435640000, 145965000], [1, 0] if isinstance(lien, radio.LienFictif) else [2, 1]), nom)
+
+    def test_tonalite_yaesu(self):
+        for nom, marche in (("FT-991A", "2"), ("FTX-1", "1")):
+            genre = radio.MODELES[nom]
+            r = genre(genre.fictif())
+            r.installer(436795000, 145850000)
+            r.modes(SO50)
+            self.assertEqual((r.lien.tons[1], r.lien.tons_mis), ("000", ["0", marche]), nom)
+            r.modes(RS44)
+            self.assertEqual(r.lien.tons_mis, ["0", "0"])
+        self.assertEqual((len(radio.TONS_YAESU), radio.TONS_YAESU[12], radio.TONS_YAESU[49]), (50, 1000, 2541))
+
+    def test_decalage_relais(self):
+        """Un IC-7100 regle pour un relais (DUP-) retrouve son decalage."""
+        lien = radio.LienFictifSplit()
+        lien.decalage = 0x11
+        self.assertTrue(all(e[1] for e in radio.essayer(radio.IC7100(lien))))
+        self.assertEqual((lien.satellite, lien.decalage & 0x10), (False, 0x10))
+
+    def test_pendant_l_emission(self):
+        """En split, quand l'OM parle : seule l'emission est corrigee, et la reception n'est pas touchee."""
+        for nom in self.SPLIT:
+            genre = radio.MODELES[nom]
+            lien = genre.fictif()
+            p, t = radio.Pilote("X", 0, Passage(), RS44, (50, 500), horloge=lambda: t[0]), [990]
+            r = genre(lien)
+            self.assertTrue(p.demarrer(r))
+            recu, emis = lien.freq
+            lien.emet, t[0] = True, 1010
+            self.assertTrue(p.tour(r))
+            self.assertEqual(lien.freq[0], recu, nom)
+            self.assertGreater(lien.freq[1], emis + 50, nom)
+            lien.emet = False
+            p.tour(r)
+            self.assertLess(lien.freq[0], recu - 100, nom)
+
+    def test_micro_lache(self):
+        """Le micro est lache juste avant l'ordre : la reception revient a sa frequence."""
+        r = radio.IC7100(radio.LienFictifSplit())
+        r.mettre_satellite(True)
+        r.installer(435640000, 145965000)
+        reponses = [True, False, False]
+        r.emet = lambda: reponses.pop(0) if reponses else False
+        r.regler(1, 145966000)
+        self.assertEqual(r.lien.freq, [435640000, 145966000])
+
+    def test_reception_seule(self):
+        lien = radio.LienFictif905()
+        p = radio.Pilote("X", 0, Passage(), RS44, (50, 500), horloge=lambda: 1000)
+        r = radio.IC905(lien)
+        self.assertTrue(p.demarrer(r) and p.tour(r))
+        self.assertEqual((lien.freq, lien.satellite, p.emis), ([435640000, 435000000], False, None))
+
+    def test_jamais_d_emission(self):
+        interdits = lambda c: c[:2] == b"\x1c\x00" and len(c) > 2 if isinstance(c, bytes) else c in ("TX1", "TX2", "ST1", "MX1")
+        for nom, genre in radio.MODELES.items():
+            lien = genre.fictif()
+            radio.essayer(genre(lien))
+            p = radio.Pilote("X", 0, Passage(), SO50, (50, 500), horloge=lambda: 1000)
+            r = genre(lien)
+            p.demarrer(r)
+            p.tour(r)
+            self.assertFalse([c for c in lien.recus if interdits(c) or nom == "TS-2000" and c == "TX"], nom)
+
+    def test_mauvaise_radio(self):
+        lien = radio.LienFictifFTX1()
+        self.assertRaises(OSError, radio.FT991(lien).saluer)
+
+    def test_port_standard(self):
+        """Le second port des Yaesu peut faire emettre : il n'est jamais ouvert."""
+        vrai, radio.port_standard = radio.port_standard, lambda port: True
+        try:
+            self.assertRaisesRegex(OSError, "Standard", radio.ouvrir, "COM5", 0, "FT-991A")
+        finally:
+            radio.port_standard = vrai
+
+
 class Pilotage(unittest.TestCase):
     GENRE, EMISSION, LECTURE = radio.IC9700, b"\x1c\x00", b"\x16\x5a"
 
@@ -182,7 +299,7 @@ class Pilotage(unittest.TestCase):
         self.assertEqual(self.dits, ["actif", "fini"])
         # Jamais d'ordre d'emission
         self.assertFalse([c for c in self.lien.recus if c[:2] in (b"\x1c\x00", "TX") and len(c) > len(self.EMISSION)
-                          or c == "TX"])
+                          or c == "TX" and self.EMISSION != "TX"])
 
     def test_bouton(self):
         """L'OM monte la reception de 5 kHz : l'emission descend d'autant (bande inversee)."""
@@ -275,6 +392,36 @@ class Pilotage(unittest.TestCase):
 
 class PilotageKenwood(Pilotage):
     GENRE, EMISSION, LECTURE = radio.TS2000, "IF", "SA"
+
+
+class Pilotage9100(Pilotage):
+    GENRE = radio.IC9100
+
+
+class Pilotage910(Pilotage):
+    GENRE, LECTURE = radio.IC910, b"\x1a\x07"
+
+
+class Pilotage7110(Pilotage):
+    GENRE, LECTURE = radio.IC7110, b"\x0f"
+
+
+class Pilotage7100(Pilotage):
+    """Sans les commandes 25 et 26 : l'emission n'est reglee que toutes les 5 s pendant l'ecoute."""
+    GENRE, LECTURE = radio.IC7100, b"\x0f"
+
+    def pilote(self, *a, **options):
+        p, r = super().pilote(*a, **options)
+        p.tour = lambda radio_, tour=p.tour: (setattr(p, "regle_a", -10.0), tour(radio_))[1]
+        return p, r
+
+
+class PilotageYaesu(Pilotage):
+    GENRE, EMISSION, LECTURE = radio.FT991, "TX", "FT"
+
+
+class PilotageFTX1(Pilotage):
+    GENRE, EMISSION, LECTURE = radio.FTX1, "TX", "FT"
 
 
 @unittest.skipIf(os.name == "nt" or radio.serial is None, "port serie virtuel : Linux")

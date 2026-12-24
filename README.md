@@ -61,7 +61,7 @@ AxeRotor écoute sur les mêmes ports UDP que PstRotator : 12000 et 12040 pour l
 - Recherche d'un OM par son **indicatif** : position du pays sans compte, position de l'OM avec un compte HamQTH (gratuit) ou un abonnement XML QRZ.com. Les mots de passe restent sur votre PC (chiffrés sous Windows) et ne vont qu'à leur site.
 - Carte dessinée ou **photo satellite** de la Terre (clic droit → Fond), avec la ligne grise en temps réel, ou votre logo à la place.
 - **Poursuite de satellites** radioamateurs et de l'ISS : prochains passages, vue du ciel et suivi automatique, en azimut et élévation ou en azimut seul (essayé seulement en simulation).
-- **Correction Doppler** pendant un passage, avec un Icom IC-9700 ou un Kenwood TS-2000 (pas encore essayé sur un vrai passage).
+- **Correction Doppler** pendant un passage, avec 10 modèles Icom, Kenwood et Yaesu (pas encore essayé sur un vrai passage).
 - **Suivi de la Lune** pour l'EME, sans Internet (essayé seulement en simulation).
 - Deuxième antenne décalée sur le même mât.
 - Fenêtre réductible jusqu'à un bandeau avec toutes les commandes.
@@ -97,13 +97,15 @@ Les satellites très hauts (plus de 225 minutes par tour) ne sont pas suivis.
 | Radio | État |
 |---|---|
 | Icom IC-9700, en USB | Commandes essayées sur une vraie radio, pas encore sur un vrai passage |
-| Kenwood TS-2000, prise COM | Essayé seulement avec une radio fictive |
+| Icom IC-9100 et IC-910H, Kenwood TS-2000 | Reçoivent pendant l'émission. Essayées seulement avec une radio fictive |
+| Icom IC-7000, IC-7100 et IC-7110, Yaesu FT-991A et FTX-1 | N'écoutent pas pendant l'émission. Essayées seulement avec une radio fictive |
+| Icom IC-905 | Réception seulement : son split reste dans une seule bande. Essayée seulement avec une radio fictive |
 
 1. Clic droit dans la fenêtre → **Radio et Doppler**. Choisissez la radio et son port, puis **Essayer la radio** : l'essai n'émet pas et remet la radio comme avant.
-2. Pendant un passage, cliquez sur **DOPPLER OFF** : il passe à **ON** et la radio se met en mode satellite, MAIN en réception, SUB en émission.
+2. Pendant un passage, cliquez sur **DOPPLER OFF** : il passe à **ON** et la radio se met en mode satellite, MAIN en réception, SUB en émission. Sans mode satellite, elle se met en split : VFO A en réception, VFO B en émission (MAIN et SUB sur le FTX-1).
 3. Tournez le bouton de réception : l'émission suit. **−** et **+** la décalent de 100 Hz.
 
-IC-9700 : adresse CI-V **A2**, celle d'usine. TS-2000 : câble complet, avec RTS et CTS ; vitesse au menu 56. Les fréquences viennent des listes de l'[AMSAT](https://www.amsat.org/linear-satellite-frequency-summary/) ; cliquez sur une ligne pour les changer.
+Adresses CI-V, celles d'usine : IC-9700 **A2**, IC-9100 **7C**, IC-910H **60**, IC-7110 **BA**, IC-7100 **88**, IC-7000 **70**, IC-905 **AC**. TS-2000 : câble complet, avec RTS et CTS ; vitesse au menu 56. Yaesu : choisissez le port **Enhanced**, jamais le port Standard. IC-7000 et IC-7100 : le son peut se couper un court instant quand l'émission est réglée, toutes les 5 secondes au plus. Les fréquences viennent des listes de l'[AMSAT](https://www.amsat.org/linear-satellite-frequency-summary/) ; cliquez sur une ligne pour les changer.
 
 AxeRotor ne passe jamais la radio en émission. Vérifiez toujours la fréquence affichée par la radio avant d'émettre.
 
@@ -219,13 +221,15 @@ Click **Satellites**, choose one, then **TRACK**: the antenna moves into place 2
 | Radio | Status |
 |---|---|
 | Icom IC-9700, USB | Commands tested on a real radio, not yet on a real pass |
-| Kenwood TS-2000, COM port | Tested with a simulated radio only |
+| Icom IC-9100 and IC-910H, Kenwood TS-2000 | Receive while transmitting. Tested with a simulated radio only |
+| Icom IC-7000, IC-7100 and IC-7110, Yaesu FT-991A and FTX-1 | Cannot listen while transmitting. Tested with a simulated radio only |
+| Icom IC-905 | Reception only: its split stays within one band. Tested with a simulated radio only |
 
 1. Right-click in the window → **Radio and Doppler**. Choose the radio and its port, then **Test the radio**: the test does not transmit and puts the radio back as it was.
-2. During a pass, click **DOPPLER OFF**: it turns **ON** and the radio goes into satellite mode, MAIN receiving, SUB transmitting.
+2. During a pass, click **DOPPLER OFF**: it turns **ON** and the radio goes into satellite mode, MAIN receiving, SUB transmitting. Radios without a satellite mode use split: VFO A receives, VFO B transmits (MAIN and SUB on the FTX-1).
 3. Turn the receive dial: the transmit frequency follows. **−** and **+** shift it by 100 Hz.
 
-IC-9700: CI-V address **A2** (factory setting). TS-2000: full cable, with RTS and CTS; speed in menu 56. Frequencies come from the [AMSAT](https://www.amsat.org/linear-satellite-frequency-summary/) lists; click a line to change them.
+Factory CI-V addresses: IC-9700 **A2**, IC-9100 **7C**, IC-910H **60**, IC-7110 **BA**, IC-7100 **88**, IC-7000 **70**, IC-905 **AC**. TS-2000: full cable, with RTS and CTS; speed in menu 56. Yaesu: choose the **Enhanced** port, never the Standard one. IC-7000 and IC-7100: the audio may drop briefly when the transmit frequency is set, every 5 seconds at most. Frequencies come from the [AMSAT](https://www.amsat.org/linear-satellite-frequency-summary/) lists; click a line to change them.
 
 AxeRotor never keys the transmitter. Start with receive only, and always check the frequency on the radio before transmitting.
 
