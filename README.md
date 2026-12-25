@@ -63,7 +63,7 @@ AxeRotor écoute sur les mêmes ports UDP que PstRotator : 12000 et 12040 pour l
 - **Poursuite de satellites** radioamateurs et de l'ISS : prochains passages, vue du ciel et suivi automatique, en azimut et élévation ou en azimut seul (essayé seulement en simulation).
 - **Correction Doppler** pendant un passage, avec 10 modèles Icom, Kenwood et Yaesu (pas encore essayé sur un vrai passage).
 - **Suivi de la Lune** pour l'EME, sans Internet (essayé seulement en simulation).
-- **Météo locale** de votre locator ou d'une ville, dans toutes les tailles de fenêtre, et **alerte de vent fort** avec parking en un clic (son déclenchement n'a pas encore été essayé avec de vraies prévisions).
+- **Météo locale** de votre locator ou d'une ville, dans toutes les tailles de fenêtre, et **alerte de vent fort** avec parking en un clic (aucune vraie alerte n'a encore été vue).
 - Deuxième antenne décalée sur le même mât.
 - Fenêtre réductible jusqu'à un bandeau avec toutes les commandes.
 - 14 styles (dont 8 néon), 7 aiguilles, 5 formes et 3 tailles de boutons, couleurs et polices au choix. Tout se règle par un clic droit dans la fenêtre.
@@ -153,7 +153,7 @@ Les deux fonctions sont éteintes au départ. Elles s'allument dans **Réglages 
 - Pour chercher une ville, le nom tapé et la langue du programme, quand vous lancez la recherche.
 - Jamais votre indicatif ni votre locator.
 
-La météo et la recherche de ville marchent avec le vrai service. **Le déclenchement de l'alerte n'a pas encore été essayé avec de vraies prévisions**, seulement avec des valeurs inventées. Ce sont des prévisions pour votre secteur, pas des mesures sur le pylône : ne comptez pas sur l'alerte seule pour protéger l'antenne.
+La météo, la recherche de ville et la lecture des rafales marchent avec le vrai service. **Aucune vraie alerte de vent fort n'a encore été vue** : elle n'a été déclenchée qu'avec des valeurs inventées. Ce sont des prévisions pour votre secteur, pas des mesures sur le pylône : ne comptez pas sur l'alerte seule pour protéger l'antenne.
 
 ## Sécurité
 
@@ -279,7 +279,7 @@ Both are off by default. Turn them on in **Settings → Advanced options**, tabs
 
 **What is sent** to [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0, GeoNames cities): for the weather and the warning, only a position rounded to 0.1 degree (about 10 km), every 15 minutes, and nothing when both are off. For a city search, the name you type and the program's language, when you start the search. Never your callsign or your locator.
 
-The weather and the city search work with the real service. **The warning itself has not yet been triggered by real forecasts**, only by made-up values. These are forecasts for your area, not measurements on your tower: do not rely on the warning alone to protect your antenna.
+The weather, the city search and the gust readings work with the real service. **No real strong wind warning has been seen yet**: it has only been triggered with made-up values. These are forecasts for your area, not measurements on your tower: do not rely on the warning alone to protect your antenna.
 
 ### Safety
 
