@@ -4,7 +4,7 @@
 
 **Programme Windows et Linux pour piloter un ou deux rotors d'antenne.** — [English below](#english)
 
-📘 **[Notice d'utilisation (PDF, 20 pages)](docs/AxeRotor_F4GOP_Notice.pdf)** · [User guide in English (PDF)](docs/AxeRotor_F4GOP_User_Guide.pdf) · [Nouveautés](CHANGELOG.md)
+📘 **[Notice d'utilisation (PDF, 21 pages)](docs/AxeRotor_F4GOP_Notice.pdf)** · [User guide in English (PDF)](docs/AxeRotor_F4GOP_User_Guide.pdf) · [Nouveautés](CHANGELOG.md)
 
 ![Fenêtre principale](docs/fenetre.png)
 
@@ -132,9 +132,15 @@ Coupé par défaut, protégé par un code. Essayé seulement en simulation. Vér
 
 ![Alerte de vent fort et météo locale](docs/vent.png)
 
-Les deux fonctions sont éteintes au départ. Elles s'allument dans **Réglages → Options avancées**, onglets **Vent** et **Météo**.
+Ces fonctions sont éteintes au départ. Elles s'allument dans **Réglages → Options avancées**, onglets **Vent** et **Météo**.
 
-**Alerte de vent fort** : un bandeau et un bip préviennent quand les rafales prévues atteignent votre seuil (60 km/h au départ). Cliquez sur **Mettre au parking** ou **Plus tard** : l'antenne ne part jamais toute seule. L'alerte est toujours celle de votre locator.
+**Alerte de vent fort** : un bandeau et un bip préviennent quand les rafales prévues atteignent votre seuil (60 km/h au départ). Cliquez sur **Mettre au parking** ou **Plus tard** : l'alerte ne fait jamais partir l'antenne toute seule. L'alerte est toujours celle de votre locator.
+
+**Antenne face au vent au repos** (onglet **Vent**, essayé seulement en simulation) : quand le rotor n'a pas servi depuis 60 minutes et que les rafales prévues atteignent 20 km/h (réglables), l'antenne se met toute seule face au vent, puis le suit s'il tourne de 30° ou plus. Un bandeau l'annonce 60 secondes avant, avec **Pas maintenant** et **Désactiver**. Elle ne bouge pas pendant un suivi, ni après un STOP, une descente du mât ou une alarme, jusqu'à votre prochain ordre.
+
+⚠ **L'antenne tourne sans vous.** Avant de monter au pylône ou de toucher au mât, mettez cette option sur Non **et** coupez le boîtier du rotor.
+
+![Antenne face au vent](docs/face_au_vent.png)
 
 **Deux valeurs de rafales, deux endroits** : celle qui porte votre locator (« JN18DU : rafales 48 km/h ») sert à l'alerte ; celle de la case météo est celle de la ville choisie. Elles peuvent donc être différentes. Quand l'alerte est allumée, la première se voit dans toutes les tailles de fenêtre : sous l'heure en grand, dans la barre de titre du bandeau. Donnez un **locator à 6 caractères** : avec 4, le point utilisé peut être à plus de 50 km de chez vous.
 
@@ -149,7 +155,7 @@ Les deux fonctions sont éteintes au départ. Elles s'allument dans **Réglages 
 
 **Ce qui est envoyé** à [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0, villes de GeoNames) :
 
-- Pour la météo et l'alerte, seulement une position arrondie à 0,1 degré (10 km environ), toutes les 15 minutes. Rien si les deux sont éteintes.
+- Pour la météo, l'alerte et l'antenne face au vent, seulement une position arrondie à 0,1 degré (10 km environ), toutes les 15 minutes. Rien si tout est éteint.
 - Pour chercher une ville, le nom tapé et la langue du programme, quand vous lancez la recherche.
 - Jamais votre indicatif ni votre locator.
 
@@ -162,6 +168,7 @@ La météo, la recherche de ville et la lecture des rafales marchent avec le vra
 - Alarme si l'antenne se bloque ou si la liaison tombe : bips et fenêtre rouge devant tout le reste.
 - Réglages gardés avec une copie de secours, et journal des 7 derniers jours. Pour repartir de zéro, effacez `axerotor_f4gop.json` **et** `axerotor_f4gop.secours.json`.
 - La poursuite d'un satellite s'arrête avec STOP, avec tout autre ordre et à la première alarme. Elle peut faire partir l'antenne toute seule à l'heure prévue.
+- L'option **Antenne face au vent au repos** fait aussi partir l'antenne toute seule. Avant de monter au pylône, mettez-la sur Non et coupez le boîtier.
 - **Surveillez toujours votre antenne** et gardez la main sur l'arrêt du boîtier. Ce programme est fourni sans garantie.
 
 ## Soutenir AxeRotor
@@ -181,7 +188,7 @@ Licence [GNU GPL v3](LICENSE). Composants tiers : [THIRD_PARTY.md](THIRD_PARTY.m
 
 ## English
 
-**Windows and Linux program to control one or two antenna rotators.** — 📘 **[User guide (PDF, 20 pages)](docs/AxeRotor_F4GOP_User_Guide.pdf)**
+**Windows and Linux program to control one or two antenna rotators.** — 📘 **[User guide (PDF, 21 pages)](docs/AxeRotor_F4GOP_User_Guide.pdf)**
 
 ![Main window](docs/window.png)
 
@@ -269,15 +276,19 @@ AxeRotor never keys the transmitter. Start with receive only, and always check t
 
 ### Strong wind and weather
 
-Both are off by default. Turn them on in **Settings → Advanced options**, tabs **Wind** and **Weather**.
+These features are off by default. Turn them on in **Settings → Advanced options**, tabs **Wind** and **Weather**.
 
-**Strong wind warning**: a banner and a beep warn you when the forecast gusts reach your limit (60 km/h by default). Click **Park the antenna** or **Later**: the antenna never moves on its own. The warning always uses your own locator.
+**Strong wind warning**: a banner and a beep warn you when the forecast gusts reach your limit (60 km/h by default). Click **Park the antenna** or **Later**: the warning never moves the antenna on its own. The warning always uses your own locator.
+
+**Face the wind when idle** (**Wind** tab, tested in simulation only): when the rotator has not been used for 60 minutes and the forecast gusts reach 20 km/h (both adjustable), the antenna turns on its own to face the wind, then follows it when it shifts by 30° or more. A banner announces the move 60 seconds before, with **Not now** and **Turn off**. The antenna does not move during tracking, nor after a STOP, lowering the mast or an alarm, until your next command.
+
+⚠ **The antenna turns without you.** Before climbing the tower or touching the mast, set this option to No **and** switch off the rotator controller.
 
 **Two gust values, two places**: the one showing your locator ("JN18DU: gusts 48 km/h") is used by the warning; the one in the weather box is for the city you chose. They can therefore differ. When the warning is on, the first one shows in every window size: below the clock in the large window, in the title bar of the wide one. Enter a **6-character locator**: with 4, the point used can be more than 50 km away from you.
 
 **Local weather**, in every window size: for your locator or a city (type its name, click **Search**, then pick it in the list). Drag it anywhere with the mouse; it never covers STOP. Right-click it to put it on one line at the bottom, back in its place, or to hide it. You choose what it shows, the background opacity and the text colour.
 
-**What is sent** to [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0, GeoNames cities): for the weather and the warning, only a position rounded to 0.1 degree (about 10 km), every 15 minutes, and nothing when both are off. For a city search, the name you type and the program's language, when you start the search. Never your callsign or your locator.
+**What is sent** to [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0, GeoNames cities): for the weather, the warning and facing the wind, only a position rounded to 0.1 degree (about 10 km), every 15 minutes, and nothing when everything is off. For a city search, the name you type and the program's language, when you start the search. Never your callsign or your locator.
 
 The weather, the city search and the gust readings work with the real service. **No real strong wind warning has been seen yet**: it has only been triggered with made-up values. These are forecasts for your area, not measurements on your tower: do not rely on the warning alone to protect your antenna.
 
@@ -288,6 +299,7 @@ The weather, the city search and the gust readings work with the real service. *
 - Alarm if the antenna gets stuck or the link is lost: beeps and a red window in front of everything.
 - Settings are kept with a backup copy, and the log for 7 days. To start afresh, delete both `axerotor_f4gop.json` **and** `axerotor_f4gop.secours.json`.
 - Satellite tracking ends with STOP, any other command, or the first alarm. It can start the antenna by itself at the planned time.
+- **Face the wind when idle** also starts the antenna by itself. Before climbing the tower, set it to No and switch off the controller.
 - **Always watch your antenna** and stay within reach of the controller. This program comes without any warranty.
 
 ### Support AxeRotor
