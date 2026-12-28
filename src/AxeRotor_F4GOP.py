@@ -7409,7 +7409,11 @@ def autotest(rapport):
         try:
             for taille, attendu in (("1180x780", False), ("805x250", False), ("240x260", True)):
                 a.geometry(taille)
+                fin = time.monotonic() + 10
                 laisser(0.3)
+                while (a.attente or "%dx%d" % (a.toile.winfo_width(), a.toile.winfo_height()) != taille) \
+                        and time.monotonic() < fin:     # sur un PC lent, le dessin peut venir plus tard
+                    laisser(0.1)
                 a.toile.dtag("current", "bouton")       # la souris peut etre sur un bouton
                 clic = tk.Event()
                 clic.x_root = clic.y_root = 0
