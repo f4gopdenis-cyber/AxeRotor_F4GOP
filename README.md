@@ -4,7 +4,7 @@
 
 **Programme Windows et Linux pour piloter un ou deux rotors d'antenne.** — [English below](#english)
 
-📘 **[Notice d'utilisation (PDF, 20 pages)](docs/AxeRotor_F4GOP_Notice.pdf)** · [Nouveautés](CHANGELOG.md)
+📘 **[Notice d'utilisation (PDF, 20 pages)](docs/AxeRotor_F4GOP_Notice.pdf)** · [User guide in English (PDF)](docs/AxeRotor_F4GOP_User_Guide.pdf) · [Nouveautés](CHANGELOG.md)
 
 ![Fenêtre principale](docs/fenetre.png)
 
@@ -181,7 +181,7 @@ Licence [GNU GPL v3](LICENSE). Composants tiers : [THIRD_PARTY.md](THIRD_PARTY.m
 
 ## English
 
-**Windows and Linux program to control one or two antenna rotators.** — [User guide (PDF, in French)](docs/AxeRotor_F4GOP_Notice.pdf)
+**Windows and Linux program to control one or two antenna rotators.** — 📘 **[User guide (PDF, 20 pages)](docs/AxeRotor_F4GOP_User_Guide.pdf)**
 
 ![Main window](docs/window.png)
 
