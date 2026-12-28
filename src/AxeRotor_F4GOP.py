@@ -6241,7 +6241,7 @@ class Appli(tk.Tk, DessinRadio):
                 "protocole": liste(p, 6, "Protocole", r["protocole"], PROTOCOLES,
                                    "le même que dans PstRotator"),
                 "course": liste(p, 7, "Course du rotor (°)", r["course"], (360, 450)),
-                "butee": liste(p, 8, "Butée", r["butee"], ("Nord", "Sud"), "trait rouge sur la carte"),
+                "butee": liste(p, 8, "Butée", r["butee"], ("Nord", "Sud"), "bout de la course du rotor"),
                 "decalage1": saisie(p, 9, "Décalage antenne 1 (°)", r["decalage1"],
                                     "par rapport au rotor, de -180 à +180"),
                 "decalage2": saisie(p, 10, "Décalage antenne 2 (°)", r["decalage2"],
