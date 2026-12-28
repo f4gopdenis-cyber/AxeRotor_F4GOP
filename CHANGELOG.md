@@ -1,5 +1,13 @@
 # Nouveautés
 
+## Version 0.45
+- **Traductions relues** dans les six autres langues (anglais, allemand, espagnol, italien, russe, chinois), avec le vocabulaire des radioamateurs. Les phrases ambiguës ou maladroites ont été corrigées.
+- La plupart des messages d'erreur des réglages restaient en anglais : ils sont maintenant traduits. Les lignes techniques du Journal restent en anglais.
+- Dans les **Options avancées**, l'aide de **Butée** ne parle plus d'un trait rouge que la carte ne dessine pas.
+- Une erreur dans votre langue ? Écrivez-moi : f4gop.denis@gmail.com
+
+*Translations reviewed in all six other languages (English, German, Spanish, Italian, Russian, Chinese), using amateur radio vocabulary. Most error messages in the settings were still in English and are now translated; technical lines in the Log stay in English. Found a mistake in your language? Write to f4gop.denis@gmail.com*
+
 ## Version 0.44
 - **Rafales à votre locator** : la valeur sous l'heure porte maintenant votre locator (par exemple « JN18DU : rafales 41 km/h »). C'est elle qui sert à l'alerte de vent fort ; la case météo, elle, donne le temps de la ville choisie.
 - **Ces rafales se voient aussi dans les petites fenêtres**, quand l'alerte de vent est activée : dans la barre de titre du bandeau, à la suite de la version, à côté des liens dans la colonne, et sur la ligne du bas dans la toute petite fenêtre.

@@ -69,7 +69,7 @@ try:                                # dessin de la fenetre
 except ImportError:
     Image = None
 
-VERSION = "0.44"
+VERSION = "0.45"
 DOSSIER = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else sys.argv[0]))
 FICHIER_CONFIG = os.path.join(DOSSIER, "axerotor_f4gop.json")
 # Reglages des versions 0.1 a 0.16, quand le programme s'appelait Rotors F4GOP
@@ -6241,7 +6241,7 @@ class Appli(tk.Tk, DessinRadio):
                 "protocole": liste(p, 6, "Protocole", r["protocole"], PROTOCOLES,
                                    "le même que dans PstRotator"),
                 "course": liste(p, 7, "Course du rotor (°)", r["course"], (360, 450)),
-                "butee": liste(p, 8, "Butée", r["butee"], ("Nord", "Sud"), "trait rouge sur la carte"),
+                "butee": liste(p, 8, "Butée", r["butee"], ("Nord", "Sud"), "bout de la course du rotor"),
                 "decalage1": saisie(p, 9, "Décalage antenne 1 (°)", r["decalage1"],
                                     "par rapport au rotor, de -180 à +180"),
                 "decalage2": saisie(p, 10, "Décalage antenne 2 (°)", r["decalage2"],
@@ -7613,13 +7613,18 @@ def autotest(rapport):
                 os.path.join(os.environ["AXEROTOR_CAPTURE"], "telephone.png"))
         reponses = queue.Queue()
 
-        def demander(corps=None):
+        def envoyer(corps=None):
             import urllib.request
+            with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(urllib.request.Request(
+                    "http://127.0.0.1:%d/%s" % (a.serveur_tel.port, "ordre" if corps else "etat"),
+                    json.dumps(corps).encode() if corps else None, {"X-Code": a.config_["tel_code"]}), timeout=5) as r:
+                return json.loads(r.read().decode())
+
+        def demander(corps=None):
             try:
-                with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(urllib.request.Request(
-                        "http://127.0.0.1:%d/%s" % (a.serveur_tel.port, "ordre" if corps else "etat"),
-                        json.dumps(corps).encode() if corps else None, {"X-Code": a.config_["tel_code"]}), timeout=5) as r:
-                    reponses.put(json.loads(r.read().decode()))
+                if corps and "heure" in corps:      # l'heure du moment : sur un PC lent, l'ecran peut se figer
+                    corps["heure"] = envoyer()["heure"]     # plus de 3 s, et l'ordre serait refuse, en retard
+                reponses.put(envoyer(corps))
             except Exception as e:
                 reponses.put({"erreur": str(e)})
 
