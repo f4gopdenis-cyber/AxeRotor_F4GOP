@@ -2,7 +2,7 @@
 <!-- Source de docs/AxeRotor_F4GOP_User_Guide.pdf. Pour refaire le PDF, depuis ce dossier :
      python3 textes_en.py   (reprend les noms de boutons du programme)
      chromium --headless --no-pdf-header-footer --print-to-pdf=../AxeRotor_F4GOP_User_Guide.pdf notice_en.html -->
-<html lang="en"><head><meta charset="utf-8"><title>AxeRotor F4GOP 0.44: user guide</title>
+<html lang="en"><head><meta charset="utf-8"><title>AxeRotor F4GOP 0.45: user guide</title>
 <style>
 @page{size:A4;margin:0}
 *{box-sizing:border-box}
@@ -33,7 +33,7 @@ a{color:#1a4fa8}
 <section class="p couv">
 <img class="l" src="../logo.png" alt="">
 <h1>AxeRotor F4GOP</h1>
-<div class="s">User guide, version 0.44</div>
+<div class="s">User guide, version 0.45</div>
 <img src="en/main.jpg" alt="Main window">
 <div class="b"><span>Antenna rotator control<br>for Windows and Linux</span><span style="text-align:right">Denis, F4GOP<br>December 2026</span></div>
 </section>
@@ -67,7 +67,7 @@ a{color:#1a4fa8}
 <h2>What AxeRotor does</h2>
 <p>AxeRotor controls one or two rotators from a world map centred on your station. It finds the azimuth of another station from its callsign or locator, tracks amateur satellites and the Moon, corrects Doppler on 10 radio models and takes commands from your logging software. It also shows the weather and warns you of strong wind. A phone can act as a remote control.</p>
 <p>The pictures in this guide were taken in simulation, with an example locator (JN18DU) and made-up satellite passes, radio and weather.</p>
-<footer><span>AxeRotor F4GOP 0.44</span><span>2</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.45</span><span>2</span></footer></section>
 
 <section class="p" id="i">
 <h1>Installing AxeRotor</h1>
@@ -89,7 +89,7 @@ a{color:#1a4fa8}
 <p>AxeRotor looks for a new version when it starts, then every 6 hours. A banner tells you, and one click installs it. Your settings and your logo are kept. You can also right-click in the window, then choose <b data-fr="Rechercher une mise à jour">Check for updates</b>.</p>
 <h2>Trying it without an antenna</h2>
 <p>In <b data-fr="Réglages">Settings</b> → <b data-fr="Options avancées">Advanced options</b> → <b data-fr="Général">General</b>, set <b data-fr="Simulation (essai sans antenne)">Simulation (test without antenna)</b> to “<span data-fr="Oui">Yes</span>”. Everything works on screen, but no antenna moves. Set it back to “<span data-fr="Non">No</span>” to control your rotator.</p>
-<footer><span>AxeRotor F4GOP 0.44</span><span>3</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.45</span><span>3</span></footer></section>
 
 <section class="p" id="b">
 <h1>Connecting a rotator</h1>
@@ -111,7 +111,7 @@ a{color:#1a4fa8}
 <tr><td>Yaesu G-5500 and G-5500DC with GS-232A, GS-232B or ERC set to GS-232</td><td>With a simulated controller only</td></tr>
 <tr><td>Hamlib NET rotctl, over the network</td><td>With Hamlib's dummy rotator only</td></tr>
 <tr><td>HyGain DCU-1, DCU-2 / DCU-3, Green Heron RT-21, Rotor-EZ, ERC DF9GR, SPID RAK / RAU, SPID RAS / BIG-RAS, M2 RC2800, Easycom 1 and 2, Radant AZ-1, SARtek</td><td>Untested: reports are welcome</td></tr></table>
-<footer><span>AxeRotor F4GOP 0.44</span><span>4</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.45</span><span>4</span></footer></section>
 
 <section class="p" id="t">
 <h1>Rotating the antenna</h1>
@@ -136,7 +136,7 @@ a{color:#1a4fa8}
 <li>An alarm sounds if the antenna gets stuck or the connection is lost (page 16).</li>
 <li>It sends a stop if the antenna has not moved for 8 seconds, or if its position is lost while rotating.</li>
 <li>If it shows <b data-fr="TOURNE ENCORE APRÈS LE STOP : coupe au boîtier !" data-fin=":">STILL TURNING AFTER STOP</b> or <b data-fr="STOP NON ENVOYÉ : " data-fin=":">STOP NOT SENT</b>, switch off the controller at once.</li></ul>
-<footer><span>AxeRotor F4GOP 0.44</span><span>5</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.45</span><span>5</span></footer></section>
 
 <section class="p" id="e">
 <h1>Azimuth and elevation</h1>
@@ -152,7 +152,7 @@ a{color:#1a4fa8}
 <li>Use <b>− 5°</b>, <b>+ 5°</b> and the 0°, 45° and 90° buttons.</li>
 <li>In the main box, <b>290/45</b> gives the azimuth and the elevation, and <b>/45</b> the elevation only.</li></ul>
 <p>STOP stops both axes. The limits and the park position are set in <b data-fr="Options avancées">Advanced options</b> → <b data-fr="Élévation">Elevation</b>.</p>
-<footer><span>AxeRotor F4GOP 0.44</span><span>6</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.45</span><span>6</span></footer></section>
 
 <section class="p" id="s">
 <h1>Tracking a satellite</h1>
@@ -166,11 +166,11 @@ a{color:#1a4fa8}
 <h2>With which rotator?</h2>
 <ul><li><b>Azimuth and elevation:</b> full tracking. With 0 to 180°, the antenna goes over the top when that avoids a full turn at the end stop.</li>
 <li><b>Azimuth only:</b> mostly suitable for low passes.</li></ul>
-<footer><span>AxeRotor F4GOP 0.44</span><span>7</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.45</span><span>7</span></footer></section>
 
 <section class="p">
 <h1>Choosing the passes</h1>
-<p>Click <b data-fr="Tout voir">See all</b>, or <b data-fr="Passages">Passes</b> once a radio is set up, to see the passes of the next 24 hours. Times are in UTC.</p>
+<p>Click <b data-fr="Tout voir">Show all</b>, or <b data-fr="Passages">Passes</b> once a radio is set up, to see the passes of the next 24 hours. Times are in UTC.</p>
 <figure><img src="en/passes.jpg" alt="Satellites window" style="width:150mm;margin:0 auto"><figcaption style="text-align:center">The Satellites window: click <span data-fr="Suivre">Track</span> to book a pass.</figcaption></figure>
 <ul><li><b data-fr="Mes satellites">My satellites</b>: click to tick or untick, right-click to remove. At first: the Moon, ISS, SO-50, RS-44, AO-7, FO-29, JO-97, AO-123, AO-73 and AO-91.</li>
 <li><b data-fr="Ajouter un satellite">Add a satellite</b>: by its name, or by its catalogue number (NORAD).</li>
@@ -180,7 +180,7 @@ a{color:#1a4fa8}
 <li>Orbits come from <a href="https://celestrak.org/">CelesTrak</a>, once a day. Without Internet, the last ones received can be used for another 30 days.</li></ul>
 <h2>What AxeRotor does not do</h2>
 <p>It does not track very high satellites, which take more than 225 minutes to go round the Earth.</p>
-<footer><span>AxeRotor F4GOP 0.44</span><span>8</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.45</span><span>8</span></footer></section>
 
 <section class="p" id="l">
 <h1>Tracking the Moon</h1>
@@ -192,7 +192,7 @@ a{color:#1a4fa8}
 <li><b>Distance</b> of the Moon, and <b>loss due to distance</b>.</li>
 <li><b>Next rise</b>, with its maximum elevation.</li></ul>
 <p>Everything is calculated in the program, without Internet. The PC clock and your locator must be right.</p>
-<footer><span>AxeRotor F4GOP 0.44</span><span>9</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.45</span><span>9</span></footer></section>
 
 <section class="p" id="r">
 <h1>Radio and Doppler</h1>
@@ -201,10 +201,10 @@ a{color:#1a4fa8}
 <figure><img src="en/radio.jpg" alt="Radio and Doppler window"><figcaption>The Radio and Doppler window, with the satellite frequencies.</figcaption></figure>
 <h2>Setting up the radio, just once</h2>
 <ol><li>Right-click in the window, then choose <b data-fr="Radio et Doppler">Radio and Doppler</b>.</li>
-<li>Choose the model and the port. The speed can stay on <span data-fr="Automatique">Automatic</span>.</li>
+<li>Choose the model and the port. <b data-fr="Vitesse">Baud rate</b> can stay on <span data-fr="Automatique">Automatic</span>.</li>
 <li>Click <b data-fr="Essayer la radio">Test the radio</b>. The test checks that receive and transmit can both be set, then puts the radio back as it was. It does not transmit.</li></ol>
 <p>Close any other program that uses the radio.</p>
-<footer><span>AxeRotor F4GOP 0.44</span><span>10</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.45</span><span>10</span></footer></section>
 
 <section class="p">
 <h1>The 10 supported radios</h1>
@@ -227,7 +227,7 @@ a{color:#1a4fa8}
 <ul><li><b>IC-9700, IC-9100, IC-910H and TS-2000:</b> satellite mode. MAIN receives, SUB transmits.</li>
 <li><b>IC-7000, IC-7100, IC-7110 and FT-991A:</b> split. VFO A receives, VFO B transmits.</li>
 <li><b>FTX-1:</b> split. MAIN receives, SUB transmits.</li></ul>
-<footer><span>AxeRotor F4GOP 0.44</span><span>11</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.45</span><span>11</span></footer></section>
 
 <section class="p">
 <h1>Doppler during a pass</h1>
@@ -244,13 +244,13 @@ a{color:#1a4fa8}
 <p>Those of 9 satellites are already filled in, from the <a href="https://www.amsat.org/linear-satellite-frequency-summary/">AMSAT</a> lists: ISS, SO-50, RS-44, AO-7, FO-29, JO-97, AO-123, AO-73 and AO-91. They can change: check them before a pass.</p>
 <p>Click a line to correct it, or to fill in a satellite you have added. You can enter a frequency or a band, the mode, whether the band is inverting, and the tone. <b data-fr="Valeurs d&#x27;origine">Default values</b> restores the program's own values.</p>
 <h2>Correcting more or less often</h2>
-<p><b data-fr="Corriger à partir d&#x27;un écart de">Correct from a difference of</b> sets the shift from which the radio is corrected: 50 Hz in SSB and 500 Hz in FM by default.</p>
+<p><b data-fr="Corriger à partir d&#x27;un écart de">Correct when off by</b> sets the shift from which the radio is corrected: 50 Hz in SSB and 500 Hz in FM by default.</p>
 <h2>Messages</h2>
 <table><tr><th style="width:40%">Message</th><th>What to do</th></tr>
 <tr><td>“<span data-fr="Pas de réponse">No answer</span>”</td><td>Check the cable, the port, the speed and, for an Icom, the CI&#8209;V address.</td></tr>
 <tr><td>“<span data-fr="En émission : relâche le micro">Transmitting: release the PTT</span>”</td><td>AxeRotor waits until you stop transmitting before it sets the radio.</td></tr>
-<tr><td>“<span data-fr="La radio ne réagit pas comme prévu. N&#x27;utilise pas le Doppler, et copie le Journal." data-fin=".">The radio does not react as expected</span>”</td><td>Do not use Doppler, and send the Log.</td></tr></table>
-<footer><span>AxeRotor F4GOP 0.44</span><span>12</span></footer></section>
+<tr><td>“<span data-fr="La radio ne réagit pas comme prévu. N&#x27;utilise pas le Doppler, et copie le Journal." data-fin=".">The radio is not responding as expected</span>”</td><td>Do not use Doppler, and send the Log.</td></tr></table>
+<footer><span>AxeRotor F4GOP 0.45</span><span>12</span></footer></section>
 
 <section class="p" id="p">
 <h1>AxeRotor on your phone</h1>
@@ -264,11 +264,11 @@ a{color:#1a4fa8}
 <div class="att"><p><b>Check that nobody is on the tower before rotating.</b> Wi-Fi can drop: the controller's own stop remains the real safety. Tested in simulation only.</p></div>
 <ul><li><b>STOP</b> stops all the rotators. If it is not confirmed, the page says so: stop at the controller.</li>
 <li>If the connection to the PC is lost, the page shows it in red.</li>
-<li>A rotation command that arrives too late is refused.</li>
+<li>A rotation command that arrives too late is rejected.</li>
 <li><b data-fr="Descente du mât">Lower the mast</b> brings the antenna back to a saved position: see the next page.</li>
 <li>The page is off by default and protected by a code. <b data-fr="Changer le code">Change the code</b> replaces it.</li>
 <li>AxeRotor must stay open on the PC.</li></ul>
-<footer><span>AxeRotor F4GOP 0.44</span><span>13</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.45</span><span>13</span></footer></section>
 
 <section class="p" id="m">
 <h1>Lowering the mast</h1>
@@ -284,7 +284,7 @@ a{color:#1a4fa8}
 <li>Wait for the message <b data-fr="En place : coupe le boîtier avant de toucher au mât" data-fin=":">In place</b>, then switch off the controller.</li></ol>
 <p>Each rotator has its own position, separate from the park position. To change it, save another one. Only the azimuth is saved, not the elevation.</p>
 <p>On the PC, once the position is saved: right-click in the window, then choose <b data-fr="Descente du mât">Lower the mast</b>.</p>
-<footer><span>AxeRotor F4GOP 0.44</span><span>14</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.45</span><span>14</span></footer></section>
 
 <section class="p" id="a">
 <h1>Changing the look</h1>
@@ -296,7 +296,7 @@ a{color:#1a4fa8}
 <h2>Small window</h2>
 <div style="display:grid;grid-template-columns:3.1fr 1fr;gap:5mm;align-items:start"><img src="en/wide.jpg" alt="Wide window"><img src="en/mini.jpg" alt="Very small window"></div>
 <p style="margin-top:3mm">Shrink the window: it becomes a banner with all the controls, then a map with the azimuth and STOP. In that very small window, the directions and <span data-fr="Park">Park</span> are in the right-click menu. <b data-fr="Toujours au-dessus">Always on top</b> keeps it visible in front of your logging software. <b data-fr="Taille normale">Normal size</b> puts it back to its original size.</p>
-<footer><span>AxeRotor F4GOP 0.44</span><span>15</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.45</span><span>15</span></footer></section>
 
 <section class="p" id="j">
 <h1>Alarm, settings and log</h1>
@@ -309,7 +309,7 @@ a{color:#1a4fa8}
 <p>AxeRotor also keeps a backup copy, <code>axerotor_f4gop.secours.json</code>. If the first file is damaged, for example by a power cut, the backup is used automatically. To start afresh, close AxeRotor and delete both files.</p>
 <h2>The log</h2>
 <p>The <b data-fr="Journal">Log</b> button shows what AxeRotor has sent and received. The last 7 days are kept in the <code>journaux</code> folder, next to the program: click <b data-fr="Jours précédents">Previous days</b> to open it.</p>
-<footer><span>AxeRotor F4GOP 0.44</span><span>16</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.45</span><span>16</span></footer></section>
 
 <section class="p" id="v">
 <h1>Strong wind warning</h1>
@@ -328,7 +328,7 @@ a{color:#1a4fa8}
 <tr><td><span data-fr="Rafales à partir de (km/h)">Gusts from (km/h)</span></td><td>20 to 200, 60 by default</td></tr>
 <tr><td><span data-fr="Prévenir à l&#x27;avance (heures)">Warn ahead (hours)</span></td><td>0, 1, 3 or 6, 3 by default. 0 = current wind only</td></tr>
 <tr><td><span data-fr="Rappel après « Plus tard » (heures)">Remind after “Later” (hours)</span></td><td>1, 2, 4 or 12, 1 by default</td></tr></table>
-<footer><span>AxeRotor F4GOP 0.44</span><span>17</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.45</span><span>17</span></footer></section>
 
 <section class="p" id="w">
 <h1>Local weather</h1>
@@ -350,7 +350,7 @@ a{color:#1a4fa8}
 <ul><li><b>Weather and warning:</b> only a position rounded to 0.1 degree (about 10 km), every 15 minutes. Nothing if both are off.</li>
 <li><b>City search:</b> the name you type and the program's language, when you click <b data-fr="Rechercher">Search</b> or press Enter.</li>
 <li>Never your callsign or your locator.</li></ul></div>
-<footer><span>AxeRotor F4GOP 0.44</span><span>18</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.45</span><span>18</span></footer></section>
 
 <section class="p" id="o">
 <h1>Other software and advanced options</h1>
@@ -368,19 +368,19 @@ a{color:#1a4fa8}
 <tr><td><span data-fr="Vent">Wind</span></td><td>Strong wind warning (page 17).</td></tr>
 <tr><td><span data-fr="Météo">Weather</span></td><td>City or locator, placement, opacity, colour and what is shown (page 18).</td></tr></table>
 <div class="note"><p><b>To check before the first rotation:</b> the rotation range (360 or 450°) and the end stop (north or south) must match your rotator.</p></div>
-<footer><span>AxeRotor F4GOP 0.44</span><span>19</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.45</span><span>19</span></footer></section>
 
 <section class="p" id="d">
 <h1>Troubleshooting</h1>
 <table><tr><th style="width:38%">Message or problem</th><th>What to do</th></tr>
 <tr><td>The controller does not answer</td><td>Check that it is switched on, that the COM port is the right one and that no other program is using it.</td></tr>
 <tr><td>“<span data-fr="Ferme PstRotator, puis clique ici">Close PstRotator, then click here</span>”</td><td>Another program is using the UDP ports. Close it, then click the message.</td></tr>
-<tr><td>“<span data-fr="Le boîtier répond, mais ne donne que l&#x27;azimut. Vérifie qu&#x27;il est réglé en azimut + élévation, ou mets Élévation sur « Non »." data-fin=".">The controller answers, but only gives the azimuth</span>”</td><td>Set the interface to azimuth and elevation, or set <span data-fr="Élévation">Elevation</span> to “<span data-fr="Non">No</span>”.</td></tr>
-<tr><td>“<span data-fr="Azimut %d° refusé : hors limites">Azimuth …° refused: outside the limits</span>”</td><td>Check the rotation range, the end stop and the rotator limits in the advanced options.</td></tr>
-<tr><td>“<span data-fr="NE BOUGE PLUS à %d° (demandé %d°)" data-fin="A">NOT MOVING</span>”</td><td>The stop has been sent and the alarm sounds. Check the antenna, the cables and the brake before trying again.</td></tr>
+<tr><td>“<span data-fr="Le boîtier répond, mais ne donne que l&#x27;azimut. Vérifie qu&#x27;il est réglé en azimut + élévation, ou mets Élévation sur « Non »." data-fin=".">The controller answers, but only reports the azimuth</span>”</td><td>Set the interface to azimuth and elevation, or set <span data-fr="Élévation">Elevation</span> to “<span data-fr="Non">No</span>”.</td></tr>
+<tr><td>“<span data-fr="Azimut %d° refusé : hors limites">Azimuth …° rejected: outside the limits</span>”</td><td>Check the rotation range, the end stop and the rotator limits in the advanced options.</td></tr>
+<tr><td>“<span data-fr="NE BOUGE PLUS à %d° (demandé %d°)" data-fin="A">STUCK</span>”</td><td>The stop has been sent and the alarm sounds. Check the antenna, the cables and the brake before trying again.</td></tr>
 <tr><td>The antenna rotates, but the azimuth shown is wrong</td><td>Check the calibration of the controller, then the antenna offset in the advanced options.</td></tr>
 <tr><td>The phone page does not open</td><td>Check that the phone is on the Wi-Fi of the same router, not on a guest network, and that Windows allows AxeRotor.</td></tr>
-<tr><td>“<span data-fr="Météo injoignable">Weather unreachable</span>” or “<span data-fr="Recherche impossible : pas de réponse" data-fin=":">Search failed</span>”</td><td>Check the Internet connection. Without a recent forecast, the wind warning cannot warn you.</td></tr>
+<tr><td>“<span data-fr="Météo injoignable">Weather unavailable</span>” or “<span data-fr="Recherche impossible : pas de réponse" data-fin=":">Search failed</span>”</td><td>Check the Internet connection. Without a recent forecast, the wind warning cannot warn you.</td></tr>
 <tr><td>No satellite pass</td><td>Check the PC clock, the locator, the Internet connection and the minimum elevation.</td></tr>
 <tr><td>“<span data-fr="SIMULATION : aucune antenne ne bouge" data-fin=":">SIMULATION</span>” stays on screen</td><td>Set the simulation to “<span data-fr="Non">No</span>” in <span data-fr="Options avancées">Advanced options</span> → <span data-fr="Général">General</span>, or connect a rotator.</td></tr></table>
 <h2>Getting help</h2>
@@ -391,5 +391,5 @@ a{color:#1a4fa8}
 <h2>Licence</h2>
 <p>AxeRotor is free software, under the GNU GPL v3 licence. Among others, it uses Hamlib, the Natural Earth outlines, NASA images, CelesTrak orbits and Open-Meteo.com forecasts (CC BY 4.0), with GeoNames cities. Details are in the THIRD_PARTY file, next to the program. The names of other programs and brands belong to their owners.</p>
 <p style="margin-top:4mm">73, Denis F4GOP</p>
-<footer><span>AxeRotor F4GOP 0.44</span><span>20</span></footer></section>
+<footer><span>AxeRotor F4GOP 0.45</span><span>20</span></footer></section>
 </body></html>

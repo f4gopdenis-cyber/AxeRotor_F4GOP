@@ -67,7 +67,7 @@ AxeRotor écoute sur les mêmes ports UDP que PstRotator : 12000 et 12040 pour l
 - Deuxième antenne décalée sur le même mât.
 - Fenêtre réductible jusqu'à un bandeau avec toutes les commandes.
 - 14 styles (dont 8 néon), 7 aiguilles, 5 formes et 3 tailles de boutons, couleurs et polices au choix. Tout se règle par un clic droit dans la fenêtre.
-- Français, anglais, allemand, espagnol, italien, russe, chinois. Les traductions sont automatiques : corrections bienvenues.
+- Français, anglais, allemand, espagnol, italien, russe, chinois. Les traductions ont été relues, mais pas encore par des OM de chaque pays : corrections bienvenues.
 
 ![Bandeau](docs/bandeau.png)
 ![Formes des boutons](docs/boutons.jpg)
@@ -240,7 +240,7 @@ Type a **callsign** in the box: AxeRotor shows azimuth and distance, then turns 
 
 ### Satellites
 
-Click **Satellites**, choose one, then **TRACK**: the antenna moves into place 2 minutes before the satellite rises, follows it, then parks. **See all** lists the passes of the next 24 hours, your satellites (click to tick, right-click to remove) and the tracking options. Works with azimuth + elevation or azimuth-only rotators; tested in simulation only. Your PC clock and locator must be right. Orbits come from [CelesTrak](https://celestrak.org/) once a day.
+Click **Satellites**, choose one, then **TRACK**: the antenna moves into place 2 minutes before the satellite rises, follows it, then parks. **Show all** lists the passes of the next 24 hours, your satellites (click to tick, right-click to remove) and the tracking options. Works with azimuth + elevation or azimuth-only rotators; tested in simulation only. Your PC clock and locator must be right. Orbits come from [CelesTrak](https://celestrak.org/) once a day.
 
 **Moon (EME):** click **Moon**, then **TRACK**. The antenna follows the Moon in 1° steps from rise to set. No Internet needed; tested in simulation only.
 
@@ -301,4 +301,4 @@ Thank you! — 73, Denis F4GOP
 
 Denis, F4GOP (IN98QR) — f4gop.denis@gmail.com. If something goes wrong: **Log → Copy all**, and send me the text.
 
-The translations are automatic: corrections are welcome. Licence: [GNU GPL v3](LICENSE).
+The translations have been reviewed, but not yet by native-speaking hams: corrections are welcome. Licence: [GNU GPL v3](LICENSE).
