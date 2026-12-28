@@ -7613,13 +7613,18 @@ def autotest(rapport):
                 os.path.join(os.environ["AXEROTOR_CAPTURE"], "telephone.png"))
         reponses = queue.Queue()
 
-        def demander(corps=None):
+        def envoyer(corps=None):
             import urllib.request
+            with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(urllib.request.Request(
+                    "http://127.0.0.1:%d/%s" % (a.serveur_tel.port, "ordre" if corps else "etat"),
+                    json.dumps(corps).encode() if corps else None, {"X-Code": a.config_["tel_code"]}), timeout=5) as r:
+                return json.loads(r.read().decode())
+
+        def demander(corps=None):
             try:
-                with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(urllib.request.Request(
-                        "http://127.0.0.1:%d/%s" % (a.serveur_tel.port, "ordre" if corps else "etat"),
-                        json.dumps(corps).encode() if corps else None, {"X-Code": a.config_["tel_code"]}), timeout=5) as r:
-                    reponses.put(json.loads(r.read().decode()))
+                if corps and "heure" in corps:      # l'heure du moment : sur un PC lent, l'ecran peut se figer
+                    corps["heure"] = envoyer()["heure"]     # plus de 3 s, et l'ordre serait refuse, en retard
+                reponses.put(envoyer(corps))
             except Exception as e:
                 reponses.put({"erreur": str(e)})
 
