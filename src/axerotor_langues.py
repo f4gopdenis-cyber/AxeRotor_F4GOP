@@ -1297,14 +1297,14 @@ _T = {
     "Rappel après « Plus tard » (heures)": ("Remind after “Later” (hours)", "Erinnern nach „Später“ (Stunden)",
                                             "Recordar tras «Más tarde» (horas)", "Ricorda dopo «Più tardi» (ore)",
                                             "Напомнить после «Позже» (часы)", "“稍后”之后再提醒（小时）"),
-    "L'antenne ne bouge jamais toute seule : c'est toi qui cliques sur « Mettre au parking ».\n"
+    "Cette alerte ne fait pas bouger l'antenne : c'est toi qui cliques sur « Mettre au parking ».\n"
     "L'azimut de parking se règle dans l'onglet du rotor.": (
-        "The antenna never moves on its own: it only parks when you click “Park the antenna”.\nThe park azimuth is set in the rotator tab.",
-        "Die Antenne bewegt sich nie von selbst: Sie parkt erst, wenn du auf „Antenne parken“ klickst.\nDer Parkazimut wird im Tab des Rotors eingestellt.",
-        "La antena nunca se mueve sola: solo se aparca cuando haces clic en «Aparcar la antena».\nEl azimut de aparcamiento se ajusta en la pestaña del rotor.",
-        "L'antenna non si muove mai da sola: si parcheggia solo quando clicchi su «Parcheggia l'antenna».\nL'azimut di parcheggio si imposta nella scheda del rotore.",
-        "Антенна никогда не движется сама: она паркуется, только когда вы нажмёте «Парковать антенну».\nАзимут парковки задаётся на вкладке ротора.",
-        "天线不会自行转动：只有您点击“停放天线”后才会停放。\n停放方位角在旋转器选项卡中设置。"),
+        "This warning does not move the antenna: it only parks when you click “Park the antenna”.\nThe park azimuth is set in the rotator tab.",
+        "Diese Warnung bewegt die Antenne nicht: Sie parkt erst, wenn du auf „Antenne parken“ klickst.\nDer Parkazimut wird im Tab des Rotors eingestellt.",
+        "Este aviso no mueve la antena: solo se aparca cuando haces clic en «Aparcar la antena».\nEl azimut de aparcamiento se ajusta en la pestaña del rotor.",
+        "Questo avviso non muove l'antenna: si parcheggia solo quando clicchi su «Parcheggia l'antenna».\nL'azimut di parcheggio si imposta nella scheda del rotore.",
+        "Это предупреждение не двигает антенну: она паркуется, только когда вы нажмёте «Парковать антенну».\nАзимут парковки задаётся на вкладке ротора.",
+        "此提醒不会转动天线：只有您点击“停放天线”后才会停放。\n停放方位角在旋转器选项卡中设置。"),
     "Vent fort, rafales": (
         "Strong wind, gusts", "Starker Wind, Böen", "Viento fuerte, rachas", "Vento forte, raffiche",
         "Сильный ветер, порывы", "大风，阵风"),
@@ -1400,6 +1400,59 @@ _T = {
         "预报来自 Open-Meteo.com，每 15 分钟一次，针对您所在地区：请留有余量。\nAxeRotor 只发送取整到约 10 公里的位置，不含呼号。"),
     "Météo : réglage inconnu.": ("Weather: unknown setting.",),
     "%s  météo : pas de réponse (%s)": ("%s  weather: no answer (%s)",),
+    # --- antenne face au vent
+    "Antenne face au vent au repos": (
+        "Face the wind when idle",
+        "Im Leerlauf in den Wind drehen",
+        "Antena cara al viento en reposo",
+        "Antenna controvento a riposo",
+        "Антенна против ветра в простое",
+        "空闲时天线迎风"),
+    "Rotor inutilisé depuis (minutes)": (
+        "Rotator unused for (minutes)",
+        "Rotor unbenutzt seit (Minuten)",
+        "Rotor sin usar desde hace (minutos)",
+        "Rotore inutilizzato da (minuti)",
+        "Ротор не используется (минут)",
+        "旋转器未使用时间（分钟）"),
+    "⚠  L'antenne tourne toute seule, même si tu n'es pas là. Avant de monter au pylône ou de\ntoucher au mât : mets cette option sur Non et coupe le boîtier du rotor.": (
+        "⚠  The antenna turns on its own, even when you are away. Before climbing the tower or\ntouching the mast: set this option to No and switch off the rotator controller.",
+        "⚠  Die Antenne dreht sich von selbst, auch wenn du nicht da bist. Bevor du auf den Turm\nsteigst oder den Mast anfasst: diese Option auf Nein stellen und das Steuergerät ausschalten.",
+        "⚠  La antena gira sola, aunque no estés. Antes de subir a la torre o de tocar el mástil:\npon esta opción en No y apaga el controlador del rotor.",
+        "⚠  L'antenna gira da sola, anche se non ci sei. Prima di salire sul traliccio o di toccare\nil palo: metti questa opzione su No e spegni il controller del rotore.",
+        "⚠  Антенна вращается сама, даже когда вас нет. Прежде чем подниматься на мачту или\nтрогать её: выберите «Нет» и выключите блок управления ротором.",
+        "⚠  即使您不在，天线也会自行转动。登塔或接触天线杆之前：\n请将此选项设为“否”，并关闭旋转器控制器。"),
+    "Après un STOP ou une descente du mât, elle attend que tu te serves à nouveau du rotor.": (
+        "After a STOP or lowering the mast, it waits until you use the rotator again.",
+        "Nach einem STOP oder dem Absenken des Mastes wartet sie, bis du den Rotor wieder benutzt.",
+        "Después de un STOP o de bajar el mástil, espera a que vuelvas a usar el rotor.",
+        "Dopo uno STOP o l'abbassamento del palo, aspetta che tu usi di nuovo il rotore.",
+        "После STOP или опускания мачты она ждёт, пока вы снова не воспользуетесь ротором.",
+        "按下 STOP 或放倒天线杆后，天线会等到您再次使用旋转器。"),
+    "Face au vent dans %d s": (
+        "Facing the wind in %d s",
+        "In den Wind in %d s",
+        "Cara al viento en %d s",
+        "Controvento tra %d s",
+        "Против ветра через %d с",
+        "%d 秒后迎风"),
+    "Pas maintenant": ("Not now", "Nicht jetzt", "Ahora no", "Non ora", "Не сейчас", "暂不"),
+    "Désactiver": ("Turn off", "Ausschalten", "Desactivar", "Disattiva", "Отключить", "关闭此功能"),
+    "%s  ·  face au vent": (
+        "%s  ·  facing the wind",
+        "%s  ·  im Wind",
+        "%s  ·  cara al viento",
+        "%s  ·  controvento",
+        "%s  ·  против ветра",
+        "%s  ·  迎风"),
+    "%s  ·  face au vent en pause": (
+        "%s  ·  wind facing paused",
+        "%s  ·  Winddrehen pausiert",
+        "%s  ·  cara al viento en pausa",
+        "%s  ·  controvento in pausa",
+        "%s  ·  против ветра: пауза",
+        "%s  ·  迎风已暂停"),
+    "face au vent : %d°": ("facing the wind: %d°",),
 }
 
 _ORDRE = ("en", "de", "es", "it", "ru", "zh")

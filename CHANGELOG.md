@@ -1,5 +1,14 @@
 # Nouveautés
 
+## Version 0.46
+- **Antenne face au vent au repos** : quand le rotor n'a pas servi depuis un moment, l'antenne se met toute seule face au vent prévu à votre locator, puis suit le vent s'il tourne de 30° ou plus. À activer dans **Options avancées → Vent** (temps sans utiliser le rotor, rafales minimales). L'option est éteinte au départ.
+- Un message l'annonce 60 secondes avant, avec **Pas maintenant** et **Désactiver**.
+- L'antenne ne bouge pas pendant un suivi de satellite ou de la Lune, ni sans prévision récente. Après un STOP, une descente du mât ou une alarme, elle attend votre prochain ordre.
+- ⚠ **L'antenne tourne sans vous.** Avant de monter au pylône ou de toucher au mât, mettez cette option sur Non et coupez le boîtier du rotor.
+- Essayé seulement en simulation : vos retours sont les bienvenus.
+
+*Face the wind when idle: when the rotator has not been used for a while, the antenna turns on its own to face the wind forecast for your locator, then follows it when it shifts by 30° or more. Turn it on in Advanced options → Wind (idle time, minimum gusts); it is off by default. A message announces the move 60 seconds before, with Not now and Turn off. The antenna does not move while tracking a satellite or the Moon, or without a recent forecast. After a STOP, lowering the mast or an alarm, it waits for your next command. WARNING: the antenna turns without you. Before climbing the tower or touching the mast, set this option to No and switch off the rotator controller. Tested in simulation only: reports are welcome.*
+
 ## Version 0.45
 - **Traductions relues** dans les six autres langues (anglais, allemand, espagnol, italien, russe, chinois), avec le vocabulaire des radioamateurs. Les phrases ambiguës ou maladroites ont été corrigées.
 - La plupart des messages d'erreur des réglages restaient en anglais : ils sont maintenant traduits. Les lignes techniques du Journal restent en anglais.

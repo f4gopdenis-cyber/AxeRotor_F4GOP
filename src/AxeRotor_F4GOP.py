@@ -69,7 +69,7 @@ try:                                # dessin de la fenetre
 except ImportError:
     Image = None
 
-VERSION = "0.45"
+VERSION = "0.46"
 DOSSIER = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else sys.argv[0]))
 FICHIER_CONFIG = os.path.join(DOSSIER, "axerotor_f4gop.json")
 # Reglages des versions 0.1 a 0.16, quand le programme s'appelait Rotors F4GOP
@@ -138,6 +138,7 @@ CONFIG_DEFAUT = {
     "satellites": [[numero, nom, coche] for numero, nom, coche in satellites.CONNUS],
     "sat_mini": 10, "sat_avance": 2, "sat_fin": "Parking",
     "vent_alerte": False, "vent_seuil": 60, "vent_avance": 3, "vent_rappel": 1, "vent_bip": True,   # km/h, heures
+    "face_vent": False, "face_attente": 60, "face_mini": 20,        # antenne face au vent au repos : minutes, km/h
     "meteo": False, "meteo_lieu": None,                 # None = le locator ; sinon [nom, latitude, longitude]
     "meteo_place": "Automatique", "meteo_coins": {},    # coins : place de la case dans chaque disposition, de 0 a 1
     "meteo_fond": 30, "meteo_couleur": "",              # opacite en %, "" = celle du style
@@ -158,6 +159,7 @@ METEO_VOIR = {"icone": "Temps (icône)", "temperature": "Température", "vent": 
 ONGLET_METEO = 7        # sa place dans les options avancees
 METEO_PLACES = ("Automatique", "Libre (à la souris)", "Ligne en bas")
 VENT_AVANCE, VENT_RAPPEL = (0, 1, 3, 6), (1, 2, 4, 12)
+FACE_ATTENTE, FACE_MINI = (15, 30, 60, 120, 240), (0, 10, 20, 30, 40)
 DON = "https://www.paypal.com/paypalme/F4GOP"
 
 # Endroits des memoires d'origine : leur azimut est calcule depuis le locator de l'OM.
@@ -1203,6 +1205,7 @@ def verifier_config(c):
     entier(c["vent_seuil"], 20, 200, tr("Vent fort, rafales"))
     if c["vent_avance"] not in VENT_AVANCE or c["vent_rappel"] not in VENT_RAPPEL \
             or not isinstance(c["vent_alerte"], bool) or not isinstance(c["vent_bip"], bool) \
+            or not isinstance(c["face_vent"], bool) or c["face_attente"] not in FACE_ATTENTE or c["face_mini"] not in FACE_MINI \
             or not isinstance(c["meteo"], bool):
         raise ValueError(tr("Vent fort : réglage inconnu."))
     lieu, nombres = c["meteo_lieu"], (int, float)
@@ -2063,6 +2066,8 @@ class Rotor:
         self.el = self.el_vise = None       # elevation, et celle demandee
         self.suivi = None                   # Poursuite d'un satellite
         self.repos = (None, 0)              # derniere position, et depuis quand elle ne change plus
+        self.t_usage, self.tenu = time.monotonic(), False   # dernier usage ; tenu : a laisser la jusqu'au prochain ordre
+        self.face, self.t_face, self.va_face = None, 0, False   # azimut pris face au vent, depuis quand, en route
 
     def appliquer(self, reglages):
         self.reglages = reglages
@@ -2074,6 +2079,7 @@ class Rotor:
     def changer_antenne(self):
         self.antenne = self.reglages["antenne"] = 3 - self.antenne
         self.cap_vise = None
+        self.utiliser()
 
     def ecart_antennes(self):
         """Decalage de l'antenne 2 par rapport a l'antenne 1, ou None."""
@@ -2141,8 +2147,13 @@ class Rotor:
         if getattr(self.moteur, "alarme", ""):
             self.moteur.alarme = ""
 
+    def utiliser(self, tenu=False):
+        """Le rotor vient de servir. tenu : l'antenne ne se mettra pas face au vent avant le prochain ordre."""
+        self.t_usage, self.tenu, self.face, self.va_face = time.monotonic(), tenu, None, False
+
     def lacher(self):
         """Un ordre donne a la main, ou par un autre logiciel, met fin a la poursuite."""
+        self.utiliser()
         if self.suivi:
             self.suivi.note(tr("suivi arrêté par un autre ordre"))
             self.suivi = None
@@ -2260,12 +2271,14 @@ class Rotor:
             self.dire(tr("Position non enregistrée : l'antenne doit être arrêtée"), ROUGE)
             return
         self.reglages["descente"] = round(self.az - self.decalage()) % 360
+        self.utiliser(tenu=True)
         self.appli.enregistrer()
         self.dire(tr("Descente du mât : %d° enregistré") % self.cap_descente(), VERT)
 
     def descendre(self):
         if self.reglages["descente"] is not None:
             self.aller(self.cap_descente())
+            self.utiliser(tenu=True)        # quelqu'un va peut-etre toucher au mat
 
     def parquer(self, suivi=False):
         el = self.reglages["el_parking"] if self.reglages["elevation"] else None
@@ -2281,6 +2294,7 @@ class Rotor:
 
     def stop(self):
         self.cap_vise = self.suivi = None
+        self.utiliser(tenu=True)
         if self.moteur is None:
             return
         raison = self.moteur.stop()
@@ -2460,7 +2474,7 @@ class SourceMeteo:
 
 class AlerteVent(SourceMeteo):
     """Previent quand de fortes rafales sont prevues a la station, et propose le parking.
-    L'antenne ne part jamais toute seule : il faut cliquer."""
+    Elle ne fait jamais partir l'antenne toute seule : il faut cliquer."""
 
     def __init__(self, appli):
         super().__init__(appli)
@@ -2475,7 +2489,10 @@ class AlerteVent(SourceMeteo):
         if not c["vent_alerte"]:
             self.trouvee, self.silence, self.sonnee, self.va_au_parking = None, 0, False, False
             self.cacher()
-            self.oublier()                  # rien n'est demande, aucune position envoyee
+            if c["face_vent"]:
+                self.suivre(self.appli.centre)
+            else:
+                self.oublier()              # rien n'est demande, aucune position envoyee
             return
         if self.suivre(self.appli.centre):
             self.silence = 0
@@ -2535,6 +2552,7 @@ class AlerteVent(SourceMeteo):
             if p.numero in self.appli.visibles and p.moteur and not p.au_parking():
                 aveugle = p.az is None
                 p.parquer()
+                p.tenu = True                       # y rester, meme si l'option « face au vent » est en marche
                 if p.moteur.cible is not None:
                     self.va_au_parking = True
                     if aveugle:                     # sans position, impossible de verifier l'arrivee
@@ -2545,6 +2563,127 @@ class AlerteVent(SourceMeteo):
     def plus_tard(self):
         self.silence, self.sonnee = time.monotonic() + 3600 * self.appli.config_["vent_rappel"], False
         self.cacher()
+
+
+class FaceAuVent:
+    """Quand le rotor n'a pas servi depuis un moment, met l'antenne face au vent, toute seule.
+    Eteinte au depart. Ne bouge jamais apres un STOP, une descente du mat ou une alarme : il faut
+    d'abord un nouvel ordre. Prevoit le vent au locator de la station, comme l'alerte."""
+    PREAVIS = 60            # secondes affichees avant de partir
+    ECART = 30              # le vent doit tourner de tant de degres pour bouger a nouveau...
+    PAUSE = 30 * 60         # ... et pas avant ce temps
+    FRAICHE = 3600          # prevision plus vieille : l'antenne reste ou elle est
+
+    def __init__(self, appli):
+        self.appli, self.t_tour, self.heure, self.depart, self.prets = appli, 0, time.time(), None, []
+
+    def veiller(self):
+        """Appele par boucle(), agit une fois par seconde."""
+        t, a, heure = time.monotonic(), self.appli, time.time()
+        if t - self.t_tour < 1:
+            return
+        saut = abs(heure - self.heure) > 30             # le PC sort de veille : tout reprendre a zero
+        self.t_tour, self.heure = t, heure
+        if not a.config_["face_vent"] or saut:
+            for p in a.rotors:
+                p.t_usage, p.face, p.va_face = t, None, False
+            self.annuler()
+            return
+        for p in a.rotors:
+            self.observer(p, t)
+        self.prets = [(p, cap) for p in a.rotors if p.numero in a.visibles for cap in (self.voulu(p, t),) if cap is not None]
+        if not self.prets:
+            self.annuler()
+        elif self.depart is None:
+            self.depart = t + self.PREAVIS
+            self.prevenir(self.PREAVIS)
+        elif t < self.depart:
+            self.prevenir(math.ceil(self.depart - t))
+        else:
+            for p, cap in self.prets:
+                self.tourner(p, cap)
+            self.annuler()
+
+    def observer(self, p, t):
+        """Repere si le rotor sert, y compris avec les boutons de son boitier."""
+        if p.moteur is None or p.az is None:
+            p.t_usage, p.face, p.va_face, p.ancre = t, None, False, None
+            return
+        position = p.az - p.decalage()
+        if getattr(p.moteur, "alarme", ""):
+            p.utiliser(tenu=True)
+            p.ancre = position
+        elif p.va_face:
+            if p.arretee():                             # arrivee, ou arretee en chemin
+                p.va_face, p.t_face, p.ancre = False, t, position
+                if ecart_angle(p.az, p.face) > 10:
+                    p.utiliser(tenu=True)
+        elif p.suivi or p.moteur.tourne:
+            p.t_usage, p.face, p.ancre = t, None, position
+        elif getattr(p, "ancre", None) is None or ecart_angle(position, p.ancre) > 3:
+            p.t_usage, p.face, p.ancre = t, None, position
+
+    def tenue(self, p):
+        """Vrai si l'antenne doit rester ou elle est jusqu'au prochain ordre."""
+        return p.tenu or p.cap_descente() is not None and p.az is not None and ecart_angle(p.az, p.cap_descente()) <= 3
+
+    def voulu(self, p, t):
+        """L'azimut a prendre maintenant, ou None pour ne pas bouger."""
+        c, prevision = self.appli.config_, self.appli.vent.prevision
+        if self.tenue(p) or p.va_face or not p.pret() or not p.arretee():
+            return None
+        if prevision is None or time.time() - prevision.recue > self.FRAICHE or prevision.direction is None \
+                or prevision.actuelle < c["face_mini"]:
+            return None
+        if t - p.t_face < self.PAUSE if p.face is not None else t - p.t_usage < 60 * c["face_attente"]:
+            return None
+        cap = next((q for q in (round(prevision.direction) % 360, round(prevision.direction + 180) % 360)      # sinon, dos au vent
+                    if cible_rotor(p.reglages, q, p.decalage(), 0) is not None), None)
+        if cap is None or p.face is not None and ecart_angle(p.face, cap) < self.ECART:
+            return None
+        if p.face is None and ecart_angle(p.az, cap) <= 10:         # elle y est deja
+            p.face, p.t_face = cap, t
+            return None
+        return cap
+
+    def tourner(self, p, cap):
+        self.appli.journal.put(Texte.de("%s  %-10s %s", "%s  %-10s %s") % (
+            time.strftime("%H:%M:%S"), p.reglages["nom"], tr("face au vent : %d°") % cap))
+        p.aller(cap, suivi=True)
+        p.face, p.va_face = cap, True
+
+    def prevenir(self, reste):
+        a = self.appli
+        texte = tr("Face au vent dans %d s") % reste
+        for p, _ in self.prets:
+            p.dire(texte, duree=2)
+        if a.barre is None and a.maj not in ("telecharge", "installe"):
+            a.montrer_barre(texte, ((tr("Pas maintenant"), self.plus_tard, "#2fa860"), (tr("Désactiver"), self.eteindre, "#5a2a10")))
+            a.barre.face = True
+        elif getattr(a.barre, "face", False):
+            a.barre.texte["text"] = texte
+
+    def annuler(self):
+        self.depart, self.prets = None, []
+        if getattr(self.appli.barre, "face", False):
+            self.appli.fermer_barre()
+
+    def plus_tard(self):
+        """Attend a nouveau tout le temps choisi."""
+        for p, _ in self.prets:
+            p.utiliser()
+        self.annuler()
+
+    def eteindre(self):
+        self.appli.config_["face_vent"] = False
+        self.appli.enregistrer()
+        self.annuler()
+
+    def texte(self, p):
+        """Pour la ligne d'etat, antenne arretee : ou elle en est, ou None."""
+        if not self.appli.config_["face_vent"]:
+            return None
+        return tr("%s  ·  face au vent en pause") if self.tenue(p) else tr("%s  ·  face au vent") if p.face is not None else None
 
 
 class Meteo(SourceMeteo):
@@ -3884,7 +4023,7 @@ class Appli(tk.Tk, DessinRadio):
                                  relief="flat", bd=0, justify="center", highlightthickness=0)
         self.champ_el.bind("<Return>", lambda ev: self.elever_saisie())
         self.rotors = [Rotor(self, i) for i in range(2)]
-        self.vent, self.meteo = AlerteVent(self), Meteo(self)
+        self.vent, self.meteo, self.face = AlerteVent(self), Meteo(self), FaceAuVent(self)
         self.logo_axerotor = self.lire_logo()
         self.icone = self.dessiner_icones()
         self.iconphoto(True, *self.icone)
@@ -4872,7 +5011,7 @@ class Appli(tk.Tk, DessinRadio):
         if calme and self.info_dx and self.plan.compact:
             t.itemconfig("etat", text=self.info_dx, fill=self.T["discret"])
         elif calme and p.az is not None:
-            t.itemconfig("etat", text=tr("%s  ·  arrêtée") % tr(VENTS[round(p.az / 22.5) % 16]), fill=self.T["discret"])
+            t.itemconfig("etat", text=(self.face.texte(p) or tr("%s  ·  arrêtée")) % tr(VENTS[round(p.az / 22.5) % 16]), fill=self.T["discret"])
         else:
             t.itemconfig("etat", text=p.texte_info, fill=self.T[{VERT: "ok", ROUGE: "alerte", ORANGE: "attente"}.get(p.couleur, "discret")])
         if self.gris and time.time() // 60 != self.minute:      # la ligne grise avance
@@ -5051,7 +5190,7 @@ class Appli(tk.Tk, DessinRadio):
                         "police_degres", "couleur_degres", "degres_cadran", "marque",
                         "vue_satellites", "sat_choisi", "lune", "satellites", "sat_mini", "sat_avance", "sat_fin",
                         "radio", "frequences", "calages",
-                        "vent_alerte", "vent_seuil", "vent_avance", "vent_rappel", "vent_bip", "meteo", "meteo_lieu", "meteo_place",
+                        "vent_alerte", "vent_seuil", "vent_avance", "vent_rappel", "vent_bip", "face_vent", "face_attente", "face_mini", "meteo", "meteo_lieu", "meteo_place",
                         "meteo_coins", "meteo_fond", "meteo_couleur", "meteo_voir", "memoires"):
                 cfg[cle] = lu.get(cle, cfg[cle])
             cfg["radio"] = dict(CONFIG_DEFAUT["radio"], **cfg["radio"])
@@ -6332,10 +6471,19 @@ class Appli(tk.Tk, DessinRadio):
                 row=n, column=0, columnspan=3, sticky="w", pady=(10, 0))
         source = tr("Prévisions d'Open-Meteo.com, toutes les 15 minutes, pour ton secteur : garde une marge.\n"
                     "AxeRotor lui envoie seulement une position arrondie à 10 km environ, sans ton indicatif.")
-        note(p, 5, tr("L'antenne ne bouge jamais toute seule : c'est toi qui cliques sur « Mettre au parking ».\n"
+        note(p, 5, tr("Cette alerte ne fait pas bouger l'antenne : c'est toi qui cliques sur « Mettre au parking ».\n"
                       "L'azimut de parking se règle dans l'onglet du rotor."), TEXTE)
-        note(p, 6, tr("Toujours pour ton locator, même si la météo affichée est celle d'une autre ville."), TEXTE)
-        note(p, 7, source)
+        tk.Frame(p, bg=GRILLE, height=1).grid(row=6, column=0, columnspan=3, sticky="ew", pady=(12, 8))
+        vents.update({
+            "face_vent": liste(p, 7, "Antenne face au vent au repos", "Oui" if c["face_vent"] else "Non", ("Non", "Oui")),
+            "face_attente": liste(p, 8, "Rotor inutilisé depuis (minutes)", c["face_attente"], FACE_ATTENTE),
+            "face_mini": liste(p, 9, "Rafales à partir de (km/h)", c["face_mini"], FACE_MINI),
+        })
+        note(p, 10, tr("⚠  L'antenne tourne toute seule, même si tu n'es pas là. Avant de monter au pylône ou de\n"
+                       "toucher au mât : mets cette option sur Non et coupe le boîtier du rotor."), ORANGE)
+        note(p, 11, tr("Après un STOP ou une descente du mât, elle attend que tu te serves à nouveau du rotor."), TEXTE)
+        note(p, 12, tr("Toujours pour ton locator, même si la météo affichée est celle d'une autre ville."), TEXTE)
+        note(p, 13, source)
         lire_meteo = self.page_meteo(f, page(tr("Météo")), etiquette, liste, note, source)
         livre.select(onglet)
 
@@ -6367,6 +6515,8 @@ class Appli(tk.Tk, DessinRadio):
                  "vent_alerte": vents["vent_alerte"].get() == "Oui", "vent_bip": vents["vent_bip"].get() == "Oui",
                  **lire_meteo(),
                  "vent_seuil": entier(vents["vent_seuil"].get(), tr("Vent fort, rafales")),
+                 "face_vent": vents["face_vent"].get() == "Oui",
+                 "face_attente": int(vents["face_attente"].get()), "face_mini": int(vents["face_mini"].get()),
                  "vent_avance": int(vents["vent_avance"].get()), "vent_rappel": int(vents["vent_rappel"].get()),
                  "boutons": boutons.get(), "forme_boutons": forme.get(), "taille_boutons": taille.get(),
                  "ligne_grise": gris.get() == "Oui", "rotors": [], "memoires": []}
@@ -6630,6 +6780,7 @@ class Appli(tk.Tk, DessinRadio):
         self.veiller_satellites()
         self.veiller_radio()
         self.vent.veiller()
+        self.face.veiller()
         self.meteo.veiller()
         self.minuterie = self.after(80, self.boucle)
         self.suivre_maj()
@@ -7716,6 +7867,19 @@ def autotest(rapport):
         laisser(0.3)
         dire("vent fort : parking sur un clic", p.moteur.tourne and p.cap_vise == p.reglages["parking"] % 360)
         a.stop_tout()
+        a.config_["vent_alerte"], a.config_["face_vent"], a.face.PREAVIS = False, True, 3
+        p.t_usage -= 5 * 3600
+        laisser(4)
+        dire("face au vent : jamais apres un STOP", a.face.depart is None and not p.moteur.tourne and p.tenu)
+        p.aller(p.az + 5)
+        laisser(5)
+        p.t_usage -= 5 * 3600
+        laisser(1.5)
+        dire("face au vent : preavis a l'ecran", bool(getattr(a.barre, "face", False)) and not p.moteur.tourne)
+        laisser(3.5)
+        dire("face au vent : l'antenne part", p.moteur.tourne and p.cap_vise == 230 and a.barre is None)
+        a.stop_tout()
+        a.config_["face_vent"] = False
         a.quitter()
         dire("fermeture", True)
         dire("reglages gardes, avec leur copie", all(
